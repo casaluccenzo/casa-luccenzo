@@ -17,10 +17,29 @@ function addExpense(e) {
     const descInput = document.getElementById('expense-desc-input');
     const amountInput = document.getElementById('expense-amount-input');
 
-    const description = descInput.value.trim();
-    const amount = parseFloat(amountInput.value);
+    let description = descInput.value.trim();
+    const typed = parseFloat(amountInput.value);
 
-    if (!description || isNaN(amount) || amount <= 0) return;
+    if (!description || isNaN(typed) || typed <= 0) return;
+
+    // La caja cuenta los gastos en dólares. Si se anotó en Bs, se pasa a $
+    // con la tasa de hoy y el monto en Bs queda en la descripción.
+    const curBtn = document.getElementById('expense-currency-btn');
+    const enBs = !!(curBtn && curBtn.dataset.cur === 'VES');
+    const bsText = typed.toLocaleString('es-VE', { maximumFractionDigits: 2 });
+    let amount = typed;
+    if (enBs) {
+        const rate = window.bcvRate || 0;
+        if (!(rate > 0)) {
+            window.UIManager.showToast('⚠️ No hay tasa del día para pasar Bs a $.', 'fa-solid fa-triangle-exclamation');
+            return;
+        }
+        amount = Math.round((typed / rate) * 100) / 100;
+        description += ` (Bs ${bsText})`;
+    } else if (typed >= EXPENSE_USD_CONFIRM) {
+        // Un gasto de cientos o miles de dólares en la caja casi siempre son bolívares.
+        if (!confirm(`¿Seguro que el gasto es de $${typed.toFixed(2)} DÓLARES?\n\nSi eran bolívares, toca "Cancelar" y cambia el botón "$" a "Bs".`)) return;
+    }
 
     triggerHaptic(15);
 
@@ -52,7 +71,28 @@ function addExpense(e) {
     }
 
     document.getElementById('add-expense-form').reset();
-    window.UIManager.showToast("💸 Gasto registrado correctamente.", "fa-solid fa-file-invoice-dollar");
+    setExpenseCurrency('USD');
+    window.UIManager.showToast(enBs
+        ? `💸 Gasto registrado: $${amount.toFixed(2)} (Bs ${bsText}).`
+        : "💸 Gasto registrado correctamente.", "fa-solid fa-file-invoice-dollar");
+}
+
+// Desde este monto en dólares se pide confirmar (evita anotar Bs como $).
+const EXPENSE_USD_CONFIRM = 200;
+
+/** Botón $ / Bs del gasto de la caja. */
+function setExpenseCurrency(cur) {
+    const btn = document.getElementById('expense-currency-btn');
+    const input = document.getElementById('expense-amount-input');
+    if (!btn) return;
+    btn.dataset.cur = cur;
+    btn.textContent = cur === 'VES' ? 'Bs' : '$';
+    if (input) input.placeholder = cur === 'VES' ? 'Monto (Bs)' : 'Monto ($)';
+}
+
+function toggleExpenseCurrency() {
+    const btn = document.getElementById('expense-currency-btn');
+    setExpenseCurrency(btn && btn.dataset.cur === 'VES' ? 'USD' : 'VES');
 }
 
 /**

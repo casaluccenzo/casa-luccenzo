@@ -624,6 +624,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 13. Bind expenses form
     document.getElementById('add-expense-form').addEventListener('submit', addExpense);
+    const expCurBtn = document.getElementById('expense-currency-btn');
+    if (expCurBtn) expCurBtn.addEventListener('click', toggleExpenseCurrency);
 
     // 14. Bind debts form
     document.getElementById('add-debt-form').addEventListener('submit', addDebt);

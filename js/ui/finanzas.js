@@ -71,9 +71,16 @@ function renderCashRegister(salesLog, expenses = []) {
         valueEl.innerHTML = `$${netCash.toFixed(2)} <span style="font-size: 0.875rem; font-weight: normal; opacity: 0.8; margin-left: 0.5rem;">(Bs. ${vesCash.toFixed(2)})</span>`;
     }
 
-    // Update header cash register badge
+    // Encabezado: lo vendido hoy en verde y, al lado, los gastos de hoy en rojo
+    // (los dos en dólares). La caja neta sigue en la tarjeta de Caja.
     if (headerCashValEl) {
-        headerCashValEl.textContent = `$${netCash.toFixed(2)}`;
+        headerCashValEl.textContent = `$${totalSales.toFixed(2)}`;
+    }
+    const headerExpBadge = document.getElementById('header-expense-badge');
+    const headerExpVal = document.getElementById('header-expense-val');
+    if (headerExpBadge && headerExpVal) {
+        headerExpVal.textContent = `-$${totalExpenses.toFixed(2)}`;
+        headerExpBadge.style.display = totalExpenses > 0 ? 'flex' : 'none';
     }
 }
 

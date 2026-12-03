@@ -10,6 +10,7 @@ const CACHE_NAME = `casa-lucenzo-v${APP_VERSION}`;
 
 // Every script sistema/index.html loads, in the same order, with the same ?v=.
 const SCRIPTS = [
+  'server-clock.js',
   'intl-cache.js',
   'ui/shared.js',
   'storage.js',
@@ -111,6 +112,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   if (event.request.url.includes('supabase.co')) return;
+  // /api/ nunca desde caché (p. ej. /api/hora debe ser la hora real).
+  if (/^https?:\/\/[^/]+\/api\//.test(event.request.url)) return;
 
   event.respondWith(
     caches.match(event.request)

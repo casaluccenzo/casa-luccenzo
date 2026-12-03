@@ -53,6 +53,9 @@
     <!-- IMPORTANT: bump ?v= on every release AND keep it in sync with APP_VERSION
          in sw.js -- the service worker keys its cache by the exact request URL,
          so a stale ?v= here means users keep running old JS. -->
+    <!-- server-clock.js antes que todo: corrige new Date()/Date.now() si el reloj
+         del equipo está mal (ver el comentario del archivo). -->
+    <script src="/js/server-clock.js?v=__APP_VERSION__"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
     <!-- Plan B, Task 10: bcryptjs, pure JS/zero deps, for local PIN
          verification (js/supabase.js:verifyQuickPin). Verified in a real

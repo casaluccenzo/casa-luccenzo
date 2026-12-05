@@ -12,7 +12,7 @@ const SPLIT_DIRS = ['js/app', 'js/ui'];
 const splitFiles = SPLIT_DIRS.flatMap(dir =>
     fs.readdirSync(path.join(__dirname, dir))
         .filter(f => f.endsWith('.js') && !(dir === 'js/app' && f === 'index.js'))
-        .map(f => path.join(dir, f))
+        .map(f => `${dir}/${f}`)
 );
 const splitGlobals = {};
 for (const file of splitFiles) {

@@ -1,4 +1,12 @@
+const crypto = require('crypto');
 const { SupabaseRest, getTelegramAuthorizationLevel, handleIncomingMessage, sendTelegramMessage } = require('../lib/bot-shared');
+
+function secretsMatch(received, expected) {
+    if (typeof received !== 'string' || typeof expected !== 'string') return false;
+    const a = Buffer.from(received);
+    const b = Buffer.from(expected);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 
 /**
  * Main Vercel Serverless Function Endpoint: /api/telegram-webhook
@@ -26,7 +34,7 @@ const handler = async (req, res) => {
         return res.status(500).json({ error: 'Server misconfiguration: TELEGRAM_WEBHOOK_SECRET missing' });
     }
     const receivedSecret = req.headers['x-telegram-bot-api-secret-token'];
-    if (receivedSecret !== expectedSecret) {
+    if (!secretsMatch(receivedSecret, expectedSecret)) {
         console.warn('❌ Telegram Webhook secret token mismatch');
         return res.status(403).json({ error: 'Invalid secret token' });
     }
@@ -62,8 +70,7 @@ const handler = async (req, res) => {
         }
 
         // ----------------------------------------------------
-        // 3. Fetch context, ask the AI, execute any authorized action --
-        //    shared with the WhatsApp/Baileys channels via bot-shared.js
+        // 3. Fetch context, ask the AI, execute any authorized action via bot-shared.js
         // ----------------------------------------------------
         const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
         const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;

@@ -22,8 +22,8 @@ PWA que funciona sin internet. Lo usan la caja, la cocina y el admin.
   (`kzthbjjfguivguppqeuq`), pausado por defecto.
 - **Sin PowerSync** (quitado en v1.0.65): todas las cajas leen y escriben
   directo en Supabase. Necesitan internet para guardar.
-- **Vercel**: hosting y funciones en `api/` (PDF de cierre, crons, bots de
-  WhatsApp/Telegram, Gemini).
+- **Vercel**: hosting y funciones en `api/` (PDF de cierre, crons, bot de
+  Telegram, Gemini).
 - **Precios en Bs y $**: tasa BCV automática (`js/exchange-rate.js`).
   `products.price_bs` = precio fijo en bolívares; si no hay, `products.price` en $.
 

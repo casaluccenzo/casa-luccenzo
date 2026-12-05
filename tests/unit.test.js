@@ -814,6 +814,65 @@ async function verifyTelegramBot() {
     await tgWebhookHandler(rAdmin, resAdmin);
     assert.strictEqual(resAdmin.getData()?.status, 'success', "REAL Telegram Bot: Authorized admin id gets a successful reply");
     console.log("✅ TEST PASSED: REAL Telegram Bot: Authorized admin id (TELEGRAM_ADMIN_ID) can chat");
+
+    // 4. add_stock y set_stock insertan en stock_movements (nunca PATCH directo a products)
+    const { handleIncomingMessage } = require('../lib/bot-shared');
+    const prevGeminiKey = process.env.GEMINI_API_KEY;
+    const prevFetch = global.fetch;
+    process.env.GEMINI_API_KEY = 'test_key';
+    const makeMockDb = (initialStock) => {
+        const calls = { post: [], patch: [] };
+        return {
+            calls,
+            async get(table) {
+                if (table === 'products') return [{ id: 'pastel_queso', name: 'Pastel de Queso', category: 'pastelitos', stock: initialStock }];
+                return [];
+            },
+            async rawGet() { return []; },
+            async rawGetAll() { return []; },
+            async post(table, data) { calls.post.push({ table, data }); return true; },
+            async patch(table, col, val, data) { calls.patch.push({ table, col, val, data }); return true; }
+        };
+    };
+    const stubGemini = (payload) => {
+        global.fetch = async () => ({
+            ok: true,
+            async json() { return { candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }] }; }
+        });
+    };
+    try {
+        // 4a. add_stock +25 -> stock_movements(delta: 25, type: 'load'), 0 patches a products
+        const dbAdd = makeMockDb(10);
+        stubGemini({ intent: 'add_stock', target_product_id: 'pastel_queso', product_name: 'Pastel de Queso', quantity: 25, reply_text: 'Cargados 25.' });
+        await handleIncomingMessage({ db: dbAdd, conversationKey: 'tg:1', senderName: 'Gustavo', messageText: 'Carga 25 de queso', authLevel: 'admin', channelLabel: 'Telegram' });
+        const addMovs = dbAdd.calls.post.filter(c => c.table === 'stock_movements');
+        assert.strictEqual(addMovs.length, 1, 'Bot add_stock must insert 1 row into stock_movements');
+        assert.strictEqual(addMovs[0].data.product_id, 'pastel_queso');
+        assert.strictEqual(addMovs[0].data.delta, 25);
+        assert.strictEqual(addMovs[0].data.type, 'load');
+        assert.strictEqual(dbAdd.calls.patch.filter(c => c.table === 'products').length, 0, 'Bot add_stock must NEVER patch products directly');
+
+        // 4b. set_stock 20 -> 12 -> stock_movements(delta: -8, type: 'count_down')
+        const dbDown = makeMockDb(20);
+        stubGemini({ intent: 'set_stock', target_product_id: 'pastel_queso', product_name: 'Pastel de Queso', quantity: 12, reply_text: 'Fijado en 12.' });
+        await handleIncomingMessage({ db: dbDown, conversationKey: 'tg:1', senderName: 'Gustavo', messageText: 'Deja queso en 12', authLevel: 'admin', channelLabel: 'Telegram' });
+        const downMovs = dbDown.calls.post.filter(c => c.table === 'stock_movements');
+        assert.strictEqual(downMovs.length, 1, 'Bot set_stock downward must insert 1 row into stock_movements');
+        assert.strictEqual(downMovs[0].data.delta, -8);
+        assert.strictEqual(downMovs[0].data.type, 'count_down');
+        assert.strictEqual(dbDown.calls.patch.filter(c => c.table === 'products').length, 0, 'Bot set_stock must NEVER patch products directly');
+
+        // 4c. viewer intentando add_stock -> bloqueado, 0 movimientos
+        const dbViewer = makeMockDb(10);
+        stubGemini({ intent: 'add_stock', target_product_id: 'pastel_queso', product_name: 'Pastel de Queso', quantity: 5, reply_text: 'Ok' });
+        await handleIncomingMessage({ db: dbViewer, conversationKey: 'tg:2', senderName: 'Staff', messageText: 'Carga 5 de queso', authLevel: 'viewer', channelLabel: 'Telegram' });
+        assert.strictEqual(dbViewer.calls.post.filter(c => c.table === 'stock_movements').length, 0, 'Viewer must not insert stock_movements');
+        console.log("✅ TEST PASSED: REAL Telegram Bot: add_stock / set_stock escriben en stock_movements (sin PATCH directo a products)");
+    } finally {
+        if (prevGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+        else process.env.GEMINI_API_KEY = prevGeminiKey;
+        global.fetch = prevFetch;
+    }
 }
 
 // Every suite runs, even when an earlier one fails. The previous runner was a

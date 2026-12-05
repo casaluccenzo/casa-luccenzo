@@ -46,9 +46,30 @@ assetsToCopy.forEach(asset => {
 // Single version source: inject package.json version into www/ (footer, About
 // dialog, ?v= cache-bust, sw.js APP_VERSION -- all via the __APP_VERSION__ token).
 const { injectVersion } = require('./inject-version');
+const { minifyCss } = require('./minify-css');
 const appVersion = require('../package.json').version;
 injectVersion(destDir, appVersion);
 console.log(`🏷️  Versión ${appVersion} inyectada en www/`);
+
+// Minificar CSS generado en www/css/ sin tocar los archivos fuente.
+const cssBuildDir = path.join(destDir, 'css');
+if (fs.existsSync(cssBuildDir)) {
+    let cssBefore = 0;
+    let cssAfter = 0;
+    for (const file of fs.readdirSync(cssBuildDir)) {
+        if (!file.endsWith('.css')) continue;
+        const p = path.join(cssBuildDir, file);
+        const raw = fs.readFileSync(p, 'utf8');
+        const min = minifyCss(raw);
+        cssBefore += Buffer.byteLength(raw, 'utf8');
+        cssAfter += Buffer.byteLength(min, 'utf8');
+        fs.writeFileSync(p, min, 'utf8');
+    }
+    if (cssBefore > 0) {
+        const pct = Math.round((1 - cssAfter / cssBefore) * 100);
+        console.log(`🗜️  CSS minificado en www/css/: ${(cssBefore / 1024).toFixed(1)} KB → ${(cssAfter / 1024).toFixed(1)} KB (-${pct}%)`);
+    }
+}
 
 // Per-deployment branding (BRAND env var), same pattern as SUPABASE_URL: this codebase now serves more than one business off the
 // same Vercel project family, and "Casa Lucenzo" was hardcoded into the

@@ -3,6 +3,7 @@ const os = require('os');
 const path = require('path');
 const assert = require('assert');
 const { injectVersion } = require('../scripts/inject-version');
+const { minifyCss } = require('../scripts/minify-css');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iv-'));
 fs.mkdirSync(path.join(tmp, 'sistema'), { recursive: true });
@@ -32,4 +33,22 @@ assert.deepStrictEqual(
 );
 
 fs.rmSync(tmp, { recursive: true, force: true });
+
+// Verificar que minifyCss compacta sin romper calc(), strings ni selectores :hover
+const cssSample = `
+/* comentario de prueba */
+.parent :hover {
+    width: calc(100% - 16px);
+    content: "/* no borrar */  espacios";
+    background: url('data:image/svg+xml;utf8,<svg></svg>');
+}
+`;
+const cssMin = minifyCss(cssSample);
+assert.ok(!cssMin.includes('comentario de prueba'), 'minifyCss must strip comments');
+assert.ok(cssMin.includes('.parent :hover{'), 'minifyCss must preserve descendant pseudo-class space');
+assert.ok(cssMin.includes('calc(100% - 16px)'), 'minifyCss must preserve spaces inside calc()');
+assert.ok(cssMin.includes('"/* no borrar */  espacios"'), 'minifyCss must preserve quoted strings');
+assert.ok(cssMin.includes("url('data:image/svg+xml;utf8,<svg></svg>')"), 'minifyCss must preserve data URI strings');
+assert.ok(cssMin.length < cssSample.length, 'minifyCss must reduce size');
+
 console.log('build.test.js: OK');

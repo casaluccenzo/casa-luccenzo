@@ -5,13 +5,14 @@ Regla: todo se prueba primero en el proyecto Supabase `casa-lucenzo-dev` antes d
 
 ## Lo que ya tenemos (no hace falta copiarlo de PosVen)
 
-- Caja sin internet con PowerSync (`js/powersync/`): ventas en cola que suben al volver la conexión.
-- Facturas con numeración en el servidor (RPC `issue_invoice`, `void_invoice`, `renumber_invoice`…).
+- Lectura y escritura directa en Supabase (PowerSync fue retirado en v1.0.65) con cola local de ventas pendientes si falla la red (`v1.0.68`).
+- Facturas con numeración en el servidor (RPC `issue_invoice`, `void_invoice`, `renumber_invoice`…) y notas de entrega (`v1.0.67`).
 - Recetas (`js/recipes.js`), combos, clientes frecuentes, supervisor.
-- Tasa BCV automática con historial, cierres y reportes diarios en PDF (crons de Vercel).
+- Tasa BCV automática con historial, cierres y reportes diarios en PDF (crons de Vercel) y avisos por Telegram (`#112`).
 - App de escritorio (Electron, `desktop/`) y Android (`android/`).
 - CI con tests, build y `npm audit`; workflow de respaldo (`backup.yml`).
-- 52 migraciones SQL versionadas y RLS en todas las tablas.
+- 55+ migraciones SQL versionadas, RLS en todas las tablas y alertas de precios en servidor (`050_sale_price_checks.sql`).
+- `js/app.js` y `js/ui.js` ya separados por módulos en `js/app/*.js` y `js/ui/*.js`.
 
 ## Mejoras de datos (por prioridad)
 
@@ -28,12 +29,10 @@ Regla: todo se prueba primero en el proyecto Supabase `casa-lucenzo-dev` antes d
 
 ## Mejoras de código
 
-1. **Partir los archivos gigantes.** `js/ui.js` (~8.400 líneas) y `js/app.js` (~6.700) concentran casi todo.
-   Separarlos por pantalla (caja, inventario, reportes, facturas, configuración) con módulos ES (`import`/`export`).
+1. **Migrar `js/app/*.js` y `js/ui/*.js` a módulos ES (`import`/`export`)** (ya fueron partidos por pantalla, falta sacarlos del ámbito global compartido).
 2. **Bundler real (Vite).** `scripts/build.js` hoy solo copia archivos: sin minificar, sin nombres con hash,
    y supabase-js, bcryptjs y Sentry se cargan desde CDN sin `integrity`. Vite resolvería las tres cosas.
-3. **Validar la venta en el servidor.** El precio y el total de cada venta deberían comprobarse en Postgres
-   (trigger o RPC) contra `products`, igual que ya se hace con las facturas y el guard de precios (migración 038).
+3. **Reforzar validación de ventas en el servidor** (hoy la migración `050_sale_price_checks.sql` registra alertas sin bloquear ventas; evaluar cobertura adicional).
 4. **Componentes gradualmente** (Vue 3, como PosVen, o React), empezando por la pantalla de caja, una vez hechos 1 y 2.
 5. **TypeScript o JSDoc con `// @ts-check`** para detectar errores de tipos antes de publicar.
 6. **Separar caja y panel de administración** (PosVen usa `app.posven.io` para la caja y `posven.io` para el panel).

@@ -41,7 +41,6 @@ const assert = require('assert');
 const crypto = require('crypto');
 const { calculateTotals, validateStockAdjustment, checkRolePermission, handleUserLogin, applyStockLoad, applyStockCount, resolveVitrinaCapacity, bcvRateChangedEnough, saleUsdPrice, cartKeyOf } = require('../js/app');
 const Combos = require('../js/combos');
-const waWebhookHandler = require('../api/whatsapp-webhook');
 const tgWebhookHandler = require('../api/telegram-webhook');
 const {
     WEEKDAY_LABELS,
@@ -63,51 +62,9 @@ const {
 } = require('../js/analytics');
 
 // Setup mock environment variables for unit testing
-process.env.WHATSAPP_BOT_ENABLED = 'true';
-process.env.WHATSAPP_VERIFY_TOKEN = 'test_verify_token';
-process.env.WHATSAPP_APP_SECRET = 'test_app_secret';
-process.env.WHATSAPP_ADMIN_PHONE = '584141234567';
 process.env.TELEGRAM_BOT_ENABLED = 'true';
 process.env.TELEGRAM_WEBHOOK_SECRET = 'test_tg_secret';
 process.env.TELEGRAM_ADMIN_ID = '999888777';
-
-// Simple mock req/res helper for testing serverless functions in Node
-function createMockReqRes(method, query = {}, body = {}, headers = {}) {
-    const rawBodyStr = typeof body === 'string' ? body : JSON.stringify(body);
-    const hmac = crypto.createHmac('sha256', process.env.WHATSAPP_APP_SECRET).update(rawBodyStr).digest('hex');
-
-    const req = {
-        method,
-        query,
-        body: rawBodyStr,
-        headers: {
-            'x-hub-signature-256': `sha256=${hmac}`,
-            ...headers
-        }
-    };
-
-    let statusCode = 200;
-    let responseData = null;
-
-    const res = {
-        status(code) {
-            statusCode = code;
-            return this;
-        },
-        send(data) {
-            responseData = data;
-            return this;
-        },
-        json(data) {
-            responseData = data;
-            return this;
-        },
-        getStatusCode() { return statusCode; },
-        getData() { return responseData; }
-    };
-
-    return { req, res };
-}
 
 // Mock req/res helper for the Telegram webhook (secret-token auth, not HMAC)
 function createMockTelegramReqRes(body = {}, headers = {}) {
@@ -831,68 +788,6 @@ async function verifyLegacyLoginRejections() {
     }
 }
 
-async function verifyWhatsAppBot() {
-    // 0. Disabled bot check (503 response when WHATSAPP_BOT_ENABLED is not 'true')
-    process.env.WHATSAPP_BOT_ENABLED = 'false';
-    const { req: r503, res: res503 } = createMockReqRes('GET', {});
-    await waWebhookHandler(r503, res503);
-    assert.strictEqual(res503.getStatusCode(), 503, "REAL WhatsApp Bot: Missing/disabled WHATSAPP_BOT_ENABLED returns HTTP 503");
-    console.log("✅ TEST PASSED: REAL WhatsApp Bot: Disabled flag returns 503 Service Unavailable");
-    process.env.WHATSAPP_BOT_ENABLED = 'true';
-
-    // The owner paused the bot outright (WHATSAPP_BOT_MANUALLY_PAUSED in
-    // api/whatsapp-webhook.js). Every request short-circuits to 503 before it
-    // reaches the handshake, so the assertions below cannot run -- and failing
-    // on them would just report the pause as a broken bot, on every run, until
-    // someone un-pauses it. Assert the pause is airtight instead, and let the
-    // full suite come back automatically when the flag flips.
-    if (waWebhookHandler.WHATSAPP_BOT_MANUALLY_PAUSED) {
-        const { req: rPaused, res: resPaused } = createMockReqRes('GET', { 'hub.mode': 'subscribe', 'hub.verify_token': 'test_verify_token', 'hub.challenge': '5551212' });
-        await waWebhookHandler(rPaused, resPaused);
-        assert.strictEqual(resPaused.getStatusCode(), 503, "REAL WhatsApp Bot: Manual pause must override a valid handshake too");
-
-        const { req: rPausedPost, res: resPausedPost } = createMockReqRes('POST', {}, { entry: [{ changes: [{ value: { messages: [{ from: '584141234567', type: 'text', text: { body: 'hola' } }] } }] }] });
-        await waWebhookHandler(rPausedPost, resPausedPost);
-        assert.strictEqual(resPausedPost.getStatusCode(), 503, "REAL WhatsApp Bot: Manual pause must reject authorized POSTs too");
-
-        console.log("✅ TEST PASSED: REAL WhatsApp Bot: Manual pause returns 503 for every method (handshake + authorized POST)");
-        console.log("⏭️  SKIPPED: 4 WhatsApp routing assertions -- bot manually paused by the owner. They run again when WHATSAPP_BOT_MANUALLY_PAUSED is set to false.");
-        return;
-    }
-
-    // 1. Handshake verification
-    const { req: r1, res: res1 } = createMockReqRes('GET', { 'hub.mode': 'subscribe', 'hub.verify_token': 'test_verify_token', 'hub.challenge': '5551212' });
-    await waWebhookHandler(r1, res1);
-    assert.strictEqual(res1.getStatusCode(), 200, "REAL WhatsApp Bot: GET handshake verification status 200");
-    assert.strictEqual(res1.getData(), '5551212', "REAL WhatsApp Bot: GET handshake verification returns challenge");
-    console.log("✅ TEST PASSED: REAL WhatsApp Bot: GET handshake verification returns 200 OK with challenge");
-
-    // 2. Invalid Signature Rejection (403 HTTP status)
-    const { req: rSig, res: resSig } = createMockReqRes('POST', {}, { test: 'payload' }, { 'x-hub-signature-256': 'sha256=invalid_signature' });
-    await waWebhookHandler(rSig, resSig);
-    assert.strictEqual(resSig.getStatusCode(), 403, "REAL WhatsApp Bot: Invalid X-Hub-Signature-256 returns HTTP 403");
-    console.log("✅ TEST PASSED: REAL WhatsApp Bot: Invalid HMAC signature correctly rejected with HTTP 403");
-
-    // 3. Unauthorized sender rejection
-    const { req: r2, res: res2 } = createMockReqRes('POST', {}, { entry: [{ changes: [{ value: { messages: [{ from: '19999999999', type: 'text', text: { body: 'hack' } }] } }] }] });
-    await waWebhookHandler(r2, res2);
-    assert.strictEqual(res2.getData()?.status, 'unauthorized_sender', "REAL WhatsApp Bot: Unauthorized phone number correctly blocked");
-    console.log("✅ TEST PASSED: REAL WhatsApp Bot: Unauthorized phone number correctly blocked");
-
-    // 4. Stock add command with valid HMAC signature
-    const { req: r3, res: res3 } = createMockReqRes('POST', {}, { entry: [{ changes: [{ value: { contacts: [{ profile: { name: 'Admin' } }], messages: [{ from: '584141234567', type: 'text', text: { body: 'Cárgame 30 pastelitos de queso' } }] } }] }] });
-    await waWebhookHandler(r3, res3);
-    assert.strictEqual(res3.getData()?.status, 'success', "REAL WhatsApp Bot: Stock add command returns success status");
-    console.log("✅ TEST PASSED: REAL WhatsApp Bot: Stock add command correctly extracted intent 'add_stock'");
-
-    // 5. Viewer-tier phone (WHATSAPP_VIEWER_PHONE) is authorized to chat, distinct from admin
-    process.env.WHATSAPP_VIEWER_PHONE = '584248255319';
-    const { req: r4, res: res4 } = createMockReqRes('POST', {}, { entry: [{ changes: [{ value: { contacts: [{ profile: { name: 'Consultante' } }], messages: [{ from: '584248255319', type: 'text', text: { body: '¿cómo van las ventas?' } }] } }] }] });
-    await waWebhookHandler(r4, res4);
-    assert.strictEqual(res4.getData()?.status, 'success', "REAL WhatsApp Bot: Viewer-tier phone is authorized (not 'unauthorized_sender')");
-    console.log("✅ TEST PASSED: REAL WhatsApp Bot: Viewer-tier phone (WHATSAPP_VIEWER_PHONE) can chat");
-}
-
 async function verifyTelegramBot() {
     // 0. Disabled bot check (503 response when TELEGRAM_BOT_ENABLED is not 'true')
     process.env.TELEGRAM_BOT_ENABLED = 'false';
@@ -931,7 +826,6 @@ const SUITES = [
     ['Analytics', runAnalyticsUnitTests],
     ['Plan B aggregation formulas', runPlanBAggregationTests],
     ['Legacy credentials', verifyLegacyLoginRejections],
-    ['WhatsApp bot', verifyWhatsAppBot],
     ['Telegram bot', verifyTelegramBot]
 ];
 

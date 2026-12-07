@@ -12,18 +12,18 @@
 
     var css = document.createElement('style');
     css.textContent =
-        '.nv-lights{position:absolute;top:100%;left:0;right:0;height:26px;overflow:hidden;pointer-events:none;z-index:1}' +
-        '.nv-lights svg{display:block;width:100%;height:26px}' +
-        '.nv-bulb{animation:nv-glow 2.4s ease-in-out infinite}' +
-        '@keyframes nv-glow{0%,100%{opacity:1}50%{opacity:.45}}' +
+        '.nv-lights{position:absolute;top:100%;left:0;right:0;height:30px;overflow:hidden;pointer-events:none;z-index:1}' +
+        '.nv-lights svg{display:block;height:30px}' +
+        '.nv-b{animation:nv-chase 3.2s linear infinite}' +
+        '@keyframes nv-chase{0%{opacity:1}20%{opacity:1}30%{opacity:.12}90%{opacity:.12}100%{opacity:1}}' +
         '#nv-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}' +
-        '@media (prefers-reduced-motion:reduce){.nv-bulb{animation:none}}';
+        '@media (prefers-reduced-motion:reduce){.nv-b{animation:none}}';
     document.head.appendChild(css);
 
     // Guirnalda de luces bajo la barra de navegación
     var nav = document.querySelector('.site-nav');
     if (nav) {
-        var w = 1200, bulbs = '', n = 26;
+        var w = Math.max(320, window.innerWidth), bulbs = '', n = Math.round(w / 42);
         var path = 'M0,2 Q' + (w / 4) + ',22 ' + (w / 2) + ',2 T' + w + ',2';
         for (var i = 0; i < n; i++) {
             var x = (i + 0.5) * (w / n);
@@ -32,13 +32,18 @@
             var seg = (t * 2) % 1;
             var y = 2 + 15 * Math.sin(seg * Math.PI);
             var c = COLORS[i % COLORS.length];
-            bulbs += '<circle class="nv-bulb" style="animation-delay:' + ((i % 5) * 0.4) + 's" cx="' + x.toFixed(1) +
-                '" cy="' + (y + 5).toFixed(1) + '" r="4.2" fill="' + c + '"/>';
+            // Cada color forma un grupo; los grupos se encienden uno tras otro.
+            var g = i % COLORS.length;
+            var cx = x.toFixed(1), cy = (y + 5).toFixed(1);
+            bulbs += '<g class="nv-b" style="animation-delay:' + (g * 0.8) + 's">' +
+                '<circle cx="' + cx + '" cy="' + cy + '" r="10" fill="' + c + '" opacity=".35"/>' +
+                '<circle cx="' + cx + '" cy="' + cy + '" r="5" fill="' + c + '"/>' +
+                '<circle cx="' + (x - 1.5).toFixed(1) + '" cy="' + (y + 3.5).toFixed(1) + '" r="1.4" fill="#fff" opacity=".8"/></g>';
         }
         var box = document.createElement('div');
         box.className = 'nv-lights';
         box.setAttribute('aria-hidden', 'true');
-        box.innerHTML = '<svg viewBox="0 0 ' + w + ' 26" preserveAspectRatio="none"><path d="' + path +
+        box.innerHTML = '<svg width="' + w + '" viewBox="0 0 ' + w + ' 30" preserveAspectRatio="xMinYMin meet"><path d="' + path +
             '" fill="none" stroke="#2a3b2f" stroke-width="1.5"/>' + bulbs + '</svg>';
         nav.appendChild(box);
     }
@@ -58,25 +63,26 @@
         W = window.innerWidth; H = window.innerHeight;
         cv.width = W * dpr; cv.height = H * dpr;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        var count = Math.round(Math.min(70, Math.max(28, W / 22)));
+        var count = Math.round(Math.min(130, Math.max(55, W / 11)));
         while (flakes.length < count) flakes.push(make(true));
         flakes.length = count;
     }
     function make(anywhere) {
         return {
             x: Math.random() * W, y: anywhere ? Math.random() * H : -8,
-            r: 1 + Math.random() * 2.4, v: 0.35 + Math.random() * 0.9,
-            s: Math.random() * Math.PI * 2, a: 0.35 + Math.random() * 0.45
+            r: 1.6 + Math.random() * 3.2, v: 0.6 + Math.random() * 1.3,
+            s: Math.random() * Math.PI * 2, a: 0.65 + Math.random() * 0.35
         };
     }
     function tick() {
         ctx.clearRect(0, 0, W, H);
         for (var i = 0; i < flakes.length; i++) {
             var f = flakes[i];
-            f.y += f.v; f.s += 0.015; f.x += Math.sin(f.s) * 0.35;
+            f.y += f.v; f.s += 0.015; f.x += Math.sin(f.s) * 0.6 + 0.15;
             if (f.y > H + 8) flakes[i] = f = make(false);
             ctx.globalAlpha = f.a;
             ctx.fillStyle = '#fff';
+            ctx.shadowColor = 'rgba(120,170,230,.9)'; ctx.shadowBlur = 5;
             ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283); ctx.fill();
         }
         raf = requestAnimationFrame(tick);

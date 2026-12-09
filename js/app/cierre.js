@@ -599,7 +599,16 @@ async function closeDayAndResetLogs() {
         if (window.SupabaseManager.isConfigured()) {
             if (window.SupabaseManager.getDbSupportsLastClose()) {
                 console.log("Saving last day close timestamp to Supabase app_config...");
-                await window.SupabaseManager.upsertAppConfig({ lastCloseTime: nowStr });
+                // Si el servidor no lo guarda (sin internet, servidor caído),
+                // NO se cierra en este equipo: antes el error se tragaba, la
+                // caja quedaba en cero aquí y al recargar volvía a abrir con
+                // las ventas de ayer. Ahora avisa y la jornada sigue abierta.
+                const saved = await window.SupabaseManager.upsertAppConfig({ lastCloseTime: nowStr });
+                if (saved === false) {
+                    const err = new Error('No se pudo guardar el cierre en el servidor');
+                    err.closeNotSaved = true;
+                    throw err;
+                }
             } else {
                 console.log("Database does not support last_close_time. Voiding daily sales and clearing expenses from Supabase as fallback...");
                 await Promise.all(salesLog.map(s => window.SupabaseManager.voidSale(s.uuid, "Cierre de jornada (sin soporte de last_close_time)")));
@@ -616,7 +625,14 @@ async function closeDayAndResetLogs() {
         // failure here must not report a completed close as failed.
         if (window.SupabaseManager.isConfigured()) {
             try {
-                await window.SupabaseManager.insertDayClose(nowStr, myDeviceId);
+                // Un reintento: day_closes es lo que usa el stock de pasteles
+                // para saber dónde empieza "hoy".
+                let ok = await window.SupabaseManager.insertDayClose(nowStr, myDeviceId);
+                if (ok === false) {
+                    await new Promise(r => setTimeout(r, 1500));
+                    ok = await window.SupabaseManager.insertDayClose(nowStr, myDeviceId);
+                }
+                if (ok === false) console.warn("Day close committed, but insertDayClose failed twice.");
             } catch (e) {
                 console.warn("Day close committed, but insertDayClose failed.", e);
             }
@@ -681,7 +697,11 @@ async function closeDayAndResetLogs() {
         return true;
     } catch (e) {
         console.error("Failed to reset logs during day close", e);
-        window.UIManager.showToast("❌ Error al cerrar la jornada. No se cerró -- revisá la conexión y probá de nuevo.", "fa-solid fa-circle-xmark");
+        const msg = (e && e.closeNotSaved)
+            ? "❌ No se pudo cerrar la jornada: no hay conexión con el servidor. La caja sigue abierta y no se perdió nada. Revisa el internet y toca Cerrar otra vez."
+            : "❌ Error al cerrar la jornada. No se cerró -- revisá la conexión y probá de nuevo.";
+        // 10 s: es un aviso importante y largo, que no se pierda.
+        window.UIManager.showToast(msg, "fa-solid fa-circle-xmark", 10000);
         return false;
     } finally {
         closeDayAndResetLogs._inProgress = false;

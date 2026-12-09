@@ -2828,6 +2828,18 @@ input[type="number"] {
 .fill-ves {
     background: linear-gradient(90deg, #F59E0B, #D97706); /* Amber */
 }
+.fill-transfer {
+    background: linear-gradient(90deg, #67E8F9, #06B6D4); /* Cyan, como el botón Transferencia */
+}
+.fill-bio {
+    background: linear-gradient(90deg, #F9A8D4, #EC4899); /* Rosa, como el botón Biopago */
+}
+.fill-other {
+    background: linear-gradient(90deg, #CBD5E1, #94A3B8);
+}
+.fill-open {
+    background: linear-gradient(90deg, #FCA5A5, #EF4444);
+}
 .fill-category-1 {
     background: linear-gradient(90deg, #D99AA8, #B0566B);
 }

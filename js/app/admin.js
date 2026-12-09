@@ -566,6 +566,15 @@ function initAdminDashboardListeners() {
         });
     }
 
+    // Ocultar / volver a mostrar el producto (js/app/productos.js).
+    const btnEditProdHidden = document.getElementById('btn-edit-prod-hidden');
+    if (btnEditProdHidden) {
+        btnEditProdHidden.addEventListener('click', () => {
+            const id = document.getElementById('edit-prod-id').value;
+            if (id) toggleProductHidden(id);
+        });
+    }
+
     const btnEditProductCancel = document.getElementById('btn-edit-product-cancel');
     if (btnEditProductCancel) {
         btnEditProductCancel.addEventListener('click', () => {

@@ -459,8 +459,22 @@ async function handleClearCart() {
 /**
  * Checkout active cart: ask for client name, record grouped sales log, sync to Supabase, and clear cart
  */
-async function handleCheckoutCart() {
+/**
+ * COBRAR del modo simple (js/ui/caja.js): la misma cuenta que "Cobrar /
+ * Registrar venta", sin pedir el nombre antes (queda "Cliente #N"), y al
+ * crearla abre de una vez "Seleccionar método de pago" (ahí se puede poner
+ * nombre y cédula si el cliente quiere factura con datos). Si cierran esa
+ * ventana sin cobrar, la cuenta queda en Cuentas Activas como siempre.
+ * Al corregir una cuenta (Modificar) va por el camino normal, con su nombre.
+ */
+function handleQuickCheckout() {
+    return handleCheckoutCart({ quick: true });
+}
+
+async function handleCheckoutCart(opts) {
     if (currentCart.length === 0) return;
+    // Cuando es el listener de un botón llega el evento del clic, no opciones.
+    const quick = !!(opts && opts.quick === true) && !sessionStorage.getItem('casa_lucenzo_editing_timestamp');
 
     // A double-tap on "Cobrar" (or a stray duplicate click while the previous
     // checkout is still awaiting Supabase) used to run this whole function
@@ -484,7 +498,7 @@ async function handleCheckoutCart() {
     // vinieron (js/clientes-frecuentes.js).
     // Al modificar una cuenta el nombre viene como "Nombre - V-123": la cédula va en su casilla.
     const defaultMatch = defaultName.match(/^(.*?)\s+-\s+([VJEGP]-[\d.\-\s]+)$/i);
-    const clientData = await window.UIManager.promptClientData(
+    const clientData = quick ? { name: '', rif: '' } : await window.UIManager.promptClientData(
         defaultMatch ? defaultMatch[1] : defaultName,
         salesLog,
         defaultMatch ? defaultMatch[2].trim() : ''
@@ -555,7 +569,7 @@ async function handleCheckoutCart() {
     window.UIManager.renderSalesHistory(salesLog, handleUndoSale, handleEditSale);
     window.UIManager.renderClientesView(salesLog, handleUndoSale, handleEditSale, markTransactionAsPaid, products);
 
-    window.UIManager.showToast(`📝 Cuenta de "${clientName}" creada en Cuentas Activas (Consumiendo).`, "fa-solid fa-user-clock");
+    if (!quick) window.UIManager.showToast(`📝 Cuenta de "${clientName}" creada en Cuentas Activas (Consumiendo).`, "fa-solid fa-user-clock");
 
     // Return straight to Cuentas Activas when this checkout came from Clientes
     // (editing an existing account, or starting a new one from there) -- avoids
@@ -580,6 +594,10 @@ async function handleCheckoutCart() {
     if (currentRole === 'admin') {
         loadAndRenderAdminStats();
     }
+
+    // Modo simple: directo a "Seleccionar método de pago" de esta cuenta
+    // (el mismo de Cuentas Activas → Registrar Pago).
+    if (quick) markTransactionAsPaid(timestamp);
 
     } finally {
         handleCheckoutCart._inProgress = false;

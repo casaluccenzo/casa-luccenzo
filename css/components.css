@@ -3264,3 +3264,175 @@ input[type="number"] {
 .admin-price-alerts-main span {
     color: rgba(203, 213, 225, 0.9);
 }
+
+/* ================= MODO SIMPLE DE LA CAJA (v1.0.76) =================
+   js/ui/caja.js pone body.modo-simple. Solo cambia lo que se ve: "Ver todo"
+   vuelve a la caja completa en este equipo. */
+.local-head-actions {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+body.modo-simple #view-local .section-subtitle,
+body.modo-simple #vitrina-summary-stats,
+body.modo-simple #view-local .sticky-catalog-header,
+body.modo-simple #combos-bar {
+    display: none !important;
+}
+
+.simple-group { margin-bottom: 1rem; }
+
+.simple-group-title {
+    font-size: 0.8rem;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-gold);
+    margin: 0 0 0.5rem 0.15rem;
+}
+
+.simple-group-title span {
+    color: var(--color-white);
+    font-size: 0.95rem;
+    letter-spacing: 0;
+    text-transform: none;
+    margin-left: 0.35rem;
+}
+
+.simple-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+@media (min-width: 480px) { .simple-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.simple-tile {
+    position: relative;
+    min-height: 78px;
+    padding: 0.6rem 0.5rem;
+    border-radius: 14px;
+    border: 1.5px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--color-white);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    text-align: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.08s, background 0.15s, border-color 0.15s;
+}
+
+.simple-tile:active { transform: scale(0.96); }
+
+.simple-tile.in-cart {
+    border-color: #10B981;
+    background: rgba(16, 185, 129, 0.16);
+}
+
+.simple-tile-name {
+    font-size: 0.98rem;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.simple-tile-price {
+    font-size: 0.85rem;
+    font-weight: 800;
+    color: var(--color-gold);
+}
+
+.simple-tile-stock {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--color-danger);
+}
+
+.simple-tile-qty {
+    position: absolute;
+    top: -7px;
+    right: -5px;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 13px;
+    background: #10B981;
+    color: #04140d;
+    font-size: 0.85rem;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+/* Cuenta en modo simple: sin desglose de IVA, delivery, extra ni ticket,
+   salvo que abran "Más opciones". */
+.cart-simple:not(.cart-mas-opciones) .cart-iva-row,
+.cart-simple:not(.cart-mas-opciones) #btn-cart-delivery,
+.cart-simple:not(.cart-mas-opciones) #btn-cart-extra,
+.cart-simple:not(.cart-mas-opciones) #btn-cart-share {
+    display: none !important;
+}
+
+.cart-simple #btn-cart-checkout,
+.cart-simple #btn-cart-more {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--color-text-muted, #cbd5e1);
+}
+
+/* Barra fija abajo en el celular con el total y COBRAR. */
+.simple-cobrar-bar { display: none; }
+
+@media (max-width: 767px) {
+    body.modo-simple .simple-cobrar-bar {
+        display: flex;
+        position: fixed;
+        left: 0.5rem;
+        right: 0.5rem;
+        bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+        z-index: 900;
+        gap: 0.5rem;
+        padding: 0.45rem;
+        border-radius: 16px;
+        background: rgba(6, 14, 28, 0.96);
+        border: 1.5px solid var(--color-gold);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+
+    body.modo-simple #view-local { padding-bottom: 5.5rem; }
+
+    .simple-bar-info {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        background: transparent;
+        border: none;
+        color: var(--color-white);
+        font-size: 0.75rem;
+        cursor: pointer;
+        padding: 0 0.4rem;
+    }
+
+    .simple-bar-info strong { font-size: 1.15rem; color: var(--color-gold); }
+
+    .simple-bar-cobrar {
+        flex: 1.1;
+        min-height: 52px;
+        border: none;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+        color: #fff;
+        font-size: 1.05rem;
+        font-weight: 900;
+        cursor: pointer;
+    }
+}

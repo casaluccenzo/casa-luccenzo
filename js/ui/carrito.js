@@ -386,13 +386,63 @@ function openExtraPicker() {
     nameIn.focus();
 }
 
+// Modo simple: "Más opciones" abierto o cerrado en la cuenta (vuelve a
+// cerrarse cuando la cuenta queda vacía).
+let _cartMasOpciones = false;
+
+/** COBRAR del modo simple: misma cuenta de siempre, sin pedir nombre, y directo al método de pago. */
+function quickCheckout(fallback) {
+    if (typeof window.handleQuickCheckout === 'function') return window.handleQuickCheckout();
+    return fallback && fallback();
+}
+
+/**
+ * Barra fija abajo en el celular (modo simple): cuántos artículos, total en Bs
+ * y COBRAR, para no tener que bajar hasta la cuenta. Vive dentro de la vista
+ * Local, así que solo se ve en esa pestaña.
+ */
+function renderSimpleCobrarBar(cart, simple) {
+    const host = document.getElementById('view-local');
+    if (!host) return;
+    let bar = document.getElementById('simple-cobrar-bar');
+    const count = (cart || []).filter(it => !(window.Combos && window.Combos.isDeliverySale(it))).reduce((n, it) => n + it.quantity, 0);
+    if (!simple || !cart || cart.length === 0) {
+        if (bar) bar.remove();
+        return;
+    }
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'simple-cobrar-bar';
+        bar.className = 'simple-cobrar-bar';
+        host.appendChild(bar);
+    }
+    const totalVES = cart.reduce((sum, item) => sum + (item.price || 0) * item.quantity, 0) * (window.bcvRate || 1);
+    bar.innerHTML = `
+        <button type="button" class="simple-bar-info" data-action="ver-cuenta">
+            <span><i class="fa-solid fa-cart-shopping"></i> ${count} ${count === 1 ? 'artículo' : 'artículos'}</span>
+            <strong>${escapeHtml(simpleBsLabel(totalVES))}</strong>
+        </button>
+        <button type="button" class="simple-bar-cobrar" data-action="cobrar">
+            <i class="fa-solid fa-hand-holding-dollar"></i> COBRAR
+        </button>`;
+    bar.querySelector('[data-action="ver-cuenta"]').addEventListener('click', () => {
+        const c = document.getElementById('active-cart-container');
+        if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    bar.querySelector('[data-action="cobrar"]').addEventListener('click', () => quickCheckout(window.handleCheckoutCart));
+}
+
 function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
     const container = document.getElementById('active-cart-container');
     if (!container) return;
 
+    const simple = typeof isModoSimple === 'function' && isModoSimple();
+    renderSimpleCobrarBar(cart, simple);
+
     if (!cart || cart.length === 0) {
         container.innerHTML = '';
         container.classList.add('hidden');
+        _cartMasOpciones = false;
         return;
     }
 
@@ -416,7 +466,7 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
     const productLines = cart.filter(item => !isDelivery(item));
 
     container.innerHTML = `
-        <div class="active-cart-card">
+        <div class="active-cart-card${simple ? ' cart-simple' : ''}${simple && _cartMasOpciones ? ' cart-mas-opciones' : ''}">
             <div class="active-cart-header">
                 <span class="active-cart-title">
                     <i class="fa-solid fa-cart-shopping animate-pulse"></i> Cuenta del Cliente Activa
@@ -445,7 +495,7 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                         <div class="cart-item-details">
                             <span class="cart-item-title">${isExtra(item) ? '🛍️ ' : ''}${escapeHtml(item.name)}</span>
                             <span class="cart-item-sub">
-                                $${(item.price || 0).toFixed(2)} &bull; Sub: $${((item.price || 0) * item.quantity).toFixed(2)}${isExtra(item) ? ` &bull; Bs. ${((item.price || 0) * item.quantity * (window.bcvRate || 1)).toFixed(2)} &bull; extra` : ''}
+                                ${simple ? `${escapeHtml(simpleBsLabel((item.price || 0) * (window.bcvRate || 1)))} &bull; Sub: ${escapeHtml(simpleBsLabel((item.price || 0) * item.quantity * (window.bcvRate || 1)))}` : `$${(item.price || 0).toFixed(2)} &bull; Sub: $${((item.price || 0) * item.quantity).toFixed(2)}`}${!simple && isExtra(item) ? ` &bull; Bs. ${((item.price || 0) * item.quantity * (window.bcvRate || 1)).toFixed(2)} &bull; extra` : ''}
                             </span>
                         </div>
                         <div class="cart-item-controls">
@@ -468,13 +518,21 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                     <span>🛵 Delivery (fuera de IVA):</span>
                     <span>$${deliveryUSD.toFixed(2)} &bull; Bs. ${deliveryVES.toFixed(2)}</span>
                 </div>` : ''}
+                ${simple ? `
+                <div class="cart-total-row">
+                    <span class="cart-total-lbl">Total:</span>
+                    <span class="cart-total-val-usd">${escapeHtml(simpleBsLabel(totalVES))}</span>
+                </div>
+                <div class="cart-total-row" style="justify-content: flex-end;">
+                    <span class="cart-total-val-ves">$${totalUSD.toFixed(2)}</span>
+                </div>` : `
                 <div class="cart-total-row">
                     <span class="cart-total-lbl">Total a Cobrar:</span>
                     <span class="cart-total-val-usd">$${totalUSD.toFixed(2)}</span>
                 </div>
                 <div class="cart-total-row" style="justify-content: flex-end;">
                     <span class="cart-total-val-ves">Bs. ${totalVES.toFixed(2)} VES</span>
-                </div>
+                </div>`}
                 <div class="cart-iva-row">
                     <span>Base imponible:</span>
                     <span>$${iva.baseUSD.toFixed(2)} &bull; Bs. ${iva.baseVES.toFixed(2)}</span>
@@ -496,9 +554,19 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
             </div>
 
             <div class="cart-actions-grid">
+                ${simple ? `
+                <button class="btn-cart-submit" id="btn-cart-quick">
+                    <i class="fa-solid fa-hand-holding-dollar text-lg"></i> COBRAR
+                </button>
+                <button class="btn-cart-secondary" id="btn-cart-checkout" style="grid-column: 1 / -1;">
+                    <i class="fa-solid fa-user-clock"></i> Abrir cuenta (paga después)
+                </button>
+                <button class="btn-cart-secondary" id="btn-cart-more" style="grid-column: 1 / -1;">
+                    <i class="fa-solid ${_cartMasOpciones ? 'fa-chevron-up' : 'fa-ellipsis'}"></i> ${_cartMasOpciones ? 'Menos opciones' : 'Más opciones (delivery, extra, ticket, IVA)'}
+                </button>` : `
                 <button class="btn-cart-submit" id="btn-cart-checkout">
                     <i class="fa-solid fa-hand-holding-dollar text-lg"></i> COBRAR / REGISTRAR VENTA
-                </button>
+                </button>`}
                 <button class="btn-cart-secondary danger-outline" id="btn-cart-clear">
                     <i class="fa-solid fa-trash-can"></i> Vaciar
                 </button>
@@ -536,6 +604,13 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
     });
 
     document.getElementById('btn-cart-checkout').addEventListener('click', onCheckout);
+    const quickBtn = document.getElementById('btn-cart-quick');
+    if (quickBtn) quickBtn.addEventListener('click', () => quickCheckout(onCheckout));
+    const moreBtn = document.getElementById('btn-cart-more');
+    if (moreBtn) moreBtn.addEventListener('click', () => {
+        _cartMasOpciones = !_cartMasOpciones;
+        renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout);
+    });
     document.getElementById('btn-cart-clear').addEventListener('click', onClear);
     document.getElementById('btn-cart-share').addEventListener('click', () => {
         const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);

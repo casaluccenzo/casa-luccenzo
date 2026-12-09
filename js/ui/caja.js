@@ -60,6 +60,111 @@ function renderPendingDispatches(replenishments, onConfirm) {
     });
 }
 
+// ================= MODO SIMPLE (desde v1.0.76) =================
+// La caja con lo justo, como en el otro local: botones grandes por sabor y
+// por bebida, un toque = uno más a la cuenta, y "COBRAR" va directo al método
+// de pago. Lo demás (buscador, pestañas, IVA desglosado, delivery, producto
+// extra, ticket, Personal) sigue ahí con "Ver todo". Es solo cómo se ve en
+// ESTE equipo (localStorage): no cambia precios, ventas, facturas ni cierre;
+// cada toque usa el mismo adjustStock y el cobro la misma cuenta de siempre.
+const MODO_SIMPLE_KEY = 'casa_lucenzo_modo_simple';
+
+function isModoSimple() {
+    try { return localStorage.getItem(MODO_SIMPLE_KEY) !== '0'; } catch (e) { return true; }
+}
+
+function setModoSimple(on) {
+    try { localStorage.setItem(MODO_SIMPLE_KEY, on ? '1' : '0'); } catch (e) { /* sin almacenamiento: queda por esta vez */ }
+    applyModoSimpleChrome();
+    if (typeof renderAllViews === 'function') renderAllViews();
+}
+
+/** Pone o quita la clase del body y el texto del botón y del título. */
+function applyModoSimpleChrome() {
+    const on = isModoSimple();
+    document.body.classList.toggle('modo-simple', on);
+    const btn = document.getElementById('btn-modo-simple');
+    if (btn) {
+        btn.innerHTML = on
+            ? '<i class="fa-solid fa-sliders"></i> Ver todo'
+            : '<i class="fa-solid fa-hand-pointer"></i> Modo simple';
+        btn.title = on ? 'Mostrar todas las opciones de la caja' : 'Botones grandes y cobro rápido';
+    }
+    const title = document.querySelector('#view-local .view-title');
+    if (title) {
+        if (!title.dataset.full) title.dataset.full = title.textContent;
+        title.textContent = on ? 'Vender' : title.dataset.full;
+    }
+}
+
+/** "Bs 2.300" o "Bs 805,73" (sin decimales si es redondo). */
+function simpleBsLabel(n) {
+    const v = Math.round((n || 0) * 100) / 100;
+    const whole = Math.abs(v - Math.round(v)) < 0.005;
+    return 'Bs ' + v.toLocaleString('es-VE', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
+}
+
+/** Precio en Bs que se cobra hoy por una unidad suelta (igual que la cuenta). */
+function simpleBsPrice(product) {
+    const fixed = fixedBsOf(product);
+    if (fixed > 0) return fixed;
+    return (product.price || 0) * (window.bcvRate || 1);
+}
+
+function renderSimpleGrid(products, adjustStock, listContainer) {
+    const combosBar = document.getElementById('combos-bar');
+    if (combosBar) combosBar.classList.add('hidden');
+
+    const list = (window.Combos && window.Combos.posOrder) ? window.Combos.posOrder(products) : products;
+    const groups = [
+        { title: 'Pasteles', items: list.filter(p => p.category === 'pastelitos') },
+        { title: 'Bebidas', items: list.filter(p => p.category === 'bebidas') },
+        { title: 'Otros', items: list.filter(p => p.category !== 'pastelitos' && p.category !== 'bebidas') }
+    ].filter(g => g.items.length > 0);
+
+    if (groups.length === 0) {
+        listContainer.innerHTML = '<div style="text-align:center;color:var(--color-text-muted);font-size:0.875rem;padding:2rem 0;">No hay productos a la venta.</div>';
+        return;
+    }
+
+    const cart = window.currentCart || [];
+    const qtyOf = id => { const it = cart.find(i => i.productId === id && !i.combo); return it ? it.quantity : 0; };
+
+    listContainer.innerHTML = groups.map(g => {
+        // Si todos cuestan lo mismo (los pasteles), el precio va una sola vez arriba.
+        const prices = [...new Set(g.items.map(p => simpleBsLabel(simpleBsPrice(p))))];
+        const samePrice = prices.length === 1 && g.items.length > 1 ? prices[0] : '';
+        return `
+        <div class="simple-group">
+            <div class="simple-group-title">${escapeHtml(g.title)}${samePrice ? ` <span>${escapeHtml(samePrice)} c/u</span>` : ''}</div>
+            <div class="simple-grid">
+                ${g.items.map(p => {
+                    const q = qtyOf(p.id);
+                    const low = p.category === 'pastelitos' && p.stock <= 0;
+                    return `
+                    <button type="button" class="simple-tile${q > 0 ? ' in-cart' : ''}" data-id="${escapeHtml(p.id)}">
+                        ${q > 0 ? `<span class="simple-tile-qty">${q}</span>` : ''}
+                        <span class="simple-tile-name">${escapeHtml(p.name)}</span>
+                        ${samePrice ? '' : `<span class="simple-tile-price">${escapeHtml(simpleBsLabel(simpleBsPrice(p)))}</span>`}
+                        ${low ? `<span class="simple-tile-stock">${p.stock < 0 ? `en ${p.stock}` : 'sin cargar'}</span>` : ''}
+                    </button>`;
+                }).join('')}
+            </div>
+        </div>`;
+    }).join('');
+
+    listContainer.querySelectorAll('.simple-tile').forEach(btn => {
+        btn.addEventListener('click', (e) => adjustStock(btn.getAttribute('data-id'), -1, e));
+    });
+}
+
+// Botón "Ver todo / Modo simple" (sistema/index.html).
+document.addEventListener('DOMContentLoaded', () => {
+    applyModoSimpleChrome();
+    const btn = document.getElementById('btn-modo-simple');
+    if (btn) btn.addEventListener('click', () => setModoSimple(!isModoSimple()));
+});
+
 /**
  * Render vitrina list items in the store view, filtered by category and search query
  * @param {Array} products Current products list
@@ -128,6 +233,13 @@ function renderLocal(products, adjustStock, activeCategory = 'todos', searchQuer
         `;
     }
     
+    applyModoSimpleChrome();
+    if (isModoSimple()) {
+        renderSimpleGrid(products, adjustStock, listContainer);
+        updateKitchenBadge(products);
+        return;
+    }
+
     if (activeCategory === 'personal') {
         renderStaffMeals(products, listContainer, searchQuery);
         return;

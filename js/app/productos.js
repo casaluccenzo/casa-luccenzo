@@ -120,6 +120,7 @@ function editProductPrompt(id) {
     document.getElementById('edit-prod-min').value = product.min !== undefined ? product.min : 6;
 
     updateEditPriceBsPreview();
+    renderEditHiddenButton(product);
 
     document.getElementById('edit-product-modal').classList.remove('hidden');
 }
@@ -142,6 +143,61 @@ function updateEditPriceBsPreview() {
             ? `Se cobra Bs. ${fixed.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} fijo. Hoy ≈ $${(fixed / rate).toFixed(2)}. El precio en $ no cambia.`
             : 'Vacío: se cobra el precio en dólares.';
     }
+}
+
+/**
+ * Ocultar / volver a mostrar un producto en la caja y en el menú web
+ * (products.hidden, migración 057). No borra nada: el producto, su precio y
+ * sus ventas siguen en la base, y cierres e informes suman igual.
+ * @param {string} id Product identifier
+ */
+async function toggleProductHidden(id) {
+    const product = products.find(p => p.id === id);
+    if (!product) return;
+    const hide = product.hidden !== true;
+    triggerHaptic(15);
+
+    if (hide && !confirm(`¿Ocultar "${product.name}"?\n\nDeja de salir en la caja y en el menú web. No se borra nada: su precio y sus ventas quedan guardados, y lo puedes volver a mostrar cuando quieras.`)) return;
+
+    if (window.SupabaseManager.isConfigured()) {
+        const result = await window.SupabaseManager.setProductHidden(id, hide);
+        if (result === 'sin-sql') {
+            window.UIManager.showToast("⚠️ Falta activar esta opción: corre primero el SQL de \"ocultar productos\" en Supabase.", "fa-solid fa-triangle-exclamation");
+            return;
+        }
+        if (result !== 'ok') {
+            window.UIManager.showToast("⚠️ No se pudo guardar (¿sin conexión?). Prueba de nuevo.", "fa-solid fa-wifi");
+            return;
+        }
+    }
+
+    product.hidden = hide;
+    window.StorageManager.saveProducts(products);
+
+    // Si estaba en la cuenta abierta, se queda ahí (ya se iba a vender);
+    // solo deja de salir en la lista.
+    window.UIManager.renderSettingsProducts(products, editProductPrompt, deleteProduct);
+    window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
+    if (window.UIManager.updateKitchenBadge) window.UIManager.updateKitchenBadge(products);
+    renderEditHiddenButton(product);
+    window.UIManager.showToast(hide ? `🙈 "${product.name}" oculto. Ya no sale en la caja ni en la web.` : `👁️ "${product.name}" vuelve a salir en la caja y en la web.`, hide ? "fa-solid fa-eye-slash" : "fa-solid fa-eye");
+    logActivity(hide ? "Producto Oculto" : "Producto Visible", `${hide ? 'Ocultado' : 'Vuelve a mostrarse'}: ${product.name}`);
+}
+
+/** Botón de ocultar/mostrar dentro de "Editar producto". */
+function renderEditHiddenButton(product) {
+    const btn = document.getElementById('btn-edit-prod-hidden');
+    const idEl = document.getElementById('edit-prod-id');
+    if (!btn || !product || !idEl || idEl.value !== product.id) return;
+    const hidden = product.hidden === true;
+    btn.dataset.hidden = hidden ? '1' : '0';
+    btn.innerHTML = hidden
+        ? '<i class="fa-solid fa-eye"></i> Oculto · Volver a mostrar en la caja'
+        : '<i class="fa-solid fa-eye-slash"></i> Ya no lo vendemos · Ocultar';
+    const note = document.getElementById('edit-prod-hidden-note');
+    if (note) note.textContent = hidden
+        ? 'No sale en la caja ni en el menú web. Sus ventas y su precio siguen guardados.'
+        : 'Ocultar no borra nada: sus ventas y su precio quedan guardados.';
 }
 
 /**

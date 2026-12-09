@@ -667,8 +667,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 shareShiftReportPdf(caracasDateStr(), shift);
             } else if (!currentReportData.isHistory) {
                 const closed = await closeDayAndResetLogs();
+                if (closed !== true) {
+                    // No se cerró (sin internet, o se canceló): no mandar el
+                    // reporte de un día que sigue abierto. La ventana queda
+                    // abierta para intentar otra vez.
+                    if (waTab) waTab.close();
+                    return;
+                }
                 // Sin await: el PDF se arma en el servidor y no debe demorar WhatsApp.
-                if (closed) requestDayReportPdf();
+                requestDayReportPdf();
             }
 
             const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;

@@ -34,11 +34,19 @@ function exportDayCloseToPDF(salesLog = [], expenses = [], products = [], custom
         'dulces': { label: '🍬 Dulces', items: {} },
         'extra': { label: '🛍️ Productos extra (comprados afuera)', items: {} },
         'personal': { label: '👥 Consumo del personal (al costo)', items: {} },
-        'delivery': { label: '🛵 Delivery (fuera de IVA)', items: {} }
+        'delivery': { label: '🛵 Delivery (fuera de IVA)', items: {} },
+        'abonos': { label: '🤝 Abonos de fiados', items: {} }
     };
 
     salesLog.forEach(sale => {
-        if (sale.productId === 'abono') return;
+        if (sale.productId === 'abono') {
+            // Abono de un fiado: suma al total del día, así que también sale
+            // en el detalle (antes se saltaba y el detalle no cuadraba).
+            const it = categorySales['abonos'].items['Abonos cobrados'] || (categorySales['abonos'].items['Abonos cobrados'] = { count: 0, price: 0, total: 0 });
+            it.count++;
+            it.total += sale.price || 0;
+            return;
+        }
 
         // Find product category
         const prod = products.find(p => p.id === sale.productId);
@@ -71,30 +79,10 @@ function exportDayCloseToPDF(salesLog = [], expenses = [], products = [], custom
         categorySales[category].items[cleanName].total += sale.price || 0;
     });
 
-    // Group payment methods
-    const methods = {
-        'Efectivo $': { label: 'Efectivo Divisas ($)', count: 0, amount: 0 },
-        'Pago Móvil': { label: 'Pago Móvil (Bs.)', count: 0, amount: 0 },
-        'Punto de Venta': { label: 'Punto de Venta (Bs.)', count: 0, amount: 0 },
-        'Efectivo Bs.': { label: 'Efectivo Bolívares (Bs.)', count: 0, amount: 0 },
-        'Deuda / Crédito': { label: 'Cuentas por Cobrar (Créditos)', count: 0, amount: 0 }
-    };
-
-    salesLog.forEach(s => {
-        let method = 'Efectivo $';
-        const match = s.name.match(/\(Pagado - (.*?)\)/);
-        if (match) {
-            const parsed = match[1];
-            if (methods[parsed]) method = parsed;
-        } else if (s.name.includes('(Pendiente)')) {
-            method = 'Deuda / Crédito';
-        }
-        
-        if (methods[method]) {
-            methods[method].count++;
-            methods[method].amount += s.price || 0;
-        }
-    });
+    // Group payment methods (helper compartido con el panel de Estadísticas:
+    // js/ui/shared.js). Antes solo conocía 5 métodos y Transferencia,
+    // Biopago, cuentas abiertas y abonos salían como "Efectivo Divisas".
+    const { rows: methodRows } = window.groupSalesByPaymentMethod(salesLog);
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
@@ -295,101 +283,53 @@ function exportDayCloseToPDF(salesLog = [], expenses = [], products = [], custom
         }
     `;
 
+    // Detalle de artículos: TODAS las secciones que suman al total. Antes
+    // delivery, productos extra y abonos sumaban al "Total Facturado" pero no
+    // salían aquí (y un día con solo delivery decía "No hubo ventas").
+    const fmtBs = (usd) => (usd * rate).toLocaleString('es-VE', { minimumFractionDigits: 2 });
+    const sections = [
+        ['pasteles', '🥐 PASTELES Y COMIDA', 'ud.', 'uds.'],
+        ['bebidas', '🥤 BEBIDAS', 'ud.', 'uds.'],
+        ['dulces', '🍬 DULCES', 'ud.', 'uds.'],
+        ['extra', '🛍️ PRODUCTOS EXTRA (COMPRADOS AFUERA)', 'ud.', 'uds.'],
+        ['delivery', '🛵 DELIVERY (FUERA DE IVA)', 'envío', 'envíos'],
+        ['personal', '👥 CONSUMO DEL PERSONAL (AL COSTO)', 'ud.', 'uds.'],
+        ['abonos', '🤝 ABONOS DE FIADOS', 'abono', 'abonos']
+    ];
     let productRowsHtml = '';
-    
-    // Render Pasteles
-    const pastelesItems = Object.entries(categorySales['pasteles'].items);
-    if (pastelesItems.length > 0) {
+    sections.forEach(([key, title, unitOne, unitMany]) => {
+        const items = Object.entries(categorySales[key].items);
+        if (items.length === 0) return;
         productRowsHtml += `
             <tr style="background-color: var(--v-11-19-41-04, rgba(11, 19, 41, 0.04)); font-weight: 800;">
-                <td colspan="4" style="color: #0b1329; border-bottom: 2px solid #0b1329; padding-top: 1.5rem; text-align: left;">🥐 PASTELES Y COMIDA</td>
+                <td colspan="4" style="color: #0b1329; border-bottom: 2px solid #0b1329; padding-top: 1.5rem; text-align: left;">${title}</td>
             </tr>
         `;
-        pastelesItems.forEach(([name, data]) => {
+        items.forEach(([name, data]) => {
             productRowsHtml += `
                 <tr>
-                    <td style="padding-left: 1.5rem;">${name}</td>
-                    <td>${data.count} uds.</td>
+                    <td style="padding-left: 1.5rem;">${escapeHtml(name)}</td>
+                    <td>${data.count} ${data.count === 1 ? unitOne : unitMany}</td>
                     <td style="font-weight: 600;">$${data.total.toFixed(2)}</td>
-                    <td style="color: #64748b;">Bs. ${(data.total * rate).toLocaleString('es-VE', { minimumFractionDigits: 2 })}</td>
+                    <td style="color: #64748b;">Bs. ${fmtBs(data.total)}</td>
                 </tr>
             `;
         });
-    }
-    
-    // Render Bebidas
-    const bebidasItems = Object.entries(categorySales['bebidas'].items);
-    if (bebidasItems.length > 0) {
-        productRowsHtml += `
-            <tr style="background-color: var(--v-11-19-41-04, rgba(11, 19, 41, 0.04)); font-weight: 800;">
-                <td colspan="4" style="color: #0b1329; border-bottom: 2px solid #0b1329; padding-top: 1.5rem; text-align: left;">🥤 BEBIDAS</td>
-            </tr>
-        `;
-        bebidasItems.forEach(([name, data]) => {
-            productRowsHtml += `
-                <tr>
-                    <td style="padding-left: 1.5rem;">${name}</td>
-                    <td>${data.count} uds.</td>
-                    <td style="font-weight: 600;">$${data.total.toFixed(2)}</td>
-                    <td style="color: #64748b;">Bs. ${(data.total * rate).toLocaleString('es-VE', { minimumFractionDigits: 2 })}</td>
-                </tr>
-            `;
-        });
-    }
+    });
 
-    // Render Dulces
-    const dulcesItems = Object.entries(categorySales['dulces'].items);
-    if (dulcesItems.length > 0) {
-        productRowsHtml += `
-            <tr style="background-color: var(--v-11-19-41-04, rgba(11, 19, 41, 0.04)); font-weight: 800;">
-                <td colspan="4" style="color: #0b1329; border-bottom: 2px solid #0b1329; padding-top: 1.5rem; text-align: left;">🍬 DULCES</td>
-            </tr>
-        `;
-        dulcesItems.forEach(([name, data]) => {
-            productRowsHtml += `
-                <tr>
-                    <td style="padding-left: 1.5rem;">${name}</td>
-                    <td>${data.count} uds.</td>
-                    <td style="font-weight: 600;">$${data.total.toFixed(2)}</td>
-                    <td style="color: #64748b;">Bs. ${(data.total * rate).toLocaleString('es-VE', { minimumFractionDigits: 2 })}</td>
-                </tr>
-            `;
-        });
-    }
-
-    // Consumo del personal, aparte: entra a caja pero no es venta al público
-    const personalItems = Object.entries(categorySales['personal'].items);
-    if (personalItems.length > 0) {
-        productRowsHtml += `
-            <tr style="background-color: var(--v-11-19-41-04, rgba(11, 19, 41, 0.04)); font-weight: 800;">
-                <td colspan="4" style="color: #0b1329; border-bottom: 2px solid #0b1329; padding-top: 1.5rem; text-align: left;">👥 CONSUMO DEL PERSONAL (AL COSTO)</td>
-            </tr>
-        `;
-        personalItems.forEach(([name, data]) => {
-            productRowsHtml += `
-                <tr>
-                    <td style="padding-left: 1.5rem;">${name}</td>
-                    <td>${data.count} uds.</td>
-                    <td style="font-weight: 600;">$${data.total.toFixed(2)}</td>
-                    <td style="color: #64748b;">Bs. ${(data.total * rate).toLocaleString('es-VE', { minimumFractionDigits: 2 })}</td>
-                </tr>
-            `;
-        });
-    }
-
-    if (pastelesItems.length === 0 && bebidasItems.length === 0 && dulcesItems.length === 0 && personalItems.length === 0) {
+    if (productRowsHtml === '') {
         productRowsHtml = '<tr><td colspan="4" style="text-align: center; color: #64748b;">No hubo ventas registradas hoy.</td></tr>';
     }
 
     let methodRowsHtml = '';
-    Object.entries(methods).forEach(([key, m]) => {
-        if (m.count > 0) {
+    methodRows.forEach(m => {
+        if (m.items > 0) {
             methodRowsHtml += `
                 <tr>
-                    <td>${m.label}</td>
-                    <td>${m.count} trans.</td>
+                    <td>${m.icon} ${escapeHtml(m.label)}</td>
+                    <td>${m.count} ${m.count === 1 ? 'cuenta' : 'cuentas'}</td>
                     <td style="font-weight: 600;">$${m.amount.toFixed(2)}</td>
-                    <td style="color: #64748b;">Bs. ${(m.amount * rate).toLocaleString('es-VE', { minimumFractionDigits: 2 })}</td>
+                    <td style="color: #64748b;">Bs. ${fmtBs(m.amount)}</td>
                 </tr>
             `;
         }
@@ -478,7 +418,7 @@ function exportDayCloseToPDF(salesLog = [], expenses = [], products = [], custom
                 <thead>
                     <tr>
                         <th>Método de Pago</th>
-                        <th>Transacciones</th>
+                        <th>Cuentas cobradas</th>
                         <th>Monto ($ USD)</th>
                         <th>Monto (Bs. VES)</th>
                     </tr>

@@ -1444,13 +1444,15 @@ async function fetchAppConfig() {
 // moved last_close_at() at all once the old queue is gone.
 async function insertDayClose(closedAt, deviceId) {
     const id = crypto.randomUUID ? crypto.randomUUID() : 'dc_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
-    if (!client) return;
+    if (!client) return false;
     const payload = { id, closed_at: closedAt, device_id: deviceId || null };
     try {
         const { error } = await client.from('day_closes').insert(payload);
         if (error) throw error;
+        return true;
     } catch (e) {
         console.error("Supabase insertDayClose failed:", e);
+        return false;
     }
 }
 
@@ -1463,7 +1465,10 @@ async function upsertAppConfig(config) {
     // columnas inexistentes -> queda enganchado en el offline queue para
     // siempre). No se tocan aca tampoco -- ni schema.js las declara, asi que
     // intentar escribirlas localmente tiraria "no such column" en SQLite.
-    if (!client) return;
+    // Devuelve true si el servidor guardó el cambio y false si no. Antes no
+    // devolvía nada y tragaba el error: el cierre de jornada creía que había
+    // cerrado aunque internet/el servidor fallara (ver closeDayAndResetLogs).
+    if (!client) return false;
     // Partial upsert: only touch the columns the caller actually passed.
     // This used to unconditionally write bcv_rate + use_auto_bcv, so a call
     // that only meant to set last_close_time (the day close) clobbered the
@@ -1487,18 +1492,21 @@ async function upsertAppConfig(config) {
     if (config.pinCocina !== undefined) payload.pin_cocina = config.pinCocina;
     if (config.pinAdmin !== undefined) payload.pin_admin = config.pinAdmin;
 
-    if (dbSupportsLastClose) {
-        if (config.lastCloseTime !== undefined) {
-            payload.last_close_time = config.lastCloseTime;
-            supabaseLastCloseTime = config.lastCloseTime;
-        }
+    const settingLastClose = dbSupportsLastClose && config.lastCloseTime !== undefined;
+    if (settingLastClose) {
+        payload.last_close_time = config.lastCloseTime;
     }
 
     try {
         const { error } = await client.from('app_config').upsert(payload);
         if (error) throw error;
+        // Solo después de que el servidor lo guardó: si falla, este equipo
+        // sigue viendo el día abierto igual que la base y los demás equipos.
+        if (settingLastClose) supabaseLastCloseTime = config.lastCloseTime;
+        return true;
     } catch (e) {
         console.error("Supabase upsertAppConfig failed:", e);
+        return false;
     }
 }
 

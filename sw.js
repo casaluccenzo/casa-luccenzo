@@ -70,11 +70,12 @@ const ASSETS_TO_CACHE = [
   '/sistema/',
   '/sistema/index.html',
   '/manifest.json',
-  // main.css is requested with ?v=; the three files it @imports are not.
+  // main.css y los tres que importa van con ?v= (css/main.css), así una
+  // versión nueva nunca mezcla JS nuevo con CSS viejo.
   `/css/main.css?v=${APP_VERSION}`,
-  '/css/variables.css',
-  '/css/layout.css',
-  '/css/components.css',
+  `/css/variables.css?v=${APP_VERSION}`,
+  `/css/layout.css?v=${APP_VERSION}`,
+  `/css/components.css?v=${APP_VERSION}`,
   ...SCRIPTS,
   '/img/logo-192.png',
   '/img/logo-512.png',

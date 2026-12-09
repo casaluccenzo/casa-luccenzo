@@ -1,4 +1,7 @@
 /* Main Stylesheet Orchestrator */
-@import url('variables.css');
-@import url('layout.css');
-@import url('components.css');
+/* Los @import llevan ?v= (lo pone scripts/inject-version.js al publicar):
+   sin eso el celular seguía con el components.css viejo y el modo simple
+   (v1.0.76) salió sin estilos. */
+@import url('variables.css?v=__APP_VERSION__');
+@import url('layout.css?v=__APP_VERSION__');
+@import url('components.css?v=__APP_VERSION__');

@@ -140,14 +140,13 @@ function renderSimpleGrid(products, adjustStock, listContainer) {
             <div class="simple-grid">
                 ${g.items.map(p => {
                     const q = qtyOf(p.id);
-                    const low = p.category === 'pastelitos' && p.stock <= 0;
+                    // Sin avisos de vitrina ("en -6", "sin cargar"): en el modo
+                    // simple solo nombre y precio. El stock se ve en "Ver todo".
                     return `
                     <button type="button" class="simple-tile${q > 0 ? ' in-cart' : ''}" data-id="${escapeHtml(p.id)}">
                         ${q > 0 ? `<span class="simple-tile-qty">${q}</span>` : ''}
                         <span class="simple-tile-name">${escapeHtml(p.name)}</span>
-                        ${samePrice ? '' : `<span class="simple-tile-price">${escapeHtml(simpleBsLabel(simpleBsPrice(p)))}</span>`}
-                        ${low ? `<span class="simple-tile-stock">${p.stock < 0 ? `en ${p.stock}` : 'sin cargar'}</span>` : ''}
-                    </button>`;
+                        ${samePrice ? '' : `<span class="simple-tile-price">${escapeHtml(simpleBsLabel(simpleBsPrice(p)))}</span>`}                    </button>`;
                 }).join('')}
             </div>
         </div>`;

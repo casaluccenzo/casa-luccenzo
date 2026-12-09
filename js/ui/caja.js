@@ -157,6 +157,43 @@ function renderSimpleGrid(products, adjustStock, listContainer) {
     });
 }
 
+/**
+ * Panel "Cuentas activas" al costado de la caja (solo se ve en pantallas
+ * anchas con el modo simple; en celular o tablet sigue en Clientes →
+ * Cuentas). Lo llama renderClientesView con las cuentas sin pagar.
+ */
+function renderLocalCuentasActivas(activeGroups, onOpen) {
+    const list = document.getElementById('local-cuentas-list');
+    const count = document.getElementById('local-cuentas-count');
+    if (!list) return;
+    const groups = (activeGroups || []).slice().sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+    if (count) count.textContent = groups.length ? String(groups.length) : '';
+    if (groups.length === 0) {
+        list.innerHTML = '<div class="local-cuentas-empty">No hay cuentas abiertas.<br>Usa "Abrir cuenta (paga después)" para las mesas.</div>';
+        return;
+    }
+    const rate = window.bcvRate || 1;
+    list.innerHTML = groups.map((g, i) => {
+        let hora = '';
+        try { hora = parseUTCTimestamp(g.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { /* sin hora */ }
+        const items = (g.items || []).reduce((n, it) => n + (it.quantity || 0), 0);
+        return `
+        <button type="button" class="local-cuenta" data-i="${i}">
+            <span class="local-cuenta-top">
+                <span class="local-cuenta-name">${escapeHtml(g.clientName || 'Cliente')}</span>
+                <span class="local-cuenta-hora">${escapeHtml(hora)}</span>
+            </span>
+            <span class="local-cuenta-bottom">
+                <span class="local-cuenta-items">${items} ${items === 1 ? 'artículo' : 'artículos'}</span>
+                <span class="local-cuenta-total">${escapeHtml(simpleBsLabel((g.total || 0) * rate))}</span>
+            </span>
+        </button>`;
+    }).join('');
+    list.querySelectorAll('.local-cuenta').forEach(btn => {
+        btn.addEventListener('click', () => onOpen(groups[Number(btn.getAttribute('data-i'))]));
+    });
+}
+
 // Botón "Ver todo / Modo simple" (sistema/index.html).
 document.addEventListener('DOMContentLoaded', () => {
     applyModoSimpleChrome();

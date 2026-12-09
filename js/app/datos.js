@@ -40,8 +40,41 @@ function updateSyncFreshnessDisplay() {
 async function loadAllDataFromSupabase() {
     console.log("Loading dashboard statistics and logs from Supabase...");
     
+    const SM = window.SupabaseManager;
+
+    // Velocidad (2026-12-09): antes todo iba en cadena -- app_config, y
+    // recién después productos, ventas, gastos, etc. Con internet lento cada
+    // paso es medio segundo o más. Ahora lo que no depende del cierre de
+    // jornada (productos, deudas, reposiciones, insumos, pedidos web) sale ya,
+    // en paralelo con app_config. Las ventas y gastos dependen del último
+    // cierre: si este equipo no tiene ventas pendientes de subir, se piden ya
+    // con el último cierre conocido y, si app_config trae otro, se vuelven a
+    // pedir. Mismo resultado que antes, una espera menos.
+    const othersPromise = Promise.all([
+        SM.fetchProducts(),
+        SM.fetchDebts(),
+        SM.fetchReplenishments(),
+        SM.fetchIngredients(),
+        SM.fetchPedidosOnline()
+    ]);
+    let guessedFilter = null;
+    let salesPromise = null;
+    // Cuándo salió la consulta de ventas que se va a usar: lo que este equipo
+    // subió después de ese momento puede no venir en la respuesta.
+    let salesFetchStartedAt = Date.now();
+    const hasPendingSales = ((window.StorageManager.loadPendingSales && window.StorageManager.loadPendingSales()) || []).length > 0;
+    if (!hasPendingSales && SM.getSalesFilterTime) {
+        guessedFilter = SM.hasServerLastClose()
+            ? SM.getSalesFilterTime()
+            : (window.StorageManager.loadLastCloseTime() || SM.getSalesFilterTime());
+        salesFetchStartedAt = Date.now();
+        salesPromise = Promise.all([SM.fetchSales(guessedFilter), SM.fetchExpenses(guessedFilter)]);
+        // Si al final no se usa, que un error no quede como promesa rechazada suelta.
+        salesPromise.catch(() => {});
+    }
+
     // 1. Fetch app configuration first (to get exchange rate, 2FA status, and day close timestamps)
-    const supConfig = await window.SupabaseManager.fetchAppConfig();
+    const supConfig = await SM.fetchAppConfig();
     if (supConfig) {
         bcvRate = parseFloat(supConfig.bcv_rate) || 732.48;
         useAutoBcv = supConfig.use_auto_bcv !== false;
@@ -81,21 +114,23 @@ async function loadAllDataFromSupabase() {
     // 1b. Antes de leer las ventas, subir las que este equipo tenga
     // pendientes (hechas sin conexión): así el servidor ya las trae y no se
     // confunden con ventas borradas.
-    await window.SupabaseManager.flushPendingSales();
+    await SM.flushPendingSales();
 
-    // 2. Fetch all other datasets in parallel to reduce network latency and roundtrips
+    // 2. Ventas y gastos con el cierre ya confirmado por app_config. Si la
+    // descarga adelantada usó ese mismo cierre, sirve tal cual; si no (otro
+    // equipo cerró la jornada, o app_config no respondió), se piden de nuevo
+    // exactamente como antes.
     // (fetchUsers() used to run here too -- it always failed against a 'users'
     // table that doesn't exist (public.profiles replaced it), and its result
     // was discarded either way since supUsers was never truthy. Removed to
     // stop the guaranteed PGRST205 warning and wasted round-trip on every load.)
-    const [supProducts, supSales, supExpenses, supDebts, supRepls, supIng, supPedidos] = await Promise.all([
-        window.SupabaseManager.fetchProducts(),
-        window.SupabaseManager.fetchSales(),
-        window.SupabaseManager.fetchExpenses(),
-        window.SupabaseManager.fetchDebts(),
-        window.SupabaseManager.fetchReplenishments(),
-        window.SupabaseManager.fetchIngredients(),
-        window.SupabaseManager.fetchPedidosOnline()
+    if (!salesPromise || !supConfig || SM.getSalesFilterTime() !== guessedFilter) {
+        salesFetchStartedAt = Date.now();
+        salesPromise = Promise.all([SM.fetchSales(), SM.fetchExpenses()]);
+    }
+    const [[supSales, supExpenses], [supProducts, supDebts, supRepls, supIng, supPedidos]] = await Promise.all([
+        salesPromise,
+        othersPromise
     ]);
 
     if (supPedidos) {
@@ -147,11 +182,17 @@ async function loadAllDataFromSupabase() {
         // Hasta la v1.0.67 todo caía en (b): sin PowerSync no quedaba
         // registro de qué ventas faltaban por subir, y las ventas hechas con
         // el internet caído desaparecían de la caja (28/11/2026).
+        // También cuentan como "de este equipo, en camino" las que el
+        // servidor confirmó mientras esta consulta ya iba en camino: no
+        // vienen en la respuesta pero tampoco fueron borradas.
         const pendingUuids = new Set((window.StorageManager.loadPendingSales() || []).map(s => s.uuid));
+        if (SM.salesConfirmedSince) {
+            SM.salesConfirmedSince(salesFetchStartedAt - 2000).forEach(u => pendingUuids.add(u));
+        }
         const stillPending = missingLocal.filter(s => pendingUuids.has(s.uuid));
         const unexplained = missingLocal.filter(s => !pendingUuids.has(s.uuid));
 
-        salesLog = [...cleanSupSales, ...stillPending];
+        salesLog = applyInFlightSaleRenames([...cleanSupSales, ...stillPending]);
 
         if (unexplained.length > 0) {
             window.StorageManager.addQuarantinedSales(
@@ -658,6 +699,9 @@ async function handleRealtimeDbUpdate(tableName, payload) {
                     bcv_rate: (newRow.bcv_rate !== null && newRow.bcv_rate !== undefined) ? parseFloat(newRow.bcv_rate) : null,
                     timestamp: newRow.timestamp
                 };
+                // Si este equipo ya la cobró y el nombre nuevo va en camino,
+                // no dejar que el aviso de la inserción la vuelva a "pendiente".
+                if (inFlightSaleRenames.has(formatted.uuid)) formatted.name = inFlightSaleRenames.get(formatted.uuid);
                 if (idx !== -1) {
                     salesLog[idx] = formatted;
                 } else {
@@ -910,7 +954,7 @@ async function performFullFetch(tableName) {
     } else if (tableName === 'sales') {
         const data = await window.SupabaseManager.fetchSales();
         if (data) {
-            salesLog = data;
+            salesLog = applyInFlightSaleRenames(data);
             window.StorageManager.saveSalesLog(salesLog);
             window.UIManager.renderCashRegister(salesLog, expenses);
             window.UIManager.renderSalesHistory(salesLog, handleUndoSale);

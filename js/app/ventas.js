@@ -426,6 +426,28 @@ async function handleEditSale(timestamp) {
  * Marks a sales transaction as paid, updating Supabase and memory (changing suffix to include (Pagado))
  * @param {string} timestamp Sales log entry transaction timestamp
  */
+// Escrituras de ventas recién creadas que todavía no confirmó el servidor,
+// por timestamp de la cuenta (modo simple: el cobro abre sin esperarlas).
+const pendingSaleWrites = new Map();
+function rememberPendingSaleWrite(timestamp, promise) {
+    const p = Promise.resolve(promise).catch(() => false);
+    pendingSaleWrites.set(timestamp, p);
+    p.finally(() => { if (pendingSaleWrites.get(timestamp) === p) pendingSaleWrites.delete(timestamp); });
+}
+function waitPendingSaleWrite(timestamp) {
+    return pendingSaleWrites.get(timestamp) || Promise.resolve(true);
+}
+
+// Cobros ya marcados en este equipo cuyo nuevo nombre ("(Pagado - …)")
+// todavía no llegó al servidor, por uuid. Si justo en ese momento entra un
+// refresco general, datos.js vuelve a ponerles el nombre nuevo en vez de
+// mostrar la cuenta otra vez como pendiente.
+const inFlightSaleRenames = new Map();
+function applyInFlightSaleRenames(list) {
+    if (inFlightSaleRenames.size === 0) return list;
+    return list.map(s => (s && inFlightSaleRenames.has(s.uuid)) ? { ...s, name: inFlightSaleRenames.get(s.uuid) } : s);
+}
+
 async function markTransactionAsPaid(timestamp, paymentMethod, updatedName = null, updatedRif = null) {
     const matchingSales = salesLog.filter(s => s.timestamp === timestamp);
     if (matchingSales.length === 0) return;
@@ -488,10 +510,11 @@ async function markTransactionAsPaid(timestamp, paymentMethod, updatedName = nul
         };
     });
 
-    if (window.SupabaseManager.isConfigured()) {
-        await window.SupabaseManager.upsertSales(updatedSales);
-    }
-
+    // Velocidad (2026-12-09): primero se marca cobrada en este equipo y se
+    // repinta, después se guarda en el servidor. Antes la caja quedaba
+    // esperando la respuesta del servidor para mostrar el cobro. upsertSales
+    // ya maneja sus propios errores (y renombra la copia en la cola si la
+    // venta seguía pendiente de subir), así que el resultado es el mismo.
     // Update local salesLog
     salesLog = salesLog.map(s => {
         if (s.timestamp === timestamp) {
@@ -508,6 +531,21 @@ async function markTransactionAsPaid(timestamp, paymentMethod, updatedName = nul
     window.StorageManager.saveSalesLog(salesLog);
     renderAllViews();
     window.UIManager.showToast(`💵 Cuenta de "${finalName}" cobrada con éxito.`, "fa-solid fa-circle-check");
+
+    if (window.SupabaseManager.isConfigured()) {
+        // Si la cuenta se acaba de crear (modo simple), esperar a que el
+        // servidor tenga las filas antes de renombrarlas: así el cambio de
+        // nombre nunca llega antes que la venta.
+        updatedSales.forEach(s => inFlightSaleRenames.set(s.uuid, s.name));
+        try {
+            await waitPendingSaleWrite(timestamp);
+            await window.SupabaseManager.upsertSales(updatedSales);
+        } finally {
+            updatedSales.forEach(s => {
+                if (inFlightSaleRenames.get(s.uuid) === s.name) inFlightSaleRenames.delete(s.uuid);
+            });
+        }
+    }
 
     // La factura talonario sale sola al cobrar (sin cédula: consumidor final).
     await autoIssueInvoice(timestamp);

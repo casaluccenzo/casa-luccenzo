@@ -3436,34 +3436,30 @@ body.modo-simple #combos-bar {
     }
 }
 
-/* Cuentas activas al costado de la caja (modo simple, pantallas anchas).
-   En celular y tablet no se ve: siguen en Clientes → Cuentas. */
+/* Cuentas activas dentro de la columna de la cuenta (modo simple, pantallas
+   anchas). Solo aparece cuando hay cuentas abiertas y entra deslizándose;
+   sin cuentas no ocupa espacio. En celular sigue en Clientes → Cuentas. */
 .local-cuentas-col { display: none; }
 
-@media (min-width: 1280px) {
-    body.modo-simple main.container-md:has(#view-local:not(.hidden)) {
-        max-width: 1560px;
-    }
-
-    body.modo-simple .local-layout-wrapper {
-        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 0.8fr);
-        gap: 1.5rem;
-    }
-
-    body.modo-simple .local-cuentas-col {
+@media (min-width: 1024px) {
+    body.modo-simple .local-cuentas-col.has-cuentas {
         display: flex;
         flex-direction: column;
         gap: 0.6rem;
-        position: sticky;
-        top: 135px;
-        max-height: calc(100vh - 160px);
-        overflow-y: auto;
         padding: 0.85rem;
         border-radius: 16px;
         border: 1.5px solid rgba(212, 175, 55, 0.45);
         background: rgba(0, 0, 0, 0.18);
+        animation: local-cuentas-in 0.28s ease-out;
     }
 }
+
+@keyframes local-cuentas-in {
+    from { opacity: 0; transform: translateX(40px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+.local-cuenta.is-new { animation: local-cuentas-in 0.28s ease-out; }
 
 .local-cuentas-title {
     font-family: var(--font-serif);

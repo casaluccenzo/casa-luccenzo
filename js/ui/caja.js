@@ -165,11 +165,14 @@ function renderSimpleGrid(products, adjustStock, listContainer) {
 function renderLocalCuentasActivas(activeGroups, onOpen) {
     const list = document.getElementById('local-cuentas-list');
     const count = document.getElementById('local-cuentas-count');
+    const col = document.getElementById('local-cuentas-col');
     if (!list) return;
     const groups = (activeGroups || []).slice().sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
     if (count) count.textContent = groups.length ? String(groups.length) : '';
+    if (col) col.classList.toggle('has-cuentas', groups.length > 0);
+    const prevKeys = new Set(Array.from(list.querySelectorAll('.local-cuenta')).map(b => b.getAttribute('data-key')));
     if (groups.length === 0) {
-        list.innerHTML = '<div class="local-cuentas-empty">No hay cuentas abiertas.<br>Usa "Abrir cuenta (paga después)" para las mesas.</div>';
+        list.innerHTML = '';
         return;
     }
     const rate = window.bcvRate || 1;
@@ -177,8 +180,10 @@ function renderLocalCuentasActivas(activeGroups, onOpen) {
         let hora = '';
         try { hora = parseUTCTimestamp(g.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { /* sin hora */ }
         const items = (g.items || []).reduce((n, it) => n + (it.quantity || 0), 0);
+        const key = String(g.timestamp || '') + '|' + String(g.clientName || '');
+        const isNew = prevKeys.size > 0 && !prevKeys.has(key);
         return `
-        <button type="button" class="local-cuenta" data-i="${i}">
+        <button type="button" class="local-cuenta${isNew ? ' is-new' : ''}" data-i="${i}" data-key="${escapeHtml(key)}">
             <span class="local-cuenta-top">
                 <span class="local-cuenta-name">${escapeHtml(g.clientName || 'Cliente')}</span>
                 <span class="local-cuenta-hora">${escapeHtml(hora)}</span>

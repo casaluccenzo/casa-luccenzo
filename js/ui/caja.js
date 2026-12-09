@@ -111,6 +111,13 @@ function simpleBsPrice(product) {
     return (product.price || 0) * (window.bcvRate || 1);
 }
 
+/** "($1,09)" con products.price tal cual (dólares); vacío si no tiene. */
+function simpleUsdLabel(product) {
+    const usd = Number(product && product.price) || 0;
+    if (usd <= 0) return '';
+    return '($' + usd.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ')';
+}
+
 function renderSimpleGrid(products, adjustStock, listContainer) {
     const combosBar = document.getElementById('combos-bar');
     if (combosBar) combosBar.classList.add('hidden');
@@ -146,7 +153,9 @@ function renderSimpleGrid(products, adjustStock, listContainer) {
                     <button type="button" class="simple-tile${q > 0 ? ' in-cart' : ''}" data-id="${escapeHtml(p.id)}">
                         ${q > 0 ? `<span class="simple-tile-qty">${q}</span>` : ''}
                         <span class="simple-tile-name">${escapeHtml(p.name)}</span>
-                        ${samePrice ? '' : `<span class="simple-tile-price">${escapeHtml(simpleBsLabel(simpleBsPrice(p)))}</span>`}                    </button>`;
+                        ${samePrice ? '' : `<span class="simple-tile-price">${escapeHtml(simpleBsLabel(simpleBsPrice(p)))}</span>`}
+                        ${samePrice || !simpleUsdLabel(p) ? '' : `<span class="simple-tile-usd">${escapeHtml(simpleUsdLabel(p))}</span>`}
+                    </button>`;
                 }).join('')}
             </div>
         </div>`;

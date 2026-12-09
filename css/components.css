@@ -3347,6 +3347,13 @@ body.modo-simple #combos-bar {
     color: var(--color-gold);
 }
 
+.simple-tile-usd {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--color-success, #10b981);
+    margin-top: -0.15rem;
+}
+
 .simple-tile-stock {
     font-size: 0.68rem;
     font-weight: 700;

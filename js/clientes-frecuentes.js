@@ -5,6 +5,8 @@
 // nuevo en la base. Sin dependencias, para poder probarlo en Node.
 (function (root) {
     const CACHE_KEY = 'casa_lucenzo_clientes_frecuentes';
+    const CACHE_AT_KEY = 'casa_lucenzo_clientes_frecuentes_at';
+    const FRESH_MS = 10 * 60 * 1000;
 
     /** Quita acentos y pasa a minúsculas, para buscar sin importar cómo se escribió. */
     function fold(text) {
@@ -106,7 +108,26 @@
     }
 
     function writeCache(list) {
-        try { if (root.localStorage) root.localStorage.setItem(CACHE_KEY, JSON.stringify(list)); } catch (e) { /* sin espacio: no pasa nada */ }
+        try {
+            if (root.localStorage) {
+                root.localStorage.setItem(CACHE_KEY, JSON.stringify(list));
+                root.localStorage.setItem(CACHE_AT_KEY, String(Date.now()));
+            }
+        } catch (e) { /* sin espacio: no pasa nada */ }
+    }
+
+    function cacheAgeMs() {
+        try {
+            const at = Number(root.localStorage && root.localStorage.getItem(CACHE_AT_KEY));
+            return at > 0 ? Date.now() - at : Infinity;
+        } catch (e) { return Infinity; }
+    }
+
+    function fromCache(local) {
+        const cached = readCache().filter(c => c && rifKey(c.rif) && c.name);
+        const known = new Set(cached.map(c => rifKey(c.rif)));
+        const extra = buildDirectory(local).filter(c => !known.has(rifKey(c.rif)));
+        return [...cached, ...extra];
     }
 
     /**
@@ -115,22 +136,27 @@
      * guardada en este equipo.
      */
     async function load(localSales) {
+        const local = entriesFrom([], localSales || []);
+        // Velocidad (2026-12-09): desde el modo simple esta ventana sale en
+        // CADA cobro, y bajar todas las facturas + buscar en todas las ventas
+        // tarda (la consulta más pesada del día en la base). Si la lista
+        // guardada tiene menos de FRESH_MS se usa tal cual (más los clientes
+        // de hoy que estén en memoria) y no se pregunta al servidor.
+        if (cacheAgeMs() < FRESH_MS && readCache().length > 0) {
+            return fromCache(local);
+        }
         let remote = null;
         const sm = root.SupabaseManager;
         if (sm && sm.isConfigured && sm.isConfigured() && sm.fetchKnownClients) {
             remote = await sm.fetchKnownClients();
         }
-        const local = entriesFrom([], localSales || []);
         if (remote) {
             const list = buildDirectory([...entriesFrom(remote.invoices, remote.sales), ...local]);
             writeCache(list);
             return list;
         }
         // Sin conexión: la lista guardada, más los de hoy que no estén en ella.
-        const cached = readCache().filter(c => c && rifKey(c.rif) && c.name);
-        const known = new Set(cached.map(c => rifKey(c.rif)));
-        const extra = buildDirectory(local).filter(c => !known.has(rifKey(c.rif)));
-        return [...cached, ...extra];
+        return fromCache(local);
     }
 
     root.ClientesFrecuentes = { fold, rifKey, prettyRif, isGenericName, parseSaleClient, buildDirectory, search, entriesFrom, load, CACHE_KEY };

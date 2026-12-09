@@ -120,6 +120,14 @@ self.addEventListener('fetch', event => {
     caches.match(event.request)
       .then(cachedResponse => {
         if (cachedResponse) {
+          // Velocidad (2026-12-09): los archivos con ?v=<versión> nunca
+          // cambian dentro de una versión (una versión nueva trae otra URL y
+          // otro sw.js). Antes, cada vez que se abría el sistema se volvían a
+          // pedir los ~60 archivos por detrás, compitiendo con las consultas
+          // a la base justo al arrancar (con datos móviles se nota).
+          if (event.request.url.includes(`v=${APP_VERSION}`)) {
+            return cachedResponse;
+          }
           // background fetch to update the cache (stale-while-revalidate)
           fetch(event.request)
             .then(networkResponse => {

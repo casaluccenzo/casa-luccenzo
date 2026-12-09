@@ -190,10 +190,13 @@ function currentSalesExpensesFilterTime() {
     return supabaseLastCloseTime ? supabaseLastCloseTime : todayStart.toISOString();
 }
 
-async function fetchSales() {
+// `filterTimeOverride`: solo para la carga en paralelo de datos.js, que pide
+// las ventas antes de que llegue app_config usando el último cierre que ya
+// conoce; si el cierre resulta otro, vuelve a pedirlas sin override.
+async function fetchSales(filterTimeOverride) {
     if (!client) return null;
     try {
-        const filterTime = currentSalesExpensesFilterTime();
+        const filterTime = filterTimeOverride || currentSalesExpensesFilterTime();
 
         // Must page like every other unbounded sales read (see the note above
         // fetchAllPages). A single day normally sits far under the 1000-row
@@ -215,12 +218,13 @@ async function fetchSales() {
     }
 }
 
-async function fetchExpenses() {
+async function fetchExpenses(filterTimeOverride) {
     if (!client) return null;
     try {
+        const filterTime = filterTimeOverride || currentSalesExpensesFilterTime();
         // Paged for the same reason as fetchSales above.
         const rows = await fetchAllPages(offset => client.from('expenses').select('*')
-            .gte('timestamp', currentSalesExpensesFilterTime())
+            .gte('timestamp', filterTime)
             .order('timestamp', { ascending: true })
             .order('uuid', { ascending: true })
             .range(offset, offset + POSTGREST_PAGE_SIZE - 1));
@@ -476,6 +480,25 @@ async function writeSalesToServer(sales) {
     return confirmed;
 }
 
+// uuid -> momento (ms) en que el servidor confirmó una venta de ESTE equipo.
+// datos.js lo usa para no confundir una venta que se confirmó mientras ya
+// venía en camino la lista de ventas (y por eso no está en ella) con una
+// venta borrada en el servidor.
+const recentlyConfirmedSales = new Map();
+function markSalesConfirmed(uuids) {
+    const now = Date.now();
+    (uuids || []).forEach(u => recentlyConfirmedSales.set(u, now));
+    // Solo hace falta recordar los últimos minutos.
+    for (const [u, t] of recentlyConfirmedSales) {
+        if (now - t > 10 * 60 * 1000) recentlyConfirmedSales.delete(u);
+    }
+}
+function salesConfirmedSince(ms) {
+    const out = new Set();
+    for (const [u, t] of recentlyConfirmedSales) if (t >= ms) out.add(u);
+    return out;
+}
+
 function notifyPendingSalesChanged() {
     if (typeof window.updateSyncStatusUI === 'function') window.updateSyncStatusUI();
 }
@@ -493,6 +516,7 @@ async function insertSales(sales) {
     }
     try {
         const confirmed = await writeSalesToServer(list);
+        markSalesConfirmed(confirmed);
         if (window.StorageManager && window.StorageManager.removePendingSales) {
             window.StorageManager.removePendingSales(confirmed);
         }
@@ -536,6 +560,7 @@ async function flushPendingSales() {
         } catch (e) {
             console.warn(`No se pudieron enviar ${toSend.length} venta(s) pendientes; se reintentará.`, e);
         }
+        markSalesConfirmed(confirmed);
         window.StorageManager.removePendingSales(confirmed);
         notifyPendingSalesChanged();
         const remaining = toSend.length - confirmed.length;
@@ -2025,6 +2050,9 @@ window.SupabaseManager = {
     voidDeliveryNote,
     fetchKnownClients,
     subscribeToChanges,
+    getSalesFilterTime: currentSalesExpensesFilterTime,
+    salesConfirmedSince,
+    hasServerLastClose: () => !!supabaseLastCloseTime,
     getDbSupportsLastClose: () => dbSupportsLastClose,
     fetchStatsData,
     fetchExpensesRange,

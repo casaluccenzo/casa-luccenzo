@@ -586,18 +586,27 @@ async function handleCheckoutCart(opts) {
     // insertSales anota las ventas en la cola de pendientes antes de
     // escribirlas en Supabase; si falla la red quedan en este equipo y se
     // reintentan solas (flushPendingSales). Maneja sus propios errores.
-    if (window.SupabaseManager.isConfigured()) {
-        await window.SupabaseManager.insertSales(newSales);
+    const saveWrite = window.SupabaseManager.isConfigured()
+        ? window.SupabaseManager.insertSales(newSales)
+        : Promise.resolve(true);
+
+    // Modo simple: directo a "Seleccionar método de pago" de esta cuenta
+    // (el mismo de Cuentas Activas → Registrar Pago). Velocidad (2026-12-09):
+    // antes la ventana esperaba a que el servidor confirmara la venta (medio
+    // segundo o más con internet lento). La venta ya está en salesLog y en la
+    // cola de pendientes, así que la ventana abre ya; markTransactionAsPaid
+    // espera esta misma escritura antes de renombrar las filas en el servidor.
+    if (quick) {
+        rememberPendingSaleWrite(timestamp, saveWrite);
+        markTransactionAsPaid(timestamp);
     }
+
+    await saveWrite;
 
     // Admin stats re-read the stored sales, so they go after the write.
     if (currentRole === 'admin') {
         loadAndRenderAdminStats();
     }
-
-    // Modo simple: directo a "Seleccionar método de pago" de esta cuenta
-    // (el mismo de Cuentas Activas → Registrar Pago).
-    if (quick) markTransactionAsPaid(timestamp);
 
     } finally {
         handleCheckoutCart._inProgress = false;

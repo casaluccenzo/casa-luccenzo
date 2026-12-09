@@ -544,35 +544,72 @@
             var ctx = canvas.getContext('2d');
             var w, h, particles;
 
+            // Partículas suaves: con 1,5x de resolución se ven igual y en
+            // celulares de pantalla 3x son 4 veces menos píxeles por cuadro.
+            var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
             function resize() {
-                w = canvas.width = canvas.offsetWidth * devicePixelRatio;
-                h = canvas.height = canvas.offsetHeight * devicePixelRatio;
+                w = canvas.width = Math.round(canvas.offsetWidth * dpr);
+                h = canvas.height = Math.round(canvas.offsetHeight * dpr);
             }
             function makeParticles(n) {
                 particles = Array.from({ length: n }, function () {
                     return {
                         x: Math.random() * w, y: Math.random() * h,
-                        r: (Math.random() * 1.4 + 0.4) * devicePixelRatio,
+                        r: (Math.random() * 1.4 + 0.4) * dpr,
                         s: Math.random() * 0.25 + 0.05, o: Math.random() * 0.5 + 0.15
                     };
                 });
             }
-            function draw() {
+            // Velocidad (2026-12-09): solo se anima mientras la portada está
+            // en pantalla y la pestaña visible (antes seguía dibujando aunque
+            // el cliente estuviera viendo el menú más abajo), y como máximo
+            // ~30 cuadros/s con el movimiento por tiempo.
+            var running = false, onScreen = true, raf = 0, last = 0;
+            function draw(now) {
+                raf = 0;
+                if (!running) return;
+                raf = requestAnimationFrame(draw);
+                if (last && now - last < 31) return; // ~30 cuadros/s: se mueven muy lento, no se nota
+                var k = last ? Math.min((now - last) / 16.67, 3) : 1;
+                last = now;
+                paint(k);
+            }
+            function paint(k) {
                 ctx.clearRect(0, 0, w, h);
                 particles.forEach(function (p) {
-                    p.y -= p.s * devicePixelRatio;
+                    p.y -= p.s * dpr * k;
                     if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
                     ctx.beginPath();
                     ctx.fillStyle = 'rgba(228,205,147,' + p.o + ')';
                     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
                     ctx.fill();
                 });
-                if (!reduceMotion) requestAnimationFrame(draw);
             }
-            resize();
-            makeParticles(Math.round((w * h) / 90000) + 20);
-            window.addEventListener('resize', function () { resize(); makeParticles(Math.round((w * h) / 90000) + 20); });
-            draw();
+            function update() {
+                var want = !reduceMotion && onScreen && !document.hidden;
+                if (want && !running) { running = true; last = 0; raf = requestAnimationFrame(draw); }
+                else if (!want && running) { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
+            }
+            var lastW = 0, lastH = 0;
+            function rebuild() {
+                // En el celular la barra del navegador cambia el alto un poco
+                // al desplazarse: no rehacer todo por eso.
+                if (canvas.offsetWidth === lastW && Math.abs(canvas.offsetHeight - lastH) < 120) return;
+                lastW = canvas.offsetWidth; lastH = canvas.offsetHeight;
+                resize();
+                makeParticles(Math.round((w * h) / 90000) + 20);
+                paint(0);
+            }
+            rebuild();
+            window.addEventListener('resize', rebuild);
+            document.addEventListener('visibilitychange', update);
+            if ('IntersectionObserver' in window) {
+                new IntersectionObserver(function (entries) {
+                    onScreen = entries[0].isIntersecting;
+                    update();
+                }).observe(canvas);
+            }
+            update();
         })();
     </script>
 

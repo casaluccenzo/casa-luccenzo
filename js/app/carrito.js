@@ -461,9 +461,9 @@ async function handleClearCart() {
  */
 /**
  * COBRAR del modo simple (js/ui/caja.js): la misma cuenta que "Cobrar /
- * Registrar venta", sin pedir el nombre antes (queda "Cliente #N"), y al
- * crearla abre de una vez "Seleccionar método de pago" (ahí se puede poner
- * nombre y cédula si el cliente quiere factura con datos). Si cierran esa
+ * Registrar venta": pide nombre y cédula con el buscador de clientes (Gustavo,
+ * 09/12: "como antes"), y al crearla abre de una vez "Seleccionar método de
+ * pago". Si cierran esa
  * ventana sin cobrar, la cuenta queda en Cuentas Activas como siempre.
  * Al corregir una cuenta (Modificar) va por el camino normal, con su nombre.
  */
@@ -498,7 +498,7 @@ async function handleCheckoutCart(opts) {
     // vinieron (js/clientes-frecuentes.js).
     // Al modificar una cuenta el nombre viene como "Nombre - V-123": la cédula va en su casilla.
     const defaultMatch = defaultName.match(/^(.*?)\s+-\s+([VJEGP]-[\d.\-\s]+)$/i);
-    const clientData = quick ? { name: '', rif: '' } : await window.UIManager.promptClientData(
+    const clientData = await window.UIManager.promptClientData(
         defaultMatch ? defaultMatch[1] : defaultName,
         salesLog,
         defaultMatch ? defaultMatch[2].trim() : ''

@@ -3371,9 +3371,8 @@ body.modo-simple #combos-bar {
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 }
 
-/* Cuenta en modo simple: sin desglose de IVA, delivery, extra ni ticket,
-   salvo que abran "Más opciones". */
-.cart-simple:not(.cart-mas-opciones) .cart-iva-row,
+/* Cuenta en modo simple: el IVA se ve siempre (pedido de Gustavo 09/12);
+   delivery, extra y ticket solo con "Más opciones". */
 .cart-simple:not(.cart-mas-opciones) #btn-cart-delivery,
 .cart-simple:not(.cart-mas-opciones) #btn-cart-extra,
 .cart-simple:not(.cart-mas-opciones) #btn-cart-share {

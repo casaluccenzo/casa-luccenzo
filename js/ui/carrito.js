@@ -390,7 +390,7 @@ function openExtraPicker() {
 // cerrarse cuando la cuenta queda vacía).
 let _cartMasOpciones = false;
 
-/** COBRAR del modo simple: misma cuenta de siempre, sin pedir nombre, y directo al método de pago. */
+/** COBRAR del modo simple: misma cuenta de siempre, pide los datos del cliente y va directo al método de pago. */
 function quickCheckout(fallback) {
     if (typeof window.handleQuickCheckout === 'function') return window.handleQuickCheckout();
     return fallback && fallback();
@@ -562,7 +562,7 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                     <i class="fa-solid fa-user-clock"></i> Abrir cuenta (paga después)
                 </button>
                 <button class="btn-cart-secondary" id="btn-cart-more" style="grid-column: 1 / -1;">
-                    <i class="fa-solid ${_cartMasOpciones ? 'fa-chevron-up' : 'fa-ellipsis'}"></i> ${_cartMasOpciones ? 'Menos opciones' : 'Más opciones (delivery, extra, ticket, IVA)'}
+                    <i class="fa-solid ${_cartMasOpciones ? 'fa-chevron-up' : 'fa-ellipsis'}"></i> ${_cartMasOpciones ? 'Menos opciones' : 'Más opciones (delivery, extra, ticket)'}
                 </button>` : `
                 <button class="btn-cart-submit" id="btn-cart-checkout">
                     <i class="fa-solid fa-hand-holding-dollar text-lg"></i> COBRAR / REGISTRAR VENTA

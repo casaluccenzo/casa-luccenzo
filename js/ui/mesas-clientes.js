@@ -935,6 +935,12 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
     // "Ventas por Cliente" view -- see groupSalesByClientAccounts).
     const groupedList = groupSalesByClientAccounts(salesLog);
 
+    // Las mismas cuentas activas, al costado de la caja en pantallas grandes
+    // (modo simple, js/ui/caja.js). Tocar una abre el mismo detalle de aquí.
+    if (typeof renderLocalCuentasActivas === 'function') {
+        renderLocalCuentasActivas(groupedList.filter(g => !g.isPaid), (group) => showClientAccountModal(group, onUndo, onEdit, onPay));
+    }
+
     let activeCount = 0;
     let paidCount = 0;
 

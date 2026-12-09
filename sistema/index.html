@@ -254,10 +254,16 @@
                             Pulsa <strong style="color: var(--color-danger);">[-] Menos</strong> cuando vendas un pastelito.
                         </p>
                     </div>
-                    <!-- Stock manual de pasteles (v1.0.66): reemplaza "Rellenar todo" -->
-                    <button id="btn-cargar-pasteles" class="btn-action-small">
-                        <i class="fa-solid fa-boxes-stacked"></i> Cargar pasteles
-                    </button>
+                    <div class="local-head-actions">
+                        <!-- Modo simple (v1.0.76): botones grandes y cobro rápido; "Ver todo" vuelve a la caja completa -->
+                        <button id="btn-modo-simple" class="btn-action-small" type="button">
+                            <i class="fa-solid fa-sliders"></i> Ver todo
+                        </button>
+                        <!-- Stock manual de pasteles (v1.0.66): reemplaza "Rellenar todo" -->
+                        <button id="btn-cargar-pasteles" class="btn-action-small">
+                            <i class="fa-solid fa-boxes-stacked"></i> Cargar pasteles
+                        </button>
+                    </div>
                 </div>
                 <!-- Responsive Grid/Flex wrapper for catalog and checkout -->
                 <div class="local-layout-wrapper">
@@ -1034,6 +1040,7 @@
                                         <option value="dulces">Dulces</option>
                                         <option value="empanadas">Empanadas</option>
                                         <option value="minis">Minis</option>
+                                        <option value="__ocultos">🙈 Ocultos</option>
                                     </select>
                                 </div>
                                 <div id="settings-products-list" style="overflow-y: auto; flex: 1; padding-right: 0.25rem;">
@@ -1455,6 +1462,12 @@ Puedo ayudarte a revisar ventas, verificar stock, agregar gastos o modificar pre
             <form id="edit-product-form" style="display: flex; flex-direction: column; min-height: 0; flex: 1;">
                 <div class="modal-body" style="display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem 1.5rem;">
                     <input type="hidden" id="edit-prod-id">
+
+                    <!-- Ocultar / mostrar (products.hidden, migración 057): actúa al instante, no borra nada -->
+                    <div class="form-field">
+                        <button type="button" id="btn-edit-prod-hidden" class="btn-touch" style="width: 100%; min-height: 42px; border-radius: var(--radius-md); border: 1px dashed rgba(255,255,255,0.25); background: rgba(255,255,255,0.05); color: var(--color-white); font-size: 0.85rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.45rem;"></button>
+                        <div id="edit-prod-hidden-note" class="field-hint" style="text-align: center; margin-top: 0.3rem;"></div>
+                    </div>
                     
                     <!-- Product Name -->
                     <div class="form-field">

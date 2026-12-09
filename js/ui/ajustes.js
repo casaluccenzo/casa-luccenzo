@@ -39,8 +39,9 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
     // Solo cambia lo que se muestra: no toca precios ni datos.
     const term = _normSearch((document.getElementById('settings-products-search') || {}).value);
     const catFilter = (document.getElementById('settings-products-cat') || {}).value || '';
+    const isHidden = p => !!(window.Combos && window.Combos.isHiddenFromSale(p));
     const shown = (products || []).filter(p =>
-        (!catFilter || (p.category || 'pastelitos') === catFilter) &&
+        (!catFilter || (catFilter === '__ocultos' ? isHidden(p) : (p.category || 'pastelitos') === catFilter)) &&
         (!term || _normSearch(p.name).includes(term))
     );
 
@@ -64,7 +65,12 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
         if (p.category === 'minis') catLabel = 'Minis';
         if (p.category === 'bebidas') catLabel = 'Bebidas';
         if (p.category === 'dulces') catLabel = 'Dulces';
-        if (window.Combos && window.Combos.isHiddenFromSale(p)) catLabel += ' (oculto, no se vende)';
+        const hidden = isHidden(p);
+        if (hidden) catLabel += p.hidden === true ? ' (🙈 oculto)' : ' (oculto, no se vende)';
+        // Solo los ocultos a mano (products.hidden) se vuelven a mostrar desde
+        // aquí; las categorías ocultas por código (Combos.HIDDEN) no.
+        const canToggle = typeof window.toggleProductHidden === 'function' && (p.hidden === true || !hidden);
+        if (hidden) item.style.opacity = '0.6';
 
         item.innerHTML = `
             <div class="settings-product-info">
@@ -74,6 +80,9 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
                 </span>
             </div>
             <div class="settings-actions">
+                ${canToggle ? `<button class="btn-settings-action" data-action="toggle-hidden" title="${p.hidden === true ? 'Volver a mostrar' : 'Ocultar (ya no lo vendemos)'}" style="color: ${p.hidden === true ? '#10B981' : 'var(--color-text-muted)'};">
+                    <i class="fa-solid ${p.hidden === true ? 'fa-eye' : 'fa-eye-slash'}" style="font-size: 10px;"></i>
+                </button>` : ''}
                 <button class="btn-settings-action edit" data-action="edit" title="Editar">
                     <i class="fa-solid fa-pen" style="font-size: 10px;"></i>
                 </button>
@@ -87,6 +96,9 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
             editProduct(p.id);
         });
         
+        const toggleBtn = item.querySelector('[data-action="toggle-hidden"]');
+        if (toggleBtn) toggleBtn.addEventListener('click', () => window.toggleProductHidden(p.id));
+
         item.querySelector('[data-action="delete"]').addEventListener('click', () => {
             deleteProduct(p.id);
         });

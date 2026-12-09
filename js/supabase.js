@@ -388,6 +388,25 @@ async function insertStockMovement({ productId, delta, type, sourceUuid = null, 
     }
 }
 
+// Ocultar / volver a mostrar un producto (migración 057). Solo toca
+// products.hidden: ni precio, ni stock, ni ventas. Devuelve 'ok', 'sin-sql'
+// (la columna aún no existe: falta correr la migración) o 'error'.
+async function setProductHidden(id, hidden) {
+    if (!client) return 'error';
+    try {
+        const { error } = await client.from('products').update({ hidden: !!hidden, updated_at: new Date().toISOString() }).eq('id', id);
+        if (error) {
+            const msg = String(error.message || '') + ' ' + String(error.code || '');
+            if (/hidden/i.test(msg) && /(column|schema cache|PGRST204|42703)/i.test(msg)) return 'sin-sql';
+            throw error;
+        }
+        return 'ok';
+    } catch (e) {
+        console.error("Supabase setProductHidden failed:", e);
+        return 'error';
+    }
+}
+
 async function deleteProduct(id) {
     if (!client) return;
     try {
@@ -1969,6 +1988,7 @@ window.SupabaseManager = {
     upsertProduct,
     resetPastelitoCapacity,
     deleteProduct,
+    setProductHidden,
     insertStockMovement,
     insertSale,
     insertSales,

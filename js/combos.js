@@ -144,9 +144,22 @@
         return HIDDEN.categories.includes(category);
     }
 
-    /** ¿El producto ya no se vende en la caja? */
+    /**
+     * ¿El producto ya no se vende en la caja? Dos formas de ocultarlo:
+     * - products.hidden = true: Gustavo lo oculta él mismo desde "Editar
+     *   producto" (migración 057, desde el 09/12/2026). Manda sobre keepInPos.
+     * - su categoría está en HIDDEN.categories (y no está en keepInPos).
+     * Ocultar no borra nada: el producto y sus ventas viejas siguen en la base.
+     */
     function isHiddenFromSale(product) {
-        return !!product && isHiddenCategory(product.category) && !HIDDEN.keepInPos.includes(product.id);
+        if (!product) return false;
+        if (product.hidden === true) return true;
+        return isHiddenCategory(product.category) && !HIDDEN.keepInPos.includes(product.id);
+    }
+
+    /** ¿Lo oculta el menú web? (su categoría entera, o él mismo con products.hidden) */
+    function isHiddenOnWeb(product) {
+        return !!product && (product.hidden === true || isHiddenCategory(product.category));
     }
 
     /** ¿Esta venta (por su nombre) es consumo del personal? */
@@ -242,6 +255,6 @@
         return list.map((p, i) => [p, i]).sort((a, b) => (rank(a[0]) - rank(b[0])) || (a[1] - b[1])).map(x => x[0]);
     }
 
-    root.Combos = { PROMO, IVA_EXEMPT, POS_FIRST, isIvaExemptSale, ivaExemptUsdOf, posOrder, COMBOS, STAFF, DELIVERY, EXTRA, isExtraSale, cleanExtraName, parseAmount, extraUsdOf, isDeliverySale, parseDeliveryUsd, deliveryUsdOf, caracasWeekday, isPromoDay, fixedBsPrice, comboCategory, comboProducts, comboPastelBsPrice, findDrink, comboBsToday, staffBsPrice, isStaffSale, HIDDEN, visibleCombos, isHiddenCategory, isHiddenFromSale };
+    root.Combos = { PROMO, IVA_EXEMPT, POS_FIRST, isIvaExemptSale, ivaExemptUsdOf, posOrder, COMBOS, STAFF, DELIVERY, EXTRA, isExtraSale, cleanExtraName, parseAmount, extraUsdOf, isDeliverySale, parseDeliveryUsd, deliveryUsdOf, caracasWeekday, isPromoDay, fixedBsPrice, comboCategory, comboProducts, comboPastelBsPrice, findDrink, comboBsToday, staffBsPrice, isStaffSale, HIDDEN, visibleCombos, isHiddenCategory, isHiddenFromSale, isHiddenOnWeb };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.Combos;
 })(typeof window !== 'undefined' ? window : globalThis);

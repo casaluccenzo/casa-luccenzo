@@ -257,6 +257,13 @@ function runCoreUnitTests() {
     assert.strictEqual(Combos.isHiddenCategory('dulces'), true, "REAL Ocultos: el menú web oculta toda la categoría");
     assert.strictEqual(Combos.isHiddenFromSale({ id: 'empanada_pollo', category: 'empanadas' }), true, "REAL Ocultos: las empanadas ya no se venden");
     assert.strictEqual(Combos.isHiddenCategory('empanadas'), true, "REAL Ocultos: el menú web oculta las empanadas");
+    // Ocultos a mano desde "Editar producto" (products.hidden, migración 057).
+    assert.strictEqual(Combos.isHiddenFromSale({ id: 'nefcafe', category: 'bebidas', hidden: true }), true, "REAL Ocultos: un producto oculto a mano no sale en la caja");
+    assert.strictEqual(Combos.isHiddenFromSale({ id: 'nefcafe', category: 'bebidas', hidden: false }), false, "REAL Ocultos: hidden=false se sigue vendiendo");
+    assert.strictEqual(Combos.isHiddenFromSale({ id: 'porcion_de_torta', category: 'dulces', hidden: true }), true, "REAL Ocultos: ocultar a mano manda sobre keepInPos");
+    assert.strictEqual(Combos.isHiddenOnWeb({ id: 'nefcafe', category: 'bebidas', hidden: true }), true, "REAL Ocultos: el menú web oculta los productos ocultos a mano");
+    assert.strictEqual(Combos.isHiddenOnWeb({ id: 'malta', category: 'bebidas' }), false, "REAL Ocultos: sin hidden (antes de la migración) se ve en la web");
+    assert.strictEqual(Combos.isHiddenOnWeb({ id: 'empanada_pollo', category: 'empanadas' }), true, "REAL Ocultos: la web sigue ocultando categorías enteras");
     assert.deepStrictEqual(Combos.visibleCombos(), [], "REAL Ocultos: ningún combo se ofrece (caja ni menú web)");
     assert.ok(Combos.COMBOS.length >= 4, "REAL Ocultos: los combos siguen definidos, solo ocultos");
     assert.ok(Combos.isStaffSale({ name: 'Pollo · Consumo personal [María] (Pagado - Pago Móvil)' }), "REAL Personal: reconoce la venta del personal");

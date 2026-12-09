@@ -610,6 +610,11 @@ async function handleRealtimeDbUpdate(tableName, payload) {
                 price: parseFloat(newRow.price) || 0,
                 cost: parseFloat(newRow.cost) || 0,
                 cost_usd: newRow.cost_usd != null ? (parseFloat(newRow.cost_usd) || null) : null,
+                // Sin esto, un cambio en vivo de cualquier producto le borraba
+                // el precio fijo en Bs en este equipo hasta recargar.
+                price_bs: newRow.price_bs != null ? (parseFloat(newRow.price_bs) || null) : null,
+                // Oculto desde "Editar producto" (migración 057).
+                hidden: newRow.hidden === true,
                 category: newRow.category || 'pastelitos',
                 initial_stock: (newRow.initial_stock !== null && newRow.initial_stock !== undefined) ? parseInt(newRow.initial_stock) : parseInt(newRow.stock)
             };

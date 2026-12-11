@@ -1393,17 +1393,14 @@ async function setProfileActive(id, active) {
     }
 }
 
-// SQLite has no boolean type -- PowerSync stores use_auto_bcv/totp_enabled
-// as 0/1 (see js/powersync/schema.js). Several call sites compare these with
-// `!== false`, which is true for either 0 or 1 (different type, so never
-// strictly equal to the boolean `false`) -- silently always "on" once read
-// from the local DB unless coerced back to a real boolean here.
+// Normaliza la fila de app_config: use_auto_bcv como booleano real (varios
+// lugares comparan con `!== false`) y bcv_rate como número. Las columnas TOTP
+// se borraron en la migración 059.
 function mapAppConfigRow(data) {
     if (!data) return data;
     return {
         ...data,
         use_auto_bcv: !!data.use_auto_bcv,
-        totp_enabled: !!data.totp_enabled,
         bcv_rate: toNum(data.bcv_rate)
     };
 }

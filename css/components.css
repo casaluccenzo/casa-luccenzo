@@ -3750,3 +3750,8 @@ body.modo-simple #combos-bar {
 @media (prefers-reduced-motion: reduce) {
     .day-options-chevron { transition: none; }
 }
+
+@media (max-width: 399px) {
+    .day-options-hint { display: none; }
+    .day-options-summary { justify-content: space-between; }
+}

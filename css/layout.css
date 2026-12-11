@@ -565,24 +565,9 @@ main {
     .local-checkout-col .cart-actions-grid { gap: 0.35rem; margin-top: 0.5rem; }
     .local-checkout-col .btn-cart-submit { height: 44px; }
     .local-checkout-col .btn-cart-secondary { height: 32px; }
-    #day-close-trigger-section {
-        margin-top: 0 !important;
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 0.35rem;
-    }
-    #day-close-trigger-section .btn-touch {
-        margin: 0 !important;
-        min-height: 40px !important;
-        height: auto !important;
-        padding: 0.3rem 0.35rem !important;
-        font-size: 0.62rem !important;
-        line-height: 1.15;
-        flex-direction: column;
-        gap: 0.15rem !important;
-        white-space: normal;
-        text-align: center;
-    }
+    .day-options-summary { padding: 0.45rem 0.7rem; }
+    .day-options-body { gap: 0.35rem; padding: 0 0.5rem 0.5rem; }
+    .day-opt { min-height: 44px !important; }
 }
 
 /* Teléfonos angostos (Samsung S25 ~360 px): cabecera y barra de pestañas que

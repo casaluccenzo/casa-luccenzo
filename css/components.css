@@ -3294,76 +3294,171 @@ body.modo-simple #combos-bar {
     display: none !important;
 }
 
-.simple-group { margin-bottom: 1rem; }
+/* Pantalla de venta (v1.0.84): cada categoría con su color para que el
+   ojo encuentre la tarjeta sin leer. --cat es el color de la categoría y
+   --cat-rgb el mismo en r,g,b para los fondos translúcidos. */
+.simple-group { margin-bottom: 1.15rem; --cat: var(--color-gold); --cat-rgb: 201, 162, 74; }
+.simple-group--pasteles { --cat: #E8A25C; --cat-rgb: 232, 162, 92; }   /* masa al horno */
+.simple-group--bebidas  { --cat: #5CC0CC; --cat-rgb: 92, 192, 204; }   /* frío, hielo */
+.simple-group--otros    { --cat: #B9A2E0; --cat-rgb: 185, 162, 224; }  /* empaques y torta */
 
 .simple-group-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
     font-size: 0.8rem;
     font-weight: 900;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--color-gold);
-    margin: 0 0 0.5rem 0.15rem;
+    color: var(--cat);
+    margin: 0 0 0.55rem 0.15rem;
 }
 
-.simple-group-title span {
-    color: var(--color-white);
-    font-size: 0.95rem;
-    letter-spacing: 0;
-    text-transform: none;
-    margin-left: 0.35rem;
+.simple-group-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(var(--cat-rgb), 0.45), rgba(var(--cat-rgb), 0));
 }
 
 .simple-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.55rem;
+    gap: 0.6rem;
 }
 
 @media (min-width: 480px) { .simple-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 .simple-tile {
     position: relative;
-    min-height: 78px;
-    padding: 0.6rem 0.5rem;
+    min-height: 92px;
+    padding: 0.6rem 0.6rem 0.55rem 0.85rem;
     border-radius: 14px;
-    border: 1.5px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.06);
+    border: 1.5px solid rgba(var(--cat-rgb), 0.28);
+    background:
+        linear-gradient(90deg, var(--cat) 0 5px, transparent 5px),
+        linear-gradient(160deg, rgba(var(--cat-rgb), 0.14), rgba(var(--cat-rgb), 0.04) 70%);
     color: var(--color-white);
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.2rem;
-    text-align: center;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.3rem;
+    text-align: left;
     cursor: pointer;
+    overflow: visible;
     -webkit-tap-highlight-color: transparent;
-    transition: transform 0.08s, background 0.15s, border-color 0.15s;
+    transition: transform 0.08s, background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+@media (hover: hover) {
+    .simple-tile:hover { border-color: rgba(var(--cat-rgb), 0.6); }
 }
 
 .simple-tile:active { transform: scale(0.96); }
 
+.simple-tile:focus-visible {
+    outline: 3px solid var(--cat);
+    outline-offset: 2px;
+}
+
 .simple-tile.in-cart {
     border-color: #10B981;
-    background: rgba(16, 185, 129, 0.16);
+    box-shadow: 0 0 0 1px #10B981 inset;
+    background:
+        linear-gradient(90deg, #10B981 0 5px, transparent 5px),
+        linear-gradient(160deg, rgba(16, 185, 129, 0.2), rgba(16, 185, 129, 0.06) 70%);
 }
 
 .simple-tile-name {
-    font-size: 0.98rem;
+    font-size: 1.02rem;
     font-weight: 800;
     line-height: 1.15;
 }
 
-.simple-tile-price {
-    font-size: 0.85rem;
+.simple-tile-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: -0.1rem;
+}
+
+.simple-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
     font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+    color: var(--color-white);
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.simple-tag i { font-size: 0.62rem; }
+
+/* Retornable y Desechable con colores opuestos: es la confusión más común. */
+.simple-tag--retornable { background: rgba(95, 191, 150, 0.18); border-color: rgba(95, 191, 150, 0.55); color: #9BE3C3; }
+.simple-tag--desechable { background: rgba(226, 109, 92, 0.16); border-color: rgba(226, 109, 92, 0.5); color: #F2A79B; }
+.simple-tag--grande,
+.simple-tag--chica      { background: rgba(201, 162, 74, 0.18); border-color: rgba(201, 162, 74, 0.55); color: #E8D7B2; text-transform: uppercase; font-size: 0.62rem; letter-spacing: 0.06em; }
+.simple-tag--size       { background: transparent; color: var(--color-text-muted); }
+
+.simple-tile-foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem;
+    width: 100%;
+    flex-wrap: wrap;
+}
+
+/* Precio como etiqueta de vitrina: bolívares enteros grandes, céntimos chicos. */
+.simple-tile-price {
+    display: inline-flex;
+    align-items: baseline;
     color: var(--color-gold);
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.simple-price-cur {
+    font-size: 0.72rem;
+    font-weight: 800;
+    margin-right: 0.2rem;
+    opacity: 0.85;
+}
+
+.simple-price-whole { font-size: 1.4rem; letter-spacing: -0.01em; }
+
+.simple-price-cents {
+    font-size: 0.72rem;
+    align-self: flex-start;
+    margin-left: 0.05rem;
+    margin-top: 0.12rem;
+    opacity: 0.85;
 }
 
 .simple-tile-usd {
-    font-size: 0.7rem;
+    font-size: 0.72rem;
     font-weight: 700;
     color: var(--color-success, #10b981);
-    margin-top: -0.15rem;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 379px) {
+    .simple-price-whole { font-size: 1.22rem; }
+    .simple-tile-name { font-size: 0.95rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .simple-tile { transition: none; }
+    .simple-tile:active { transform: none; }
 }
 
 .simple-tile-stock {
@@ -3549,3 +3644,109 @@ body.modo-simple #combos-bar {
 .local-cuenta-hora { font-size: 0.72rem; color: var(--color-text-muted); font-weight: 700; flex-shrink: 0; }
 .local-cuenta-items { font-size: 0.75rem; color: var(--color-text-muted); }
 .local-cuenta-total { font-size: 1.05rem; font-weight: 900; }
+
+/* ================= OPCIONES DE JORNADA (v1.0.84) =================
+   Corte de turno, Cerrar jornada y Limpiar caché plegados en la columna de
+   la cuenta (como en el POS 2.0), para que no compitan con los productos. */
+.day-options-wrap { margin-top: 0.5rem; }
+
+.day-options {
+    border: 1px solid var(--color-border-soft-strong);
+    border-radius: 14px;
+    background: rgba(0, 0, 0, 0.16);
+}
+
+.day-options-summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.7rem 0.9rem;
+    cursor: pointer;
+    user-select: none;
+    border-radius: 14px;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.day-options-summary::-webkit-details-marker { display: none; }
+
+.day-options-summary:focus-visible {
+    outline: 3px solid var(--color-gold);
+    outline-offset: 2px;
+}
+
+.day-options-label {
+    font-family: var(--font-serif);
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: var(--color-gold);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.day-options-hint {
+    flex: 1;
+    font-size: 0.72rem;
+    color: var(--color-text-muted);
+    text-align: right;
+}
+
+.day-options-chevron {
+    color: var(--color-gold);
+    font-size: 0.75rem;
+    transition: transform 0.2s ease;
+}
+
+.day-options[open] .day-options-chevron { transform: rotate(180deg); }
+.day-options[open] .day-options-hint { visibility: hidden; }
+
+.day-options-body {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0 0.75rem 0.75rem;
+}
+
+.day-opt {
+    width: 100%;
+    min-height: 52px;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    padding: 0.5rem 0.9rem;
+    border-radius: 12px;
+    text-align: left;
+    box-shadow: none;
+}
+
+.day-opt i { width: 1.2rem; text-align: center; font-size: 1rem; }
+
+.day-opt span { display: flex; flex-direction: column; line-height: 1.15; }
+.day-opt strong { font-size: 0.9rem; font-weight: 900; }
+.day-opt small { font-size: 0.7rem; font-weight: 600; opacity: 0.75; }
+
+.day-opt--corte {
+    background: transparent;
+    border: 1.5px solid var(--color-gold);
+    color: var(--color-gold);
+}
+
+.day-opt--cierre {
+    background: var(--color-gold);
+    border: 1.5px solid var(--color-gold);
+    color: #0A1426;
+}
+
+.day-opt--cache {
+    background: transparent;
+    border: 1px dashed rgba(255, 255, 255, 0.25);
+    color: var(--color-text-muted);
+}
+
+.day-opt:focus-visible {
+    outline: 3px solid var(--color-gold);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .day-options-chevron { transition: none; }
+}

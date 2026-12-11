@@ -315,20 +315,31 @@
                             <div id="local-cuentas-list" class="local-cuentas-list"></div>
                         </div>
 
-                        <!-- Day Close trigger -->
-                        <div style="margin-top: 1.5rem;" id="day-close-trigger-section">
-                            <button id="btn-corte-turno-open" class="btn-touch" style="margin-bottom: 0.5rem; background: linear-gradient(135deg, #1E3A5F 0%, #0A1929 100%); border: 1.5px solid var(--color-gold); color: var(--color-gold); font-weight: 900; gap: 0.5rem; width: 100%;" title="Resumen y PDF del turno en curso. No cierra la jornada ni toca la vitrina.">
-                                <i class="fa-solid fa-scissors"></i>
-                                CORTE DE TURNO (SIN CERRAR EL DÍA)
-                            </button>
-                            <button id="btn-cierre-dia-open" class="btn-touch btn-kitchen-deliver" style="background-color: var(--color-gold); color: #000000; font-weight: 900; gap: 0.5rem; width: 100%;">
-                                <i class="fa-solid fa-door-closed text-lg"></i>
-                                CERRAR JORNADA (CIERRE DE DÍA)
-                            </button>
-                            <button id="btn-clean-offline-cache" class="btn-touch" style="margin-top: 0.5rem; background-color: transparent; border: 1.5px solid var(--color-gold); color: var(--color-gold); font-weight: 800; gap: 0.5rem; width: 100%; font-size: 0.8rem;" title="Revisa ventas en cuarentena y limpia la caché de la app en este dispositivo -- usar al abrir o cerrar la jornada">
-                                <i class="fa-solid fa-broom"></i>
-                                LIMPIAR CACHÉ DE ESTE DISPOSITIVO
-                            </button>
+                        <!-- Opciones de jornada (v1.0.84): Corte, Cierre y Limpiar caché
+                             plegados, lejos de los productos, para no tocarlos al vender.
+                             El id day-close-trigger-section lo usa js/app/sesion.js. -->
+                        <div id="day-close-trigger-section" class="day-options-wrap">
+                            <details class="day-options" id="day-options">
+                                <summary class="day-options-summary">
+                                    <span class="day-options-label"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Opciones de jornada</span>
+                                    <span class="day-options-hint">Corte, cierre y caché</span>
+                                    <i class="fa-solid fa-chevron-down day-options-chevron" aria-hidden="true"></i>
+                                </summary>
+                                <div class="day-options-body">
+                                    <button id="btn-corte-turno-open" class="btn-touch day-opt day-opt--corte" type="button" title="Resumen y PDF del turno en curso. No cierra la jornada ni toca la vitrina.">
+                                        <i class="fa-solid fa-scissors" aria-hidden="true"></i>
+                                        <span><strong>Corte de turno</strong><small>Sin cerrar el día</small></span>
+                                    </button>
+                                    <button id="btn-cierre-dia-open" class="btn-touch day-opt day-opt--cierre" type="button">
+                                        <i class="fa-solid fa-door-closed" aria-hidden="true"></i>
+                                        <span><strong>Cerrar jornada</strong><small>Cierre del día</small></span>
+                                    </button>
+                                    <button id="btn-clean-offline-cache" class="btn-touch day-opt day-opt--cache" type="button" title="Revisa ventas en cuarentena y limpia la caché de la app en este dispositivo -- usar al abrir o cerrar la jornada">
+                                        <i class="fa-solid fa-broom" aria-hidden="true"></i>
+                                        <span><strong>Limpiar caché</strong><small>De este dispositivo</small></span>
+                                    </button>
+                                </div>
+                            </details>
                         </div>
                     </div>
 

@@ -25,9 +25,88 @@ function escapeHtml(str) {
         .replace(/'/g, '&#039;');
 }
 
+/**
+ * Métodos de pago que ofrece la caja ("Seleccionar Método de Pago",
+ * js/ui/cobro-facturas.js). El método queda escrito en el nombre de la venta:
+ * "Pollo [Ana - V-1] (Pagado - Transferencia)".
+ *
+ * Antes el PDF de cierre y el panel de métodos de pago solo conocían 5
+ * métodos y TODO lo demás (Transferencia, Biopago, cuentas abiertas, abonos)
+ * caía en "Efectivo Divisas ($)". Ahora cada cosa va a su fila.
+ */
+const PAYMENT_METHOD_ROWS = [
+    { key: 'Punto de Venta', label: 'Punto de Venta (Bs.)', icon: '💳', cssClass: 'fill-card' },
+    { key: 'Pago Móvil', label: 'Pago Móvil (Bs.)', icon: '📱', cssClass: 'fill-pm' },
+    { key: 'Transferencia', label: 'Transferencia (Bs.)', icon: '🏦', cssClass: 'fill-transfer' },
+    { key: 'Biopago', label: 'Biopago (Bs.)', icon: '👆', cssClass: 'fill-bio' },
+    { key: 'Efectivo $', label: 'Efectivo Divisas ($)', icon: '💵', cssClass: 'fill-usd' },
+    { key: 'Efectivo Bs.', label: 'Efectivo Bolívares (Bs.)', icon: '💵', cssClass: 'fill-ves' }
+];
+const PAYMENT_METHOD_SPECIAL = {
+    abono: { key: '__abono', label: 'Abonos de fiados (sin método anotado)', icon: '🤝', cssClass: 'fill-other' },
+    deuda: { key: 'Deuda / Crédito', label: 'Cuentas por Cobrar (Créditos)', icon: '🤝', cssClass: 'fill-other' },
+    open: { key: '__open', label: 'Sin cobrar (cuentas abiertas)', icon: '⏳', cssClass: 'fill-open' },
+    unspecified: { key: '__unspecified', label: 'Pagado (sin método anotado)', icon: '❔', cssClass: 'fill-other' }
+};
+
+/** Método de pago de una venta, como fila del resumen (ver PAYMENT_METHOD_ROWS). */
+function paymentMethodOfSale(sale) {
+    if (!sale) return PAYMENT_METHOD_SPECIAL.open;
+    if (sale.productId === 'abono' || sale.product_id === 'abono') return PAYMENT_METHOD_SPECIAL.abono;
+    const name = String(sale.name || '');
+    const paid = name.match(/\(Pagado(?: - (.*?))?\)/);
+    if (paid) {
+        const method = (paid[1] || '').trim();
+        if (!method) return PAYMENT_METHOD_SPECIAL.unspecified;
+        const known = PAYMENT_METHOD_ROWS.find(r => r.key === method);
+        if (known) return known;
+        // Un método que la caja no ofrece hoy (o uno viejo): fila propia con
+        // su nombre, nunca sumado a otro método.
+        return { key: method, label: method, icon: '•', cssClass: 'fill-other' };
+    }
+    if (name.includes('(Pendiente)')) return PAYMENT_METHOD_SPECIAL.deuda;
+    return PAYMENT_METHOD_SPECIAL.open;
+}
+
+/**
+ * Agrupa ventas por método de pago. Devuelve las filas en orden fijo: los 6
+ * métodos de la caja (aunque estén en cero) y después, solo si tienen algo,
+ * otros métodos, abonos, créditos y cuentas sin cobrar.
+ * count = cuentas (cobros) distintas; items = unidades; amount = $.
+ */
+function groupSalesByPaymentMethod(sales) {
+    const byKey = new Map();
+    PAYMENT_METHOD_ROWS.forEach(r => byKey.set(r.key, { ...r, count: 0, items: 0, amount: 0, _accounts: new Set() }));
+    (sales || []).forEach(s => {
+        const m = paymentMethodOfSale(s);
+        if (!byKey.has(m.key)) byKey.set(m.key, { ...m, count: 0, items: 0, amount: 0, _accounts: new Set() });
+        const row = byKey.get(m.key);
+        row.items += 1;
+        row.amount += parseFloat(s && s.price) || 0;
+        row._accounts.add((s && (s.timestamp || s.uuid)) || row.items);
+    });
+    const order = [...PAYMENT_METHOD_ROWS.map(r => r.key)];
+    const extras = [...byKey.keys()].filter(k => !order.includes(k) && !k.startsWith('__') && k !== 'Deuda / Crédito');
+    order.push(...extras, '__unspecified', '__abono', 'Deuda / Crédito', '__open');
+    const rows = [];
+    order.forEach(k => {
+        const r = byKey.get(k);
+        if (!r) return;
+        r.count = r._accounts.size;
+        delete r._accounts;
+        r.amount = Math.round(r.amount * 100) / 100;
+        rows.push(r);
+    });
+    const total = Math.round(rows.reduce((sum, r) => sum + r.amount, 0) * 100) / 100;
+    return { rows, total };
+}
+
 if (typeof window !== 'undefined') {
     window.escapeHtml = escapeHtml;
+    window.PAYMENT_METHOD_ROWS = PAYMENT_METHOD_ROWS;
+    window.paymentMethodOfSale = paymentMethodOfSale;
+    window.groupSalesByPaymentMethod = groupSalesByPaymentMethod;
 }
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { escapeHtml };
+    module.exports = { escapeHtml, PAYMENT_METHOD_ROWS, paymentMethodOfSale, groupSalesByPaymentMethod };
 }

@@ -151,7 +151,7 @@ function toggleSettingsModal(show, products, editProduct, deleteProduct) {
  * @param {string} message Text to display
  * @param {string} iconClass FontAwesome class list (e.g. 'fa-solid fa-circle-check')
  */
-function showToast(message, iconClass) {
+function showToast(message, iconClass, durationMs = 3500) {
     const toast = document.getElementById('toast');
     const toastMessage = document.getElementById('toast-message');
     const toastIcon = document.getElementById('toast-icon');
@@ -163,9 +163,12 @@ function showToast(message, iconClass) {
 
     toast.classList.add('show');
 
-    const hideTimeout = setTimeout(() => {
+    // Un aviso nuevo reemplaza al anterior: su temporizador no debe
+    // esconder el nuevo antes de tiempo.
+    if (toast._hideTimeout) clearTimeout(toast._hideTimeout);
+    const hideTimeout = toast._hideTimeout = setTimeout(() => {
         toast.classList.remove('show');
-    }, 3500);
+    }, durationMs);
 
     toast.onclick = () => {
         clearTimeout(hideTimeout);

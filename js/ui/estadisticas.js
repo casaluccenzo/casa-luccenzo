@@ -317,45 +317,23 @@ function renderPaymentAndCategoryStats(salesLog = [], products = [], paymentFilt
         return categoryFilter === 'week' ? (d >= startOfWeek) : (d >= startOfDay);
     });
 
-    // 1. Process payment methods
-    const methods = {
-        'Efectivo $': { label: '💵 Efectivo Divisas ($)', count: 0, amount: 0, class: 'fill-usd' },
-        'Pago Móvil': { label: '📱 Pago Móvil (Bs.)', count: 0, amount: 0, class: 'fill-pm' },
-        'Punto de Venta': { label: '💳 Punto de Venta (Bs.)', count: 0, amount: 0, class: 'fill-card' },
-        'Efectivo Bs.': { label: '💵 Efectivo Bolívares (Bs.)', count: 0, amount: 0, class: 'fill-ves' },
-        'Deuda / Crédito': { label: '🤝 Cuentas por Cobrar', count: 0, amount: 0, class: 'fill-card' }
-    };
-
-    let totalSalesVal = 0;
-    paymentSales.forEach(s => {
-        let method = 'Efectivo $';
-        const match = s.name ? s.name.match(/\(Pagado - (.*?)\)/) : null;
-        if (match) {
-            const parsed = match[1];
-            if (methods[parsed]) method = parsed;
-        } else if (s.name && s.name.includes('(Pendiente)')) {
-            method = 'Deuda / Crédito';
-        }
-        
-        if (methods[method]) {
-            methods[method].count++;
-            methods[method].amount += s.price || 0;
-            totalSalesVal += s.price || 0;
-        }
-    });
+    // 1. Process payment methods (helper compartido con el PDF de cierre:
+    // js/ui/shared.js). Transferencia y Biopago tienen su fila; las cuentas
+    // abiertas y los abonos ya no se suman como "Efectivo Divisas".
+    const { rows: methodRows, total: totalSalesVal } = window.groupSalesByPaymentMethod(paymentSales);
 
     let paymentHtml = '';
     if (totalSalesVal > 0) {
-        Object.entries(methods).forEach(([key, m]) => {
+        methodRows.forEach(m => {
             const pct = totalSalesVal > 0 ? (m.amount / totalSalesVal) * 100 : 0;
             paymentHtml += `
                 <div>
                     <div class="progress-widget-row">
-                        <span class="progress-widget-label">${m.label}</span>
+                        <span class="progress-widget-label">${m.icon} ${escapeHtml(m.label)}</span>
                         <span class="progress-widget-value">$${m.amount.toFixed(2)} (${pct.toFixed(0)}%)</span>
                     </div>
                     <div class="progress-widget-bar-bg">
-                        <div class="progress-widget-bar-fill ${m.class}" style="width: ${pct}%;"></div>
+                        <div class="progress-widget-bar-fill ${m.cssClass}" style="width: ${pct}%;"></div>
                     </div>
                 </div>
             `;

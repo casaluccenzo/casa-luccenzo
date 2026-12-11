@@ -123,10 +123,12 @@ function renderSimpleGrid(products, adjustStock, listContainer) {
     if (combosBar) combosBar.classList.add('hidden');
 
     const list = (window.Combos && window.Combos.posOrder) ? window.Combos.posOrder(products) : products;
+    // Cada categoría con su color (franja y fondo de la tarjeta), para
+    // distinguirlas de un vistazo al vender rápido (pedido de Gustavo 11/12).
     const groups = [
-        { title: 'Pasteles', items: list.filter(p => p.category === 'pastelitos') },
-        { title: 'Bebidas', items: list.filter(p => p.category === 'bebidas') },
-        { title: 'Otros', items: list.filter(p => p.category !== 'pastelitos' && p.category !== 'bebidas') }
+        { key: 'pasteles', title: 'Pasteles', icon: 'fa-solid fa-fire', items: list.filter(p => p.category === 'pastelitos') },
+        { key: 'bebidas', title: 'Bebidas', icon: 'fa-solid fa-glass-water', items: list.filter(p => p.category === 'bebidas') },
+        { key: 'otros', title: 'Otros', icon: 'fa-solid fa-box', items: list.filter(p => p.category !== 'pastelitos' && p.category !== 'bebidas') }
     ].filter(g => g.items.length > 0);
 
     if (groups.length === 0) {
@@ -136,30 +138,32 @@ function renderSimpleGrid(products, adjustStock, listContainer) {
 
     const cart = window.currentCart || [];
     const qtyOf = id => { const it = cart.find(i => i.productId === id && !i.combo); return it ? it.quantity : 0; };
+    const TAG_ICON = { retornable: 'fa-solid fa-recycle', desechable: 'fa-regular fa-trash-can' };
 
-    listContainer.innerHTML = groups.map(g => {
-        // Si todos cuestan lo mismo (los pasteles), el precio va una sola vez arriba.
-        const prices = [...new Set(g.items.map(p => simpleBsLabel(simpleBsPrice(p))))];
-        const samePrice = prices.length === 1 && g.items.length > 1 ? prices[0] : '';
-        return `
-        <div class="simple-group">
-            <div class="simple-group-title">${escapeHtml(g.title)}${samePrice ? ` <span>${escapeHtml(samePrice)} c/u</span>` : ''}</div>
+    listContainer.innerHTML = groups.map(g => `
+        <div class="simple-group simple-group--${g.key}">
+            <div class="simple-group-title"><i class="${g.icon}" aria-hidden="true"></i> ${escapeHtml(g.title)}</div>
             <div class="simple-grid">
                 ${g.items.map(p => {
                     const q = qtyOf(p.id);
+                    const parts = productNameParts(p.name);
+                    const price = bsPriceParts(simpleBsPrice(p));
+                    const usd = simpleUsdLabel(p);
                     // Sin avisos de vitrina ("en -6", "sin cargar"): en el modo
-                    // simple solo nombre y precio. El stock se ve en "Ver todo".
+                    // simple solo nombre, variante y precio. El stock se ve en "Ver todo".
                     return `
-                    <button type="button" class="simple-tile${q > 0 ? ' in-cart' : ''}" data-id="${escapeHtml(p.id)}">
+                    <button type="button" class="simple-tile${q > 0 ? ' in-cart' : ''}" data-id="${escapeHtml(p.id)}" aria-label="${escapeHtml(p.name)}, ${escapeHtml(simpleBsLabel(simpleBsPrice(p)))}">
                         ${q > 0 ? `<span class="simple-tile-qty">${q}</span>` : ''}
-                        <span class="simple-tile-name">${escapeHtml(p.name)}</span>
-                        ${samePrice ? '' : `<span class="simple-tile-price">${escapeHtml(simpleBsLabel(simpleBsPrice(p)))}</span>`}
-                        ${samePrice || !simpleUsdLabel(p) ? '' : `<span class="simple-tile-usd">${escapeHtml(simpleUsdLabel(p))}</span>`}
+                        <span class="simple-tile-name">${escapeHtml(parts.base)}</span>
+                        ${parts.tags.length ? `<span class="simple-tile-tags">${parts.tags.map(t => `<span class="simple-tag simple-tag--${t.kind}">${TAG_ICON[t.kind] ? `<i class="${TAG_ICON[t.kind]}" aria-hidden="true"></i>` : ''}${escapeHtml(t.label)}</span>`).join('')}</span>` : ''}
+                        <span class="simple-tile-foot">
+                            <span class="simple-tile-price"><span class="simple-price-cur">Bs</span><span class="simple-price-whole">${price.whole}</span>${price.cents ? `<span class="simple-price-cents">${price.cents}</span>` : ''}</span>
+                            ${usd ? `<span class="simple-tile-usd">${escapeHtml(usd)}</span>` : ''}
+                        </span>
                     </button>`;
                 }).join('')}
             </div>
-        </div>`;
-    }).join('');
+        </div>`).join('');
 
     listContainer.querySelectorAll('.simple-tile').forEach(btn => {
         btn.addEventListener('click', (e) => adjustStock(btn.getAttribute('data-id'), -1, e));

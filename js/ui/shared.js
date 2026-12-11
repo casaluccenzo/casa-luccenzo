@@ -101,12 +101,69 @@ function groupSalesByPaymentMethod(sales) {
     return { rows, total };
 }
 
+
+// ================= TARJETAS DE LA PANTALLA DE VENTA (v1.0.84) =================
+// Solo cómo se ve el nombre y el precio en la caja (modo simple). No cambia
+// el nombre guardado ni lo que se cobra.
+
+/**
+ * Variantes que se confunden al vender rápido (Malta Retornable vs
+ * Desechable, Café vs Café Grande). Cada una sale del nombre como etiqueta.
+ */
+const VARIANT_TAGS = [
+    { kind: 'retornable', re: /\bretornables?\b/i, label: 'Retornable' },
+    { kind: 'desechable', re: /\bdesechables?\b/i, label: 'Desechable' },
+    { kind: 'grande', re: /\bgrandes?\b/i, label: 'Grande' },
+    { kind: 'chica', re: /(^|\s)(chicas?|peque\u00f1[ao]s?)(?=\s|$)/i, label: 'Chica' },
+    { kind: 'size', re: /\b(\d+(?:[.,]\d+)?)\s?(ml|cc|lts?|l|oz)\b/i, label: null }
+];
+
+/**
+ * "Pepsi Botella Retornable 350 ml" → { base: 'Pepsi Botella',
+ * tags: [{kind:'retornable',label:'Retornable'}, {kind:'size',label:'350 ml'}] }.
+ * Si quitar las etiquetas deja el nombre vacío, el nombre queda entero.
+ * @param {string} name
+ * @returns {{base: string, tags: Array<{kind: string, label: string}>}}
+ */
+function productNameParts(name) {
+    const full = String(name || '').trim();
+    let base = full;
+    const tags = [];
+    VARIANT_TAGS.forEach(t => {
+        const m = base.match(t.re);
+        if (!m) return;
+        const label = t.label || (m[1] + ' ' + m[2].toLowerCase().replace(/^lts?$/, 'L').replace(/^l$/, 'L'));
+        tags.push({ kind: t.kind, label });
+        base = base.replace(t.re, ' ');
+    });
+    base = base.replace(/\s+/g, ' ').replace(/\s+(con|de|y)$/i, '').trim();
+    if (!base) return { base: full, tags: [] };
+    return { base, tags };
+}
+
+/**
+ * Precio en Bs partido para la etiqueta grande: 1127.19 → { whole: '1.127',
+ * cents: ',19' }; 2300 → { whole: '2.300', cents: '' }. Los céntimos se ven
+ * chicos, pero se muestran: es lo que se cobra.
+ * @param {number} n
+ * @returns {{whole: string, cents: string}}
+ */
+function bsPriceParts(n) {
+    const v = Math.round((Number(n) || 0) * 100) / 100;
+    const whole = Math.trunc(v);
+    const c = Math.round(Math.abs(v - whole) * 100);
+    const wholeTxt = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return { whole: wholeTxt, cents: c > 0 ? ',' + String(c).padStart(2, '0') : '' };
+}
+
 if (typeof window !== 'undefined') {
     window.escapeHtml = escapeHtml;
     window.PAYMENT_METHOD_ROWS = PAYMENT_METHOD_ROWS;
     window.paymentMethodOfSale = paymentMethodOfSale;
     window.groupSalesByPaymentMethod = groupSalesByPaymentMethod;
+    window.productNameParts = productNameParts;
+    window.bsPriceParts = bsPriceParts;
 }
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { escapeHtml, PAYMENT_METHOD_ROWS, paymentMethodOfSale, groupSalesByPaymentMethod };
+    module.exports = { escapeHtml, PAYMENT_METHOD_ROWS, paymentMethodOfSale, groupSalesByPaymentMethod, productNameParts, bsPriceParts };
 }

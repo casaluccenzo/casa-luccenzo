@@ -47,6 +47,8 @@ const browserGlobals = {
     confirm: 'readonly',
     prompt: 'readonly',
     crypto: 'readonly',
+    requestAnimationFrame: 'readonly',
+    cancelAnimationFrame: 'readonly',
     // js/*.js files are dual CommonJS/browser modules (guarded by `typeof module !== 'undefined'`)
     // to stay unit-testable under Node — see tests/unit.test.js.
     module: 'readonly',

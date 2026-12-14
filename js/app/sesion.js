@@ -264,12 +264,13 @@ function applyUserRole(role) {
     if (clearSales) clearSales.classList.remove('hidden');
     if (dayCloseSec) dayCloseSec.classList.remove('hidden');
 
-    // "Ver el día" del Historial de Clientes es solo del admin: ventas solo ve
-    // la jornada de hoy. El botón Historial de reportes lo ven todos, pero
-    // ventas debe escribir la clave de supervisor (openReportHistoryModal).
+    // "Ver el día" del Historial de Clientes y el botón Historial de reportes
+    // son solo del admin (v1.0.86: Gustavo pidió quitarle el botón a la
+    // vendedora). openReportHistoryModal sigue pidiendo la clave de supervisor
+    // a cualquier perfil que no sea admin, por si se llega a abrir igual.
     const isAdminRole = role === 'admin';
     const reportHistoryBtn = document.getElementById('btn-report-history');
-    if (reportHistoryBtn) reportHistoryBtn.classList.remove('hidden');
+    if (reportHistoryBtn) reportHistoryBtn.classList.toggle('hidden', !isAdminRole);
     // Repinta los gastos para mostrar u ocultar la "×" de borrar según el perfil.
     if (window.UIManager && window.UIManager.renderExpenses) window.UIManager.renderExpenses(expenses, deleteExpense);
     const histDayBar = document.querySelector('#sub-view-historial .hist-day-bar');

@@ -375,7 +375,7 @@
 
             <!-- ================= VIEW: RESUMEN (LIVE STATS + CONCILIACIÓN) ================= -->
             <!-- Split out of Clientes so that tab stays focused purely on account
-                 management (Mesas/Cuentas/Historial). -->
+                 management (Cuentas/Historial). -->
             <section id="view-resumen" class="view-section hidden">
                 <!-- Live statistics summary card -->
                 <div class="card-pantry" style="padding: 1.25rem; margin-bottom: 1rem; border-color: var(--color-gold);">
@@ -417,31 +417,18 @@
 
             <!-- ================= VIEW 5: CLIENTS AND TABLES ================= -->
             <section id="view-clientes" class="view-section hidden">
-                <!-- Sub-view switcher for Mesas vs Cuentas Activas vs Historial -->
+                <!-- Sub-view switcher for Cuentas Activas vs Historial -->
                 <div class="sub-switch-nav" id="clientes-sub-nav" role="tablist" style="display: flex; gap: 0.25rem; background-color: var(--v-0-0-0-3, rgba(0, 0, 0, 0.3)); padding: 0.25rem; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); margin-bottom: 1rem;">
-                    <button id="btn-sub-mesas" class="active subnav-btn" role="tab" aria-selected="true" aria-controls="sub-view-mesas">
-                        <i class="fa-solid fa-table-cells-large"></i> <span>1. MESAS</span>
-                    </button>
-                    <button id="btn-sub-cuentas" class="inactive subnav-btn" role="tab" aria-selected="false" aria-controls="sub-view-cuentas">
-                        <i class="fa-solid fa-utensils"></i> <span>2. CUENTAS</span>
+                    <button id="btn-sub-cuentas" class="active subnav-btn" role="tab" aria-selected="true" aria-controls="sub-view-cuentas">
+                        <i class="fa-solid fa-utensils"></i> <span>1. CUENTAS</span>
                     </button>
                     <button id="btn-sub-historial" class="inactive subnav-btn" role="tab" aria-selected="false" aria-controls="sub-view-historial">
-                        <i class="fa-solid fa-clock-rotate-left"></i> <span>3. HISTORIAL</span>
+                        <i class="fa-solid fa-clock-rotate-left"></i> <span>2. HISTORIAL</span>
                     </button>
                 </div>
 
-                <!-- SUB-VIEW 1: MESAS -->
-                <div id="sub-view-mesas">
-                    <!-- Tables grid card -->
-                    <div class="card-pantry" style="padding: 1.25rem; margin-bottom: 1rem;">
-                        <div id="tables-grid-container">
-                            <!-- Dynamic tables grid injected by js/ui/ -->
-                        </div>
-                    </div>
-                </div>
-
-                <!-- SUB-VIEW 2: CUENTAS ACTIVAS -->
-                <div id="sub-view-cuentas" class="hidden">
+                <!-- SUB-VIEW 1: CUENTAS ACTIVAS -->
+                <div id="sub-view-cuentas">
                     <!-- Active/Unpaid accounts card -->
                     <div class="card-pantry" style="padding: 1.25rem; margin-bottom: 1rem;">
                         <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem;">
@@ -463,7 +450,7 @@
                     </div>
                 </div>
 
-                <!-- SUB-VIEW 3: HISTORIAL -->
+                <!-- SUB-VIEW 2: HISTORIAL -->
                 <div id="sub-view-historial" class="hidden">
                     <!-- Closed/Paid accounts history card -->
                     <div class="card-pantry" style="padding: 1.25rem;">

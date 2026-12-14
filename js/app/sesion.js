@@ -249,7 +249,6 @@ function applyUserRole(role) {
     document.getElementById('btn-clientes').classList.remove('hidden');
     document.getElementById('btn-resumen').classList.remove('hidden');
     document.getElementById('btn-cocina').classList.remove('hidden');
-    document.getElementById('btn-fiados').classList.remove('hidden');
     document.getElementById('btn-cambio').classList.remove('hidden');
     document.getElementById('btn-pedidos').classList.remove('hidden');
     navBar.classList.remove('hidden');
@@ -296,7 +295,7 @@ function applyUserRole(role) {
     }
 
     if (role === 'local') {
-        // Local seller: only Local + Clientes + Fiados + Cambio
+        // Local seller: only Local + Clientes + Resumen (con Créditos) + Cambio
         document.getElementById('btn-cocina').classList.add('hidden');
         btnSettings.classList.add('hidden');
         if (clearSales) clearSales.classList.add('hidden');
@@ -305,15 +304,13 @@ function applyUserRole(role) {
         const localSpan = document.querySelector('#btn-local .nav-label');
         const clientesSpan = document.querySelector('#btn-clientes .nav-label');
         const resumenSpanLocal = document.querySelector('#btn-resumen .nav-label');
-        const fiadosSpan = document.querySelector('#btn-fiados .nav-label');
         const cambioSpan = document.querySelector('#btn-cambio .nav-label');
         const pedidosSpanLocal = document.querySelector('#btn-pedidos .nav-label');
         if (localSpan) localSpan.textContent = '1. LOCAL';
         if (clientesSpan) clientesSpan.textContent = '2. CLIENTES';
         if (resumenSpanLocal) resumenSpanLocal.textContent = '3. RESUMEN';
-        if (fiadosSpan) fiadosSpan.textContent = '4. CRÉDITOS';
-        if (cambioSpan) cambioSpan.textContent = '5. CAMBIO';
-        if (pedidosSpanLocal) pedidosSpanLocal.textContent = '6. PEDIDOS';
+        if (cambioSpan) cambioSpan.textContent = '4. CAMBIO';
+        if (pedidosSpanLocal) pedidosSpanLocal.textContent = '5. PEDIDOS';
 
         window.UIManager.switchView('local');
         window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
@@ -339,7 +336,6 @@ function applyUserRole(role) {
         const clientesSpan = document.querySelector('#btn-clientes .nav-label');
         const resumenSpanAdmin = document.querySelector('#btn-resumen .nav-label');
         const cocinaSpan = document.querySelector('#btn-cocina .nav-label');
-        const fiadosSpan = document.querySelector('#btn-fiados .nav-label');
         const cambioSpan = document.querySelector('#btn-cambio .nav-label');
         const pedidosSpanAdmin = document.querySelector('#btn-pedidos .nav-label');
         if (adminSpan) adminSpan.textContent = '1. CONTROL';
@@ -347,9 +343,8 @@ function applyUserRole(role) {
         if (clientesSpan) clientesSpan.textContent = '3. CLIENTES';
         if (resumenSpanAdmin) resumenSpanAdmin.textContent = '4. RESUMEN';
         if (cocinaSpan) cocinaSpan.textContent = '5. COCINA';
-        if (fiadosSpan) fiadosSpan.textContent = '6. CRÉDITOS';
-        if (cambioSpan) cambioSpan.textContent = '7. CAMBIO';
-        if (pedidosSpanAdmin) pedidosSpanAdmin.textContent = '8. PEDIDOS';
+        if (cambioSpan) cambioSpan.textContent = '6. CAMBIO';
+        if (pedidosSpanAdmin) pedidosSpanAdmin.textContent = '7. PEDIDOS';
 
         window.UIManager.switchView('admin-dashboard');
         updateAdminDashboard();

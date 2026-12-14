@@ -63,7 +63,7 @@ function addDebt(e) {
         window.SupabaseManager.upsertDebt(targetDebtObj);
     }
 
-    window.UIManager.renderDebts(debts, settleDebtPayment);
+    window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
 
     document.getElementById('add-debt-form').reset();
     window.UIManager.showToast(`📝 Cuenta de "${name}" actualizada.`, "fa-solid fa-book");
@@ -119,7 +119,7 @@ function settleDebtPayment(uuid) {
         window.SupabaseManager.insertSale(saleItem);
     }
 
-    window.UIManager.renderDebts(debts, settleDebtPayment);
+    window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
     window.UIManager.renderCashRegister(salesLog, expenses);
     window.UIManager.renderSalesHistory(salesLog, handleUndoSale);
 
@@ -128,6 +128,37 @@ function settleDebtPayment(uuid) {
     }
 
     window.UIManager.showToast(`💵 Pago de $${paymentAmount.toFixed(2)} registrado en caja.`, "fa-solid fa-hand-holding-dollar");
+}
+
+/**
+ * Borra de la lista un crédito que ya quedó pagado (saldo $0). Uno con saldo
+ * pendiente no se borra desde aquí. Admin directo; la vendedora con la clave
+ * de supervisor. Los abonos que ya entraron a caja (ventas "Abono: ...") no
+ * se tocan; en Supabase el historial de abonos de ese crédito (debt_payments)
+ * se borra junto con él (ON DELETE CASCADE).
+ * @param {string} uuid Crédito a borrar
+ */
+async function deletePaidDebt(uuid) {
+    const client = debts.find(d => d.uuid === uuid);
+    if (!client) return;
+    if (client.amount > 0.009) {
+        window.UIManager.showToast(`⚠️ ${client.clientName} todavía debe $${client.amount.toFixed(2)}. Solo se borran créditos pagados.`, "fa-solid fa-triangle-exclamation");
+        return;
+    }
+    if (!confirm(`¿Borrar el crédito de ${client.clientName}? Ya está pagado; desaparece de la lista y no se puede deshacer.`)) return;
+    if (!(await requireSupervisor(`Borrar el crédito pagado de "${client.clientName}"`))) return;
+
+    triggerHaptic(15);
+    debts = debts.filter(d => d.uuid !== uuid);
+    window.StorageManager.saveDebts(debts);
+    logActivity("Crédito Eliminado", `Se borró el crédito pagado de ${client.clientName}.`);
+
+    if (window.SupabaseManager.isConfigured()) {
+        window.SupabaseManager.deleteDebt(uuid);
+    }
+
+    window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
+    window.UIManager.showToast(`🗑️ Crédito de ${client.clientName} eliminado.`, "fa-solid fa-trash-can");
 }
 
 // ================= PEDIDOS ONLINE =================

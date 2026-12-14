@@ -149,7 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
                 window.UIManager.renderCashRegister(salesLog, expenses);
                 window.UIManager.renderSalesHistory(salesLog, handleUndoSale);
-                window.UIManager.renderDebts(debts, settleDebtPayment);
+                window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
 
                 window.UIManager.showToast(`💵 Tasa cambiada a ${bcvRate.toFixed(2)} Bs.`, "fa-solid fa-dollar-sign");
             }
@@ -187,7 +187,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
                 window.UIManager.renderCashRegister(salesLog, expenses);
                 window.UIManager.renderSalesHistory(salesLog, handleUndoSale);
-                window.UIManager.renderDebts(debts, settleDebtPayment);
+                window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
             }
         });
     }
@@ -416,7 +416,31 @@ document.addEventListener('DOMContentLoaded', () => {
         btnResumenNav.addEventListener('click', () => {
             window.UIManager.switchView('resumen');
             window.UIManager.renderClientesView(salesLog, handleUndoSale, handleEditSale, markTransactionAsPaid, products);
+            window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
         });
+    }
+
+    // Resumen y Créditos van en una sola pestaña (v1.0.87): sub-pestañas
+    // "1. DEL DÍA" y "2. CRÉDITOS".
+    const btnSubResumenDia = document.getElementById('btn-sub-resumen-dia');
+    const btnSubCreditos = document.getElementById('btn-sub-creditos');
+    const subViewResumenDia = document.getElementById('sub-view-resumen-dia');
+    const subViewCreditos = document.getElementById('sub-view-creditos');
+    if (btnSubResumenDia && btnSubCreditos && subViewResumenDia && subViewCreditos) {
+        const showResumenSub = (creditos) => {
+            btnSubResumenDia.classList.toggle('active', !creditos);
+            btnSubResumenDia.classList.toggle('inactive', creditos);
+            btnSubResumenDia.setAttribute('aria-selected', String(!creditos));
+            btnSubCreditos.classList.toggle('active', creditos);
+            btnSubCreditos.classList.toggle('inactive', !creditos);
+            btnSubCreditos.setAttribute('aria-selected', String(creditos));
+            subViewResumenDia.classList.toggle('hidden', creditos);
+            subViewCreditos.classList.toggle('hidden', !creditos);
+            if (creditos) window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
+            triggerHaptic(10);
+        };
+        btnSubResumenDia.addEventListener('click', () => showResumenSub(false));
+        btnSubCreditos.addEventListener('click', () => showResumenSub(true));
     }
 
     document.getElementById('btn-cocina').addEventListener('click', () => {
@@ -425,10 +449,6 @@ document.addEventListener('DOMContentLoaded', () => {
         window.UIManager.renderIngredientsPantry(ingredients, addIngredientStock);
     });
 
-    document.getElementById('btn-fiados').addEventListener('click', () => {
-        window.UIManager.switchView('fiados');
-        window.UIManager.renderDebts(debts, settleDebtPayment);
-    });
 
     document.getElementById('btn-cambio').addEventListener('click', () => {
         window.UIManager.switchView('cambio');

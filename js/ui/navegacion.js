@@ -25,7 +25,7 @@ window.parseUTCTimestamp = parseUTCTimestamp;
 
 /**
  * Switch view tabs in the header and toggle main sections
- * @param {string} view 'local' or 'cocina' or 'fiados'
+ * @param {string} view 'local', 'clientes', 'resumen', 'cocina', 'cambio', 'pedidos' o 'admin-dashboard'
  */
 function switchView(view) {
     const btnAdminDashboard = document.getElementById('btn-admin-dashboard');
@@ -33,7 +33,6 @@ function switchView(view) {
     const btnClientes = document.getElementById('btn-clientes');
     const btnResumen = document.getElementById('btn-resumen');
     const btnCocina = document.getElementById('btn-cocina');
-    const btnFiados = document.getElementById('btn-fiados');
     const btnCambio = document.getElementById('btn-cambio');
     const btnPedidos = document.getElementById('btn-pedidos');
 
@@ -42,7 +41,6 @@ function switchView(view) {
     const viewClientes = document.getElementById('view-clientes');
     const viewResumen = document.getElementById('view-resumen');
     const viewCocina = document.getElementById('view-cocina');
-    const viewFiados = document.getElementById('view-fiados');
     const viewCambio = document.getElementById('view-cambio');
     const viewPedidos = document.getElementById('view-pedidos');
 
@@ -72,10 +70,6 @@ function switchView(view) {
     btnCocina.classList.add('inactive');
     btnCocina.setAttribute('aria-selected', 'false');
 
-    btnFiados.classList.remove('active');
-    btnFiados.classList.add('inactive');
-    btnFiados.setAttribute('aria-selected', 'false');
-
     if (btnCambio) {
         btnCambio.classList.remove('active');
         btnCambio.classList.add('inactive');
@@ -93,7 +87,6 @@ function switchView(view) {
     if (viewClientes) viewClientes.classList.add('hidden');
     if (viewResumen) viewResumen.classList.add('hidden');
     viewCocina.classList.add('hidden');
-    viewFiados.classList.add('hidden');
     if (viewCambio) viewCambio.classList.add('hidden');
     if (viewPedidos) viewPedidos.classList.add('hidden');
 
@@ -128,11 +121,6 @@ function switchView(view) {
         btnCocina.classList.remove('inactive');
         btnCocina.setAttribute('aria-selected', 'true');
         viewCocina.classList.remove('hidden');
-    } else if (view === 'fiados') {
-        btnFiados.classList.add('active');
-        btnFiados.classList.remove('inactive');
-        btnFiados.setAttribute('aria-selected', 'true');
-        viewFiados.classList.remove('hidden');
     } else if (view === 'cambio') {
         if (btnCambio) {
             btnCambio.classList.add('active');

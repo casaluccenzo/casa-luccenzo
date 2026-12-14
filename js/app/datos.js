@@ -572,7 +572,7 @@ function renderAllViews(opts = {}) {
     window.UIManager.renderCocina(products, deliverProduct, replenishments, salesLog);
 
     window.UIManager.renderExpenses(expenses, deleteExpense);
-    window.UIManager.renderDebts(debts, settleDebtPayment);
+    window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
     window.UIManager.renderIngredientsPantry(ingredients, addIngredientStock);
 
     if (currentRole === 'admin' || currentRole === 'local') {
@@ -799,7 +799,7 @@ async function handleRealtimeDbUpdate(tableName, payload) {
             }
         }
         window.StorageManager.saveDebts(debts);
-        window.UIManager.renderDebts(debts, settleDebtPayment);
+        window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
     } else if (tableName === 'replenishments') {
         if (eventType === 'DELETE') {
             replenishments = replenishments.filter(r => r.uuid !== oldRow.uuid);
@@ -887,7 +887,7 @@ async function handleRealtimeDbUpdate(tableName, payload) {
             window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
             window.UIManager.renderCashRegister(salesLog, expenses);
             window.UIManager.renderSalesHistory(salesLog, handleUndoSale);
-            window.UIManager.renderDebts(debts, settleDebtPayment);
+            window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
             window.UIManager.renderQuickConversionTable();
         }
     } else if (tableName === 'active_sessions') {
@@ -978,7 +978,7 @@ async function performFullFetch(tableName) {
         if (data) {
             debts = data;
             window.StorageManager.saveDebts(debts);
-            window.UIManager.renderDebts(debts, settleDebtPayment);
+            window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
         }
     } else if (tableName === 'replenishments') {
         const data = await window.SupabaseManager.fetchReplenishments();
@@ -1044,7 +1044,7 @@ async function performFullFetch(tableName) {
             window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
             window.UIManager.renderCashRegister(salesLog, expenses);
             window.UIManager.renderSalesHistory(salesLog, handleUndoSale);
-            window.UIManager.renderDebts(debts, settleDebtPayment);
+            window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
             window.UIManager.renderQuickConversionTable();
         }
     }

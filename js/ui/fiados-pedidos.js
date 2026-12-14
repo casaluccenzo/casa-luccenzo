@@ -9,8 +9,9 @@
  * Render the clients lists and balances in the Debts tab
  * @param {Array} debts List of customer debts
  * @param {Function} onRecordPayment Callback when a payment is processed (uuid)
+ * @param {Function} [onDeletePaid] Callback(uuid) para borrar un crédito ya pagado
  */
-function renderDebts(debts, onRecordPayment) {
+function renderDebts(debts, onRecordPayment, onDeletePaid) {
     const container = document.getElementById('debts-list');
     if (!container) return;
 
@@ -71,7 +72,12 @@ function renderDebts(debts, onRecordPayment) {
                         ? `<button class="btn-pay" style="height: 32px; padding: 0 0.85rem; font-size: 0.75rem; font-weight: 800; border-radius: var(--radius-md); border: none; background: linear-gradient(135deg, #10B981 0%, #059669 100%); color: #ffffff; cursor: pointer; display: flex; align-items: center; gap: 0.35rem; box-shadow: 0 2px 6px rgba(16, 185, 129, 0.2);">
                              <i class="fa-solid fa-handshake"></i> Abonar / Pagar
                            </button>` 
-                        : '<span style="color: var(--color-success); font-size: 11px; font-weight: 800; background: rgba(52,211,153,0.1); padding: 0.2rem 0.5rem; border-radius: 4px; border: 1px solid rgba(52,211,153,0.2);">Al Día</span>'
+                        : `<div style="display: flex; align-items: center; gap: 0.4rem;">
+                             <span style="color: var(--color-success); font-size: 11px; font-weight: 800; background: rgba(52,211,153,0.1); padding: 0.2rem 0.5rem; border-radius: 4px; border: 1px solid rgba(52,211,153,0.2);">Al Día</span>
+                             ${onDeletePaid ? `<button class="btn-delete-debt" title="Borrar este crédito pagado" aria-label="Borrar el crédito pagado de ${escapeHtml(debt.clientName)}" style="height: 30px; padding: 0 0.65rem; font-size: 0.72rem; font-weight: 800; border-radius: var(--radius-md); border: 1px solid rgba(248,113,113,0.45); background: transparent; color: #F87171; cursor: pointer; display: flex; align-items: center; gap: 0.3rem;">
+                                 <i class="fa-solid fa-trash-can"></i> Eliminar
+                               </button>` : ''}
+                           </div>`
                     }
                 </div>
             </div>
@@ -82,6 +88,8 @@ function renderDebts(debts, onRecordPayment) {
                 onRecordPayment(debt.uuid);
             });
         }
+        const delBtn = card.querySelector('.btn-delete-debt');
+        if (delBtn) delBtn.addEventListener('click', () => onDeletePaid(debt.uuid));
 
         container.appendChild(card);
     });

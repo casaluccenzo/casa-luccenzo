@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "ruflo": {
+      "command": "npx",
+      "args": ["-y", "ruflo@3.85.1", "mcp", "start"],
+      "env": {
+        "npm_config_update_notifier": "false",
+        "CLAUDE_FLOW_HOOKS_ENABLED": "false"
+      }
+    }
+  }
+}

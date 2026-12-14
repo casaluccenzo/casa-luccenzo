@@ -1827,33 +1827,6 @@ input:checked + .slider:before {
     animation-timing-function: steps(8, jump-none);
 }
 
-.status-free {
-    color: var(--color-text-muted);
-}
-
-.status-occupied {
-    color: var(--color-success);
-    animation: pulseGlow 2s infinite ease-in-out;
-}
-
-@keyframes pulseGlow {
-    0%, 100% { opacity: 0.8; }
-    50% { opacity: 1; }
-}
-
-.table-card {
-    transition: transform 0.2s, background-color 0.2s, border-color 0.2s;
-}
-
-.table-card:hover {
-    transform: translateY(-2px);
-    background-color: rgba(255, 255, 255, 0.05);
-}
-
-.table-card:active {
-    transform: scale(0.97);
-}
-
 .client-status-badge {
     padding: 0.2rem 0.5rem;
     border-radius: var(--radius-sm);
@@ -3210,7 +3183,6 @@ input[type="number"] {
     .kitchen-alert-banner,
     .kitchen-alert-banner::after,
     #header-bcv-rate-input.bcv-rate-stale,
-    .status-occupied,
     .animate-pulse,
     .animate-bounce {
         animation: none;

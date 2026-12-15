@@ -56,6 +56,8 @@ export function useCheckout() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['day-sales'] })
+      queryClient.invalidateQueries({ queryKey: ['day-summary'] })
+      queryClient.invalidateQueries({ queryKey: ['day-category-breakdown'] })
     },
   })
 }

@@ -29,7 +29,10 @@ export function CartPanel({
   checkingOut,
 }: Props) {
   return (
-    <aside className="flex max-h-[46vh] w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] md:h-full md:max-h-none md:w-96">
+    <aside
+      id="cart-target"
+      className="flex max-h-[46vh] w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] md:h-full md:max-h-none md:w-96"
+    >
       <div
         aria-hidden
         className="h-3 shrink-0 bg-[var(--color-bg)]"
@@ -83,7 +86,10 @@ export function CartPanel({
               >
                 <Minus size={14} aria-hidden />
               </button>
-              <span className="w-5 text-center font-[family-name:var(--font-mono)] text-sm tabular-nums">
+              <span
+                key={line.quantity}
+                className="animate-bump w-5 text-center font-[family-name:var(--font-mono)] text-sm tabular-nums"
+              >
                 {line.quantity}
               </span>
               <button

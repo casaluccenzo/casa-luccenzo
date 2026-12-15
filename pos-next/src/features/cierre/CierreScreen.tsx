@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import { formatBs, formatUsd } from '../../lib/money'
 import { useBcvRate } from '../vender/useBcvRate'
+import { useProducts } from '../vender/useProducts'
+import { CategoryBarChart } from './CategoryBarChart'
 import { useCloseDay } from './useCloseDay'
+import { useDayCategoryBreakdown } from './useDayCategoryBreakdown'
 import { useDayTotals } from './useDayTotals'
 
 export default function CierreScreen() {
   const { data: totals, isLoading, error } = useDayTotals()
   const { data: bcvRate } = useBcvRate()
+  const { data: products } = useProducts()
+  const { data: categoryBreakdown } = useDayCategoryBreakdown(products)
   const closeDay = useCloseDay()
   const [declaredCash, setDeclaredCash] = useState('')
   const [result, setResult] = useState<string | null>(null)
@@ -58,6 +63,13 @@ export default function CierreScreen() {
             <Row label="Total en $" value={formatUsd(totals.totalUsd)} />
             <Row label="Total en Bs" value={formatBs(totals.totalBs)} />
           </dl>
+
+          {categoryBreakdown && categoryBreakdown.length > 0 && (
+            <div className="border-b border-dashed border-[var(--color-border)] py-3">
+              <p className="mb-2 text-xs text-[var(--color-text-muted)]">Por categoría</p>
+              <CategoryBarChart slices={categoryBreakdown} />
+            </div>
+          )}
 
           <label htmlFor="declared-cash" className="mt-4 block text-sm text-[var(--color-text-secondary)]">
             Efectivo contado (Bs)

@@ -31,7 +31,7 @@ export default defineConfig({
         // App shell + JS/CSS/fonts are precached; Supabase calls are never
         // cached here — offline sales go through offlineQueue.ts instead,
         // so a stale cached response can never look like a real server ack.
-        globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
+        globPatterns: ['**/*.{js,css,html,png,jpg,jpeg,webp,svg,woff2}'],
         navigateFallbackDenylist: [/^\/api/],
       },
       devOptions: { enabled: false },

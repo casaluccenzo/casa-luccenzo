@@ -46,6 +46,17 @@
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
+    <!-- Modo Día/Noche: decide el tema ANTES de que cargue main.css, para que
+         la pantalla no parpadee de un tema al otro al abrir la app. -->
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('cl-tema');
+                if (saved === 'dia') document.documentElement.setAttribute('data-theme', 'dia');
+            } catch (e) { /* localStorage bloqueado: se queda en Modo Noche */ }
+        })();
+    </script>
+
     <!-- Link to Modular Custom CSS Styles -->
     <link rel="stylesheet" href="/css/main.css?v=__APP_VERSION__">
 
@@ -69,6 +80,7 @@
     <!-- intl-cache.js primero: reusa los formateadores de números/fechas (solo velocidad, mismo texto) -->
     <script src="/js/intl-cache.js?v=__APP_VERSION__"></script>
     <script src="/js/ui/shared.js?v=__APP_VERSION__"></script>
+    <script src="/js/ui/tema.js?v=__APP_VERSION__"></script>
     <script src="/js/storage.js?v=__APP_VERSION__"></script>
     <script src="/js/supabase.js?v=__APP_VERSION__"></script>
     <script src="/js/exchange-rate.js?v=__APP_VERSION__"></script>
@@ -181,6 +193,10 @@
             </div>
             
             <div class="header-actions">
+                <!-- Modo Día / Modo Noche toggle (js/ui/tema.js, solo visual) -->
+                <button id="btn-theme-toggle" class="btn-lock" title="Cambiar a Modo Día">
+                    <i class="fa-solid fa-sun"></i>
+                </button>
                 <!-- Lock button to lock screen and change user role -->
                 <button id="btn-lock-user" class="btn-lock" title="Bloquear Pantalla / Cambiar Rol">
                     <i class="fa-solid fa-lock"></i>
@@ -199,33 +215,33 @@
                 </button>
                 <button id="btn-local" class="active" role="tab" aria-selected="true" aria-controls="view-local">
                     <span class="nav-icon"><i class="fa-solid fa-shop"></i></span>
-                    <span class="nav-label">1. LOCAL</span>
+                    <span class="nav-label">LOCAL</span>
                 </button>
                 <button id="btn-clientes" class="inactive" role="tab" aria-selected="false" aria-controls="view-clientes">
                     <span class="nav-icon"><i class="fa-solid fa-users"></i></span>
-                    <span class="nav-label">2. CLIENTES</span>
+                    <span class="nav-label">CLIENTES</span>
                 </button>
                 <button id="btn-resumen" class="inactive" role="tab" aria-selected="false" aria-controls="view-resumen">
                     <span class="nav-icon"><i class="fa-solid fa-chart-line"></i></span>
-                    <span class="nav-label">3. RESUMEN</span>
+                    <span class="nav-label">RESUMEN</span>
                 </button>
                 <button id="btn-cocina" class="inactive" role="tab" aria-selected="false" aria-controls="view-cocina">
                     <span class="nav-icon" style="display: flex; align-items: center; justify-content: center; gap: 0.375rem;">
                         <i class="fa-solid fa-fire-burner"></i>
                         <span id="kitchen-badge" class="badge-kitchen-nav hidden">0</span>
                     </span>
-                    <span class="nav-label">3. COCINA</span>
+                    <span class="nav-label">COCINA</span>
                 </button>
                 <button id="btn-cambio" class="inactive" role="tab" aria-selected="false" aria-controls="view-cambio">
                     <span class="nav-icon"><i class="fa-solid fa-money-bill-transfer"></i></span>
-                    <span class="nav-label">4. CAMBIO</span>
+                    <span class="nav-label">CAMBIO</span>
                 </button>
                 <button id="btn-pedidos" class="inactive hidden" role="tab" aria-selected="false" aria-controls="view-pedidos">
                     <span class="nav-icon" style="display: flex; align-items: center; justify-content: center; gap: 0.375rem;">
                         <i class="fa-solid fa-bag-shopping"></i>
                         <span id="pedidos-badge" class="badge-kitchen-nav hidden">0</span>
                     </span>
-                    <span class="nav-label">5. PEDIDOS</span>
+                    <span class="nav-label">PEDIDOS</span>
                 </button>
             </div>
 
@@ -376,10 +392,10 @@
                 <!-- Resumen y Créditos unificados (v1.0.87): sub-pestañas -->
                 <div class="sub-switch-nav" id="resumen-sub-nav" role="tablist" style="display: flex; gap: 0.25rem; background-color: var(--v-0-0-0-3, rgba(0, 0, 0, 0.3)); padding: 0.25rem; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); margin-bottom: 1rem;">
                     <button id="btn-sub-resumen-dia" class="active subnav-btn" role="tab" aria-selected="true" aria-controls="sub-view-resumen-dia">
-                        <i class="fa-solid fa-chart-line"></i> <span>1. DEL DÍA</span>
+                        <i class="fa-solid fa-chart-line"></i> <span>DEL DÍA</span>
                     </button>
                     <button id="btn-sub-creditos" class="inactive subnav-btn" role="tab" aria-selected="false" aria-controls="sub-view-creditos">
-                        <i class="fa-solid fa-handshake-angle"></i> <span>2. CRÉDITOS</span>
+                        <i class="fa-solid fa-handshake-angle"></i> <span>CRÉDITOS</span>
                     </button>
                 </div>
 
@@ -464,10 +480,10 @@
                 <!-- Sub-view switcher for Cuentas Activas vs Historial -->
                 <div class="sub-switch-nav" id="clientes-sub-nav" role="tablist" style="display: flex; gap: 0.25rem; background-color: var(--v-0-0-0-3, rgba(0, 0, 0, 0.3)); padding: 0.25rem; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.05); margin-bottom: 1rem;">
                     <button id="btn-sub-cuentas" class="active subnav-btn" role="tab" aria-selected="true" aria-controls="sub-view-cuentas">
-                        <i class="fa-solid fa-utensils"></i> <span>1. CUENTAS</span>
+                        <i class="fa-solid fa-utensils"></i> <span>CUENTAS</span>
                     </button>
                     <button id="btn-sub-historial" class="inactive subnav-btn" role="tab" aria-selected="false" aria-controls="sub-view-historial">
-                        <i class="fa-solid fa-clock-rotate-left"></i> <span>2. HISTORIAL</span>
+                        <i class="fa-solid fa-clock-rotate-left"></i> <span>HISTORIAL</span>
                     </button>
                 </div>
 
@@ -1654,7 +1670,7 @@ Puedo ayudarte a revisar ventas, verificar stock, agregar gastos o modificar pre
     <div id="pin-overlay" class="pin-overlay">
         <div class="pin-content">
             <!-- User & Password Login Section -->
-            <div id="pin-login-section">
+            <div id="pin-login-section" class="login-card">
                 <div style="text-align: center; margin-bottom: 0.5rem;">
                     <!-- Round logo cropped to hide white corners -->
                     <div style="margin: 0 auto 0.75rem; width: 6rem; height: 6rem; border-radius: 50%; background-image: url('/img/logo.jpg'); background-size: 108% 108%; background-position: center; background-repeat: no-repeat; border: 2.5px solid var(--color-gold); box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);"></div>

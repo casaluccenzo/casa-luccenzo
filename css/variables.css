@@ -1,4 +1,7 @@
 /* Design tokens and variables */
+/* Modo Noche "Marino Limpio" -- tema por defecto del sistema. El Modo Día
+   "Crema Horno" vive en tema-dia.css y solo se activa con data-theme="dia"
+   en <html> (botón del header, ver js/ui/tema.js). */
 :root {
     /* Color Palette (paleta Stitch) */
     --color-bg-navy: #0F2137;

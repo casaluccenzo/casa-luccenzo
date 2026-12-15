@@ -61,6 +61,16 @@
     font-weight: 700;
 }
 
+/* Generic section card (Resumen / Clientes / Pedidos use this directly in
+   the HTML with their own inline padding/border-color tweaks -- it had no
+   base rule at all, so those panels rendered with no card chrome). */
+.card-pantry {
+    background-color: var(--color-card-navy);
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+}
+
 /* Touch-optimized Buttons */
 .btn-touch {
     min-height: 56px;
@@ -1284,6 +1294,25 @@ input:checked + .slider:before {
     gap: 1.5rem;
 }
 
+/* Login tipo boutique: la tarjeta con el formulario de usuario/contraseña
+   (#pin-login-section) deja de flotar suelta sobre el fondo y pasa a ser
+   una tarjeta con marco dorado, como el resto del sistema. */
+.login-card {
+    width: 100%;
+    box-sizing: border-box;
+    background-color: var(--color-card-navy);
+    border: 1.5px solid var(--color-border-soft-strong);
+    border-radius: var(--radius-xl);
+    padding: 1.75rem 1.5rem;
+    box-shadow: var(--shadow-xl);
+    animation: loginCardIn 0.35s ease-out;
+}
+
+@keyframes loginCardIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 .pin-input-wrapper {
     margin: 1rem 0;
     width: 100%;
@@ -1570,12 +1599,14 @@ input:checked + .slider:before {
 .cart-totals-section {
     background: rgba(10, 22, 36, 0.55);
     border: 1px solid var(--color-border-soft);
+    border-top: 1px dashed var(--color-border-soft-strong);
     border-radius: var(--radius-md);
     padding: 0.875rem 1rem;
     margin-top: 0.875rem;
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
+    font-variant-numeric: tabular-nums;
 }
 
 .cart-total-row {
@@ -1593,6 +1624,7 @@ input:checked + .slider:before {
 }
 
 .cart-total-val-usd {
+    font-family: 'Courier New', monospace;
     font-size: 1.875rem;
     font-weight: 900;
     color: var(--color-gold);
@@ -1601,6 +1633,7 @@ input:checked + .slider:before {
 }
 
 .cart-total-val-ves {
+    font-family: 'Courier New', monospace;
     font-size: 1.15rem;
     color: #5FBF96;
     font-weight: 800;

@@ -1,6 +1,10 @@
-/* Tema claro (crema + azul marino + dorado), como la sección "Nuestra historia" de la web.
-   Para volver al tema oscuro: quitar la línea @import de 'tema-claro.css' en main.css. */
-:root {
+/* Modo Día "Crema Horno" (crema + azul marino + dorado), como la sección
+   "Nuestra historia" de la web. Se activa poniendo data-theme="dia" en
+   <html> (ver js/ui/tema.js) -- el botón del header alterna con Modo Noche
+   "Marino Limpio", que es el :root de variables.css y no necesita nada de
+   este archivo. Importado siempre desde main.css; si no hay atributo
+   data-theme="dia" en <html>, ninguna regla de aquí aplica. */
+[data-theme="dia"] {
     --v-0-0-0-1: rgba(19, 39, 63, 0.022);
     --v-0-0-0-18: rgba(19, 39, 63, 0.04);
     --v-0-0-0-2: rgba(19, 39, 63, 0.044);
@@ -22,8 +26,11 @@
     --color-border-soft: rgba(143, 113, 48, 0.28);
     --color-border-soft-strong: rgba(143, 113, 48, 0.45);
     --color-danger: #B4443A;
+    --color-danger-border: rgba(180, 68, 58, 0.4);
     --color-success: #2F7D5C;
+    --color-success-border: rgba(47, 125, 92, 0.4);
     --color-warning: #9A6A12;
+    --color-warning-border: rgba(154, 106, 18, 0.3);
     --color-danger-bg: rgba(180, 68, 58, 0.09);
     --color-success-bg: rgba(47, 125, 92, 0.09);
     --color-warning-bg: rgba(154, 106, 18, 0.1);
@@ -33,7 +40,12 @@
 }
 
 /* Zonas que se quedan en azul marino (como el encabezado de la web) */
-header, #pin-login-section, .login-screen, [id*="lockscreen"], #toast, .toast {
+[data-theme="dia"] header,
+[data-theme="dia"] #pin-login-section,
+[data-theme="dia"] .login-screen,
+[data-theme="dia"] [id*="lockscreen"],
+[data-theme="dia"] #toast,
+[data-theme="dia"] .toast {
     --v-0-0-0-1: rgba(0, 0, 0, 0.1);
     --v-0-0-0-18: rgba(0, 0, 0, 0.18);
     --v-0-0-0-2: rgba(0, 0, 0, 0.2);
@@ -52,14 +64,17 @@ header, #pin-login-section, .login-screen, [id*="lockscreen"], #toast, .toast {
     --color-success: #5FBF96;
     --color-border-soft: rgba(201, 162, 74, 0.3);
 }
-body { background-color: var(--color-bg-navy); color: var(--color-white); }
+[data-theme="dia"] body { background-color: var(--color-bg-navy); color: var(--color-white); }
 
 /* Fondos que eran velo oscuro/blanco translúcido sobre azul → tinte suave sobre crema */
-details.settings-group, .chart-container { background-color: rgba(19, 39, 63, 0.04); }
-input, select, textarea { color: #13273F; }
+[data-theme="dia"] details.settings-group,
+[data-theme="dia"] .chart-container { background-color: rgba(19, 39, 63, 0.04); }
+[data-theme="dia"] input,
+[data-theme="dia"] select,
+[data-theme="dia"] textarea { color: #13273F; }
 
 /* Pantalla de acceso / bloqueo: se queda azul marino */
-.pin-overlay {
+[data-theme="dia"] .pin-overlay {
     background-color: #0F2137;
     --v-0-0-0-1: rgba(0, 0, 0, 0.1);
     --v-0-0-0-18: rgba(0, 0, 0, 0.18);
@@ -78,20 +93,37 @@ input, select, textarea { color: #13273F; }
     --color-bg-navy: #0F2137;
     --color-border-soft: rgba(201, 162, 74, 0.3);
 }
-.pin-overlay input { color: #F6F1E4; background-color: rgba(0, 0, 0, 0.35); }
+[data-theme="dia"] .pin-overlay input { color: #F6F1E4; background-color: rgba(0, 0, 0, 0.35); }
 
 /* Botones de relleno sólido: texto crema para que se lea */
-.btn-success, .btn-danger, .btn-whatsapp, .badge-alert, .badge-kitchen-nav, .btn-pay,
-.btn-confirm-receipt, .btn-cart-submit, .btn-cart-adjust-circle,
-.btn-touch.btn-success, [class*="btn-add"], [class*="btn-plus"] { color: #F6F1E4; }
+[data-theme="dia"] .btn-success,
+[data-theme="dia"] .btn-danger,
+[data-theme="dia"] .btn-whatsapp,
+[data-theme="dia"] .badge-alert,
+[data-theme="dia"] .badge-kitchen-nav,
+[data-theme="dia"] .btn-pay,
+[data-theme="dia"] .btn-confirm-receipt,
+[data-theme="dia"] .btn-cart-submit,
+[data-theme="dia"] .btn-cart-adjust-circle,
+[data-theme="dia"] .btn-touch.btn-success,
+[data-theme="dia"] [class*="btn-add"],
+[data-theme="dia"] [class*="btn-plus"] { color: #F6F1E4; }
 
 /* Cajitas de cantidad y campos con velo oscuro → tinte suave sobre crema */
-.cart-qty-input, .qty-display, [class*="qty"] { background-color: rgba(19, 39, 63, 0.05); }
-.cart-qty-input { color: #13273F; }
+[data-theme="dia"] .cart-qty-input,
+[data-theme="dia"] .qty-display,
+[data-theme="dia"] [class*="qty"] { background-color: rgba(19, 39, 63, 0.05); }
+[data-theme="dia"] .cart-qty-input { color: #13273F; }
 
 /* Ventanas emergentes y el chat del agente se quedan en azul marino, exactamente como antes
    (así no se pierde nada de lo que ya funciona en esas pantallas). */
-.modal-overlay, .modal-backdrop, #about-dialog, .agent-chat-container, .admin-sidebar, .kitchen-card, .admin-kpi-card {
+[data-theme="dia"] .modal-overlay,
+[data-theme="dia"] .modal-backdrop,
+[data-theme="dia"] #about-dialog,
+[data-theme="dia"] .agent-chat-container,
+[data-theme="dia"] .admin-sidebar,
+[data-theme="dia"] .kitchen-card,
+[data-theme="dia"] .admin-kpi-card {
     --v-0-0-0-1: rgba(0, 0, 0, 0.1);
     --v-0-0-0-18: rgba(0, 0, 0, 0.18);
     --v-0-0-0-2: rgba(0, 0, 0, 0.2);
@@ -118,8 +150,9 @@ input, select, textarea { color: #13273F; }
 }
 
 /* Botones de acción verdes dentro de ventanas oscuras: relleno sólido con texto crema */
-.btn-kitchen-deliver, .modal-overlay .btn-touch[style*="--color-success"] { background-color: var(--color-success-solid) !important; background-image: none; color: #F6F1E4; }
+[data-theme="dia"] .btn-kitchen-deliver,
+[data-theme="dia"] .modal-overlay .btn-touch[style*="--color-success"] { background-color: var(--color-success-solid) !important; background-image: none; color: #F6F1E4; }
 
 /* Tarjetas que siempre fueron oscuras: se mantienen en azul marino sólido */
-.kitchen-card { background-color: #12263D !important; }
-.admin-kpi-card { background: linear-gradient(135deg, #0F2A4A 0%, #0A1B30 100%) !important; }
+[data-theme="dia"] .kitchen-card { background-color: #12263D !important; }
+[data-theme="dia"] .admin-kpi-card { background: linear-gradient(135deg, #0F2A4A 0%, #0A1B30 100%) !important; }

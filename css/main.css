@@ -5,3 +5,7 @@
 @import url('variables.css?v=__APP_VERSION__');
 @import url('layout.css?v=__APP_VERSION__');
 @import url('components.css?v=__APP_VERSION__');
+/* Modo Día "Crema Horno": solo pinta algo si <html> tiene data-theme="dia"
+   (ver js/ui/tema.js). Por defecto el sistema sigue en Modo Noche "Marino
+   Limpio" (variables.css de arriba). */
+@import url('tema-dia.css?v=__APP_VERSION__');

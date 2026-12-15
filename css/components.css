@@ -1624,7 +1624,6 @@ input:checked + .slider:before {
 }
 
 .cart-total-val-usd {
-    font-family: 'Courier New', monospace;
     font-size: 1.875rem;
     font-weight: 900;
     color: var(--color-gold);
@@ -1633,7 +1632,6 @@ input:checked + .slider:before {
 }
 
 .cart-total-val-ves {
-    font-family: 'Courier New', monospace;
     font-size: 1.15rem;
     color: #5FBF96;
     font-weight: 800;

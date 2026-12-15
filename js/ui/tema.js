@@ -15,6 +15,8 @@
         var esDia = tema === 'dia';
         btn.innerHTML = '<i class="fa-solid fa-' + (esDia ? 'moon' : 'sun') + '"></i>';
         btn.title = esDia ? 'Cambiar a Modo Noche' : 'Cambiar a Modo Día';
+        btn.setAttribute('aria-pressed', String(esDia));
+        btn.setAttribute('aria-label', esDia ? 'Modo Día activo' : 'Modo Noche activo');
     }
 
     document.addEventListener('DOMContentLoaded', function () {

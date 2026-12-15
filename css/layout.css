@@ -606,7 +606,14 @@ main {
     }
 
     .header-actions {
-        flex-direction: column;
+        /* Antes apilaba los botones en columna; con el toggle de tema ya
+           son 3 y eso hacía el header más alto de lo que asumen los
+           top: de .sticky-catalog-header/.local-checkout-col de arriba.
+           En fila (con wrap por si acaso) se quedan del mismo alto que
+           con 2 botones. */
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: flex-end;
         gap: 0.25rem;
     }
 

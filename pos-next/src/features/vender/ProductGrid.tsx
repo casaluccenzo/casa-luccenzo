@@ -36,18 +36,19 @@ function ProductCard({ product, bcvRate, onAdd }: { product: ProductRow; bcvRate
     <button
       type="button"
       onClick={(e) => onAdd(product, e.currentTarget.getBoundingClientRect())}
-      className="group flex min-h-36 flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] text-left transition-transform active:scale-[0.97]"
+      className="group flex min-h-44 flex-col overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)] text-left shadow-sm transition-transform active:scale-[0.96]"
+      style={{ borderTopColor: theme.accent, borderTopWidth: 3 }}
     >
-      <div className="flex h-20 shrink-0 items-center justify-center" style={{ background: theme.soft }}>
+      <div className="relative flex h-24 shrink-0 items-center justify-center" style={{ background: theme.soft }}>
         {photo ? (
           <img src={photo} alt="" className="h-full w-full object-cover" />
         ) : (
-          <ProductIllustration category={product.category} name={product.name} accent={theme.accent} className="h-14 w-14" />
+          <ProductIllustration category={product.category} name={product.name} accent={theme.accent} className="h-20 w-20" />
         )}
       </div>
 
       <div className="flex flex-1 flex-col gap-1.5 p-3">
-        <span className="text-sm font-medium leading-tight text-[var(--color-text)]">{base}</span>
+        <span className="text-base font-semibold leading-tight text-[var(--color-text)]">{base}</span>
 
         {tags.length > 0 && (
           <div className="flex flex-wrap gap-1">
@@ -66,13 +67,13 @@ function ProductCard({ product, bcvRate, onAdd }: { product: ProductRow; bcvRate
           </div>
         )}
 
-        <div className="mt-auto flex items-baseline justify-between pt-1">
+        <div className="mt-auto flex flex-col gap-0.5 pt-1">
           <span className="flex items-baseline font-[family-name:var(--font-mono)] tabular-nums text-[var(--color-text)]">
             <span className="mr-0.5 text-xs font-medium opacity-80">Bs</span>
-            <span className="text-base font-semibold">{whole}</span>
-            <span className="text-[10px] opacity-80">{cents}</span>
+            <span className="text-xl font-bold">{whole}</span>
+            <span className="text-xs opacity-80">{cents}</span>
           </span>
-          <span className="shrink-0 font-[family-name:var(--font-mono)] text-xs tabular-nums text-[var(--color-success)]">
+          <span className="font-[family-name:var(--font-mono)] text-xs tabular-nums text-[var(--color-success)]">
             {formatUsd(product.price)}
           </span>
         </div>

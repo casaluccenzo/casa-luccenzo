@@ -10,7 +10,7 @@ interface Props {
 
 export function CategoryRail({ categories, active, onSelect }: Props) {
   return (
-    <nav aria-label="Categorías" className="flex gap-2 overflow-x-auto px-3 py-2 md:flex-col md:overflow-visible md:px-2">
+    <nav aria-label="Categorías" className="flex gap-2.5 overflow-x-auto px-3 py-2.5 md:flex-col md:overflow-visible md:px-2">
       {categories.map((category) => {
         const Icon = categoryIcon(category)
         const isActive = category === active
@@ -22,11 +22,16 @@ export function CategoryRail({ categories, active, onSelect }: Props) {
             onClick={() => onSelect(category)}
             aria-current={isActive}
             style={isActive ? { background: theme.soft, color: theme.accent } : undefined}
-            className={`flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors md:w-full ${
+            className={`flex min-h-12 shrink-0 items-center gap-2.5 rounded-2xl px-3 py-2.5 text-sm font-semibold transition-colors md:w-full ${
               isActive ? '' : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-raised)]'
             }`}
           >
-            <Icon size={18} aria-hidden weight={isActive ? 'fill' : 'regular'} />
+            <span
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+              style={{ background: isActive ? theme.accent : theme.soft, color: isActive ? 'var(--color-on-accent)' : theme.accent }}
+            >
+              <Icon size={15} aria-hidden weight="fill" />
+            </span>
             {categoryLabel(category)}
           </button>
         )

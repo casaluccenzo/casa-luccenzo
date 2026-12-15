@@ -1,3 +1,5 @@
+import { Calculator, CurrencyDollar, Receipt } from '@phosphor-icons/react'
+import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { formatBs, formatUsd } from '../../lib/money'
 import { useBcvRate } from '../vender/useBcvRate'
@@ -37,7 +39,7 @@ export default function CierreScreen() {
 
   return (
     <div className="flex h-full items-start justify-center overflow-y-auto p-4 md:p-8">
-      <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]">
+      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]">
         <div
           aria-hidden
           className="h-3 bg-[var(--color-bg)]"
@@ -50,23 +52,36 @@ export default function CierreScreen() {
           }}
         />
 
-        <div className="px-5 pb-5 pt-1">
-          <h2 className="font-[family-name:var(--font-display)] text-lg font-medium text-[var(--color-text)]">
-            Cierre de jornada
-          </h2>
-          <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-            {new Date().toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long' })}
-          </p>
+        <div className="px-5 pb-6 pt-1">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)]">
+              <Calculator size={20} aria-hidden weight="fill" />
+            </span>
+            <div>
+              <h2 className="font-[family-name:var(--font-display)] text-xl font-semibold text-[var(--color-text)]">
+                Cierre de jornada
+              </h2>
+              <p className="text-xs text-[var(--color-text-muted)]">
+                {new Date().toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long' })}
+              </p>
+            </div>
+          </div>
 
-          <dl className="mt-4 space-y-2 border-y border-dashed border-[var(--color-border)] py-3">
-            <Row label="Artículos vendidos" value={String(totals.itemsCount)} />
-            <Row label="Total en $" value={formatUsd(totals.totalUsd)} />
-            <Row label="Total en Bs" value={formatBs(totals.totalBs)} />
-          </dl>
+          <div className="mt-4 grid grid-cols-3 gap-2 border-y border-dashed border-[var(--color-border)] py-4">
+            <StatTile icon={<Receipt size={16} aria-hidden weight="fill" />} color="var(--color-accent-strong)" label="Artículos">
+              {totals.itemsCount}
+            </StatTile>
+            <StatTile icon={<CurrencyDollar size={16} aria-hidden weight="fill" />} color="var(--color-success)" label="Total $">
+              {formatUsd(totals.totalUsd)}
+            </StatTile>
+            <StatTile icon={<CurrencyDollar size={16} aria-hidden weight="fill" />} color="var(--color-cat-bebidas)" label="Total Bs">
+              {formatBs(totals.totalBs)}
+            </StatTile>
+          </div>
 
           {categoryBreakdown && categoryBreakdown.length > 0 && (
-            <div className="border-b border-dashed border-[var(--color-border)] py-3">
-              <p className="mb-2 text-xs text-[var(--color-text-muted)]">Por categoría</p>
+            <div className="border-b border-dashed border-[var(--color-border)] py-4">
+              <p className="mb-2.5 text-xs font-medium text-[var(--color-text-muted)]">Por categoría</p>
               <CategoryBarChart slices={categoryBreakdown} />
             </div>
           )}
@@ -106,7 +121,7 @@ export default function CierreScreen() {
                 type="button"
                 disabled={closeDay.isPending}
                 onClick={handleClose}
-                className="mt-4 w-full rounded-xl bg-[var(--color-accent)] py-3 text-base font-medium text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-strong)] disabled:opacity-50"
+                className="mt-4 w-full rounded-xl bg-[var(--color-accent)] py-3 text-base font-semibold text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-strong)] disabled:opacity-50"
               >
                 {closeDay.isPending ? 'Cerrando…' : 'Cerrar jornada'}
               </button>
@@ -118,11 +133,16 @@ export default function CierreScreen() {
   )
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function StatTile({ icon, color, label, children }: { icon: ReactNode; color: string; label: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between">
-      <dt className="text-sm text-[var(--color-text-secondary)]">{label}</dt>
-      <dd className="font-[family-name:var(--font-mono)] text-sm tabular-nums text-[var(--color-text)]">{value}</dd>
+    <div className="flex flex-col items-center gap-1.5 rounded-2xl bg-[var(--color-surface-raised)] py-3 text-center">
+      <span className="flex h-7 w-7 items-center justify-center rounded-full" style={{ background: color, color: 'var(--color-on-accent)' }}>
+        {icon}
+      </span>
+      <span className="font-[family-name:var(--font-mono)] text-sm font-semibold tabular-nums text-[var(--color-text)]">
+        {children}
+      </span>
+      <span className="text-[10px] text-[var(--color-text-muted)]">{label}</span>
     </div>
   )
 }

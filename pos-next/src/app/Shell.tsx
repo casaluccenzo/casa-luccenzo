@@ -19,11 +19,14 @@ export function Shell({ screen, onScreenChange, children }: Props) {
 
   return (
     <div className="flex h-dvh flex-col bg-[var(--color-bg)]">
-      <header className="flex shrink-0 items-center justify-between border-b border-[var(--color-border)] px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <span className="font-[family-name:var(--font-display)] text-base font-medium text-[var(--color-text)]">
-            Casa Lucenzo
-          </span>
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--color-border)] px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2">
+            <img src="/logo-192.png" alt="" className="h-8 w-8 rounded-full" />
+            <span className="hidden font-[family-name:var(--font-display)] text-base font-medium text-[var(--color-text)] sm:inline">
+              Casa Lucenzo
+            </span>
+          </div>
           <nav className="flex gap-1" aria-label="Pantallas">
             <TabButton
               active={screen === 'vender'}
@@ -40,7 +43,7 @@ export function Shell({ screen, onScreenChange, children }: Props) {
           </nav>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <span
             title={online ? 'Conectado' : 'Sin conexión — las ventas se guardan en este equipo'}
             className={`flex items-center gap-1 rounded-full px-2 py-1 text-xs ${
@@ -48,7 +51,7 @@ export function Shell({ screen, onScreenChange, children }: Props) {
             }`}
           >
             {online ? <WifiHigh size={14} aria-hidden /> : <WifiSlash size={14} aria-hidden />}
-            {online ? 'En línea' : 'Sin conexión'}
+            <span className="hidden sm:inline">{online ? 'En línea' : 'Sin conexión'}</span>
           </span>
           <button
             type="button"
@@ -92,14 +95,14 @@ function TabButton({
       type="button"
       onClick={onClick}
       aria-current={active}
-      className={`flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors ${
+      className={`flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium transition-colors sm:px-3 ${
         active
           ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)]'
           : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-raised)]'
       }`}
     >
       {icon}
-      {label}
+      <span className="hidden sm:inline">{label}</span>
     </button>
   )
 }

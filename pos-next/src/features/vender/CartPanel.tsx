@@ -1,6 +1,7 @@
-import { Minus, Plus, Trash, X } from '@phosphor-icons/react'
+import { Minus, Plus, Receipt, Trash, X } from '@phosphor-icons/react'
 import { formatBs, formatUsd } from '../../lib/money'
 import type { CartLine } from '../../lib/types'
+import { categoryTheme } from './categoryTheme'
 
 interface Props {
   lines: CartLine[]
@@ -72,7 +73,14 @@ export function CartPanel({
             className="flex items-center gap-2 border-b border-dashed border-[var(--color-border)] py-2.5 last:border-none"
           >
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-[var(--color-text)]">{line.name}</p>
+              <p className="flex items-center gap-1.5 truncate text-sm text-[var(--color-text)]">
+                <span
+                  aria-hidden
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ background: categoryTheme(line.category).accent }}
+                />
+                {line.name}
+              </p>
               <p className="font-[family-name:var(--font-mono)] text-xs text-[var(--color-text-muted)] tabular-nums">
                 {formatUsd(line.unitPriceUsd)} c/u
               </p>
@@ -131,8 +139,9 @@ export function CartPanel({
           type="button"
           disabled={lines.length === 0 || checkingOut}
           onClick={onCheckout}
-          className="mt-3 w-full rounded-xl bg-[var(--color-accent)] py-3.5 text-base font-medium text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-strong)] disabled:opacity-50"
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--color-accent)] py-3.5 text-base font-semibold text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-strong)] disabled:opacity-50"
         >
+          <Receipt size={18} aria-hidden weight="fill" />
           {checkingOut ? 'Cobrando…' : 'Cobrar'}
         </button>
       </div>

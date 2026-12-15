@@ -1,0 +1,60 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '../auth/useAuth'
+import { supabase } from '../../lib/supabase'
+import { queueSaleBatch } from '../../lib/offlineQueue'
+import type { CartLine, SaleRow } from '../../lib/types'
+
+interface CheckoutInput {
+  lines: CartLine[]
+  bcvRate: number
+}
+
+function toSaleRows(lines: CartLine[], bcvRate: number, locationId: string, timestamp: string): SaleRow[] {
+  const rows: SaleRow[] = []
+  for (const line of lines) {
+    for (let i = 0; i < line.quantity; i++) {
+      rows.push({
+        uuid: crypto.randomUUID(),
+        product_id: line.productId,
+        name: line.name,
+        price: line.unitPriceUsd,
+        timestamp,
+        bcv_rate: bcvRate,
+        cost_at_sale: null,
+        location_id: locationId,
+      })
+    }
+  }
+  return rows
+}
+
+export function useCheckout() {
+  const { profile } = useAuth()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    // 'always': si no, TanStack Query pausa la mutación entera (nunca llega
+    // a llamar mutationFn) cuando navigator.onLine es false, antes de que
+    // la rama offline de más abajo tenga oportunidad de correr.
+    networkMode: 'always',
+    mutationFn: async ({ lines, bcvRate }: CheckoutInput) => {
+      if (!profile) throw new Error('Sin sesión: no se puede cobrar.')
+      const timestamp = new Date().toISOString()
+      const rows = toSaleRows(lines, bcvRate, profile.location_id, timestamp)
+
+      if (navigator.onLine) {
+        const { error } = await supabase.from('sales').insert(rows)
+        if (error) {
+          await queueSaleBatch({ timestamp, rows })
+          return { timestamp, synced: false }
+        }
+        return { timestamp, synced: true }
+      }
+      await queueSaleBatch({ timestamp, rows })
+      return { timestamp, synced: false }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['day-sales'] })
+    },
+  })
+}

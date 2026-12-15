@@ -2,14 +2,21 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/useAuth'
 import { isTransientSupabaseError, supabase } from '../../lib/supabase'
 import { queueSaleBatch } from '../../lib/offlineQueue'
-import type { CartLine, SaleRow } from '../../lib/types'
+import type { CartLine, PaymentMethod, SaleRow } from '../../lib/types'
 
 interface CheckoutInput {
   lines: CartLine[]
   bcvRate: number
+  paymentMethod: PaymentMethod
 }
 
-function toSaleRows(lines: CartLine[], bcvRate: number, locationId: string, timestamp: string): SaleRow[] {
+function toSaleRows(
+  lines: CartLine[],
+  bcvRate: number,
+  locationId: string,
+  timestamp: string,
+  paymentMethod: PaymentMethod,
+): SaleRow[] {
   const rows: SaleRow[] = []
   for (const line of lines) {
     for (let i = 0; i < line.quantity; i++) {
@@ -22,6 +29,7 @@ function toSaleRows(lines: CartLine[], bcvRate: number, locationId: string, time
         bcv_rate: bcvRate,
         cost_at_sale: null,
         location_id: locationId,
+        payment_method: paymentMethod,
       })
     }
   }
@@ -37,10 +45,10 @@ export function useCheckout() {
     // a llamar mutationFn) cuando navigator.onLine es false, antes de que
     // la rama offline de más abajo tenga oportunidad de correr.
     networkMode: 'always',
-    mutationFn: async ({ lines, bcvRate }: CheckoutInput) => {
+    mutationFn: async ({ lines, bcvRate, paymentMethod }: CheckoutInput) => {
       if (!profile) throw new Error('Sin sesión: no se puede cobrar.')
       const timestamp = new Date().toISOString()
-      const rows = toSaleRows(lines, bcvRate, profile.location_id, timestamp)
+      const rows = toSaleRows(lines, bcvRate, profile.location_id, timestamp, paymentMethod)
 
       if (navigator.onLine) {
         const { error } = await supabase.from('sales').insert(rows)
@@ -58,6 +66,7 @@ export function useCheckout() {
       queryClient.invalidateQueries({ queryKey: ['day-sales'] })
       queryClient.invalidateQueries({ queryKey: ['day-summary'] })
       queryClient.invalidateQueries({ queryKey: ['day-category-breakdown'] })
+      queryClient.invalidateQueries({ queryKey: ['day-payment-breakdown'] })
     },
   })
 }

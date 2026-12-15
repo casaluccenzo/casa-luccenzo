@@ -12,7 +12,7 @@ import { useCart } from './useCart'
 import { useCheckout } from './useCheckout'
 import { useDaySummary } from './useDaySummary'
 import { groupByCategory, useProducts } from './useProducts'
-import type { CartLine, ProductRow } from '../../lib/types'
+import type { CartLine, PaymentMethod, ProductRow } from '../../lib/types'
 
 interface Flight {
   id: number
@@ -37,6 +37,7 @@ export default function VenderScreen() {
   const [toast, setToast] = useState<string | null>(null)
   const [flights, setFlights] = useState<Flight[]>([])
   const [receipt, setReceipt] = useState<Receipt | null>(null)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('efectivo')
   const flightId = useRef(0)
 
   const byCategory = useMemo(() => groupByCategory(products ?? []), [products])
@@ -68,7 +69,7 @@ export default function VenderScreen() {
     if (!bcvRate) return
     const snapshot: Receipt = { lines: cart.lines, totalUsd: cart.totalUsd, totalBs, synced: true }
     try {
-      const result = await checkout.mutateAsync({ lines: cart.lines, bcvRate })
+      const result = await checkout.mutateAsync({ lines: cart.lines, bcvRate, paymentMethod })
       cart.clear()
       setReceipt({ ...snapshot, synced: result.synced })
     } catch {
@@ -112,6 +113,8 @@ export default function VenderScreen() {
         onClear={cart.clear}
         onCheckout={handleCheckout}
         checkingOut={checkout.isPending}
+        paymentMethod={paymentMethod}
+        onPaymentMethodChange={setPaymentMethod}
       />
 
       {flights.map((flight) => (

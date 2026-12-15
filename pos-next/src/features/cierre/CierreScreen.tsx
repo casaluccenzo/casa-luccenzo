@@ -3,10 +3,13 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 import { formatBs, formatUsd } from '../../lib/money'
 import { useBcvRate } from '../vender/useBcvRate'
+import { categoryTheme } from '../vender/categoryTheme'
+import { categoryLabel } from '../vender/categoryLabels'
 import { useProducts } from '../vender/useProducts'
-import { CategoryBarChart } from './CategoryBarChart'
+import { BarChart } from './BarChart'
 import { useCloseDay } from './useCloseDay'
 import { useDayCategoryBreakdown } from './useDayCategoryBreakdown'
+import { methodLabel, methodTheme, useDayPaymentBreakdown } from './useDayPaymentBreakdown'
 import { useDayTotals } from './useDayTotals'
 
 export default function CierreScreen() {
@@ -14,6 +17,7 @@ export default function CierreScreen() {
   const { data: bcvRate } = useBcvRate()
   const { data: products } = useProducts()
   const { data: categoryBreakdown } = useDayCategoryBreakdown(products)
+  const { data: paymentBreakdown } = useDayPaymentBreakdown()
   const closeDay = useCloseDay()
   const [declaredCash, setDeclaredCash] = useState('')
   const [result, setResult] = useState<string | null>(null)
@@ -82,7 +86,28 @@ export default function CierreScreen() {
           {categoryBreakdown && categoryBreakdown.length > 0 && (
             <div className="border-b border-dashed border-[var(--color-border)] py-4">
               <p className="mb-2.5 text-xs font-medium text-[var(--color-text-muted)]">Por categoría</p>
-              <CategoryBarChart slices={categoryBreakdown} />
+              <BarChart
+                slices={categoryBreakdown.map((s) => ({
+                  key: s.category,
+                  label: categoryLabel(s.category),
+                  usd: s.usd,
+                  ...categoryTheme(s.category),
+                }))}
+              />
+            </div>
+          )}
+
+          {paymentBreakdown && paymentBreakdown.length > 0 && (
+            <div className="border-b border-dashed border-[var(--color-border)] py-4">
+              <p className="mb-2.5 text-xs font-medium text-[var(--color-text-muted)]">Por forma de pago</p>
+              <BarChart
+                slices={paymentBreakdown.map((s) => ({
+                  key: s.method,
+                  label: methodLabel(s.method),
+                  usd: s.usd,
+                  ...methodTheme(s.method),
+                }))}
+              />
             </div>
           )}
 

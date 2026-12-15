@@ -1,10 +1,34 @@
-import { Calculator, Moon, ShoppingCart, SignOut, Sun, WifiHigh, WifiSlash } from '@phosphor-icons/react'
-import { type ReactNode } from 'react'
+import {
+  Calculator,
+  ChartBar,
+  CookingPot,
+  Gear,
+  Moon,
+  Package,
+  ShoppingCart,
+  SignOut,
+  Sun,
+  UsersThree,
+  WifiHigh,
+  WifiSlash,
+  type IconProps,
+} from '@phosphor-icons/react'
+import { type ComponentType, type ReactNode } from 'react'
 import { useAuth } from '../features/auth/useAuth'
 import { useOnlineStatus } from '../lib/useOnlineStatus'
 import { useTheme } from '../lib/useTheme'
 
-export type Screen = 'vender' | 'cierre'
+export type Screen = 'vender' | 'cierre' | 'cocina' | 'inventario' | 'clientes' | 'reportes' | 'admin'
+
+const TABS: { screen: Screen; label: string; icon: ComponentType<IconProps>; adminOnly?: boolean }[] = [
+  { screen: 'vender', label: 'Vender', icon: ShoppingCart },
+  { screen: 'cierre', label: 'Cierre', icon: Calculator },
+  { screen: 'cocina', label: 'Cocina', icon: CookingPot },
+  { screen: 'inventario', label: 'Inventario', icon: Package },
+  { screen: 'clientes', label: 'Clientes', icon: UsersThree },
+  { screen: 'reportes', label: 'Reportes', icon: ChartBar },
+  { screen: 'admin', label: 'Admin', icon: Gear, adminOnly: true },
+]
 
 interface Props {
   screen: Screen
@@ -27,19 +51,16 @@ export function Shell({ screen, onScreenChange, children }: Props) {
               Casa Lucenzo
             </span>
           </div>
-          <nav className="flex gap-1" aria-label="Pantallas">
-            <TabButton
-              active={screen === 'vender'}
-              onClick={() => onScreenChange('vender')}
-              icon={<ShoppingCart size={16} aria-hidden />}
-              label="Vender"
-            />
-            <TabButton
-              active={screen === 'cierre'}
-              onClick={() => onScreenChange('cierre')}
-              icon={<Calculator size={16} aria-hidden />}
-              label="Cierre"
-            />
+          <nav className="flex gap-1 overflow-x-auto" aria-label="Pantallas">
+            {TABS.filter((t) => !t.adminOnly || profile?.role === 'admin').map((t) => (
+              <TabButton
+                key={t.screen}
+                active={screen === t.screen}
+                onClick={() => onScreenChange(t.screen)}
+                icon={<t.icon size={16} aria-hidden />}
+                label={t.label}
+              />
+            ))}
           </nav>
         </div>
 

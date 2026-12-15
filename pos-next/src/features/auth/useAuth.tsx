@@ -36,6 +36,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null)
       return
     }
+    const cacheKey = `cl_profile_${session.user.id}`
+    const cached = localStorage.getItem(cacheKey)
+    if (cached) setProfile(JSON.parse(cached) as Profile)
+
     let cancelled = false
     supabase
       .from('profiles')
@@ -43,7 +47,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq('id', session.user.id)
       .single()
       .then(({ data }) => {
-        if (!cancelled) setProfile((data as Profile | null) ?? null)
+        if (cancelled || !data) return
+        setProfile(data as Profile)
+        localStorage.setItem(cacheKey, JSON.stringify(data))
       })
     return () => {
       cancelled = true

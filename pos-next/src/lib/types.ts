@@ -14,6 +14,8 @@ export interface ProductRow {
   hidden: boolean
 }
 
+export type PaymentMethod = 'efectivo' | 'pago_movil' | 'divisas' | 'tarjeta'
+
 export interface SaleRow {
   uuid: string
   product_id: string
@@ -23,6 +25,7 @@ export interface SaleRow {
   bcv_rate: number
   cost_at_sale: number | null
   location_id: string
+  payment_method: PaymentMethod | null
 }
 
 export interface BcvRateRow {

@@ -1,7 +1,14 @@
 import { Minus, Plus, Receipt, Trash, X } from '@phosphor-icons/react'
 import { formatBs, formatUsd } from '../../lib/money'
-import type { CartLine } from '../../lib/types'
+import type { CartLine, PaymentMethod } from '../../lib/types'
 import { categoryTheme } from './categoryTheme'
+
+const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
+  { value: 'efectivo', label: 'Efectivo' },
+  { value: 'pago_movil', label: 'Pago móvil' },
+  { value: 'divisas', label: 'Divisas' },
+  { value: 'tarjeta', label: 'Tarjeta' },
+]
 
 interface Props {
   lines: CartLine[]
@@ -14,6 +21,8 @@ interface Props {
   onClear: () => void
   onCheckout: () => void
   checkingOut: boolean
+  paymentMethod: PaymentMethod
+  onPaymentMethodChange: (method: PaymentMethod) => void
 }
 
 /** El ticket: la pieza "rica" de esta pantalla — el resto queda en gris cálido en reposo. */
@@ -28,6 +37,8 @@ export function CartPanel({
   onClear,
   onCheckout,
   checkingOut,
+  paymentMethod,
+  onPaymentMethodChange,
 }: Props) {
   return (
     <aside
@@ -133,6 +144,24 @@ export function CartPanel({
           <span className="font-[family-name:var(--font-mono)] text-sm tabular-nums text-[var(--color-text-secondary)]">
             {formatBs(totalBs)}
           </span>
+        </div>
+
+        <div className="mt-3 grid grid-cols-4 gap-1">
+          {PAYMENT_METHODS.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              onClick={() => onPaymentMethodChange(m.value)}
+              aria-pressed={paymentMethod === m.value}
+              className={`rounded-lg py-1.5 text-[11px] font-medium transition-colors ${
+                paymentMethod === m.value
+                  ? 'bg-[var(--color-accent-soft)] text-[var(--color-accent-strong)]'
+                  : 'bg-[var(--color-surface-raised)] text-[var(--color-text-secondary)]'
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
         </div>
 
         <button

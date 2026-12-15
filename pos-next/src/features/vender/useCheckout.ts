@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/useAuth'
-import { supabase } from '../../lib/supabase'
+import { isTransientSupabaseError, supabase } from '../../lib/supabase'
 import { queueSaleBatch } from '../../lib/offlineQueue'
 import type { CartLine, SaleRow } from '../../lib/types'
 
@@ -45,6 +45,7 @@ export function useCheckout() {
       if (navigator.onLine) {
         const { error } = await supabase.from('sales').insert(rows)
         if (error) {
+          if (!isTransientSupabaseError(error)) throw error
           await queueSaleBatch({ timestamp, rows })
           return { timestamp, synced: false }
         }

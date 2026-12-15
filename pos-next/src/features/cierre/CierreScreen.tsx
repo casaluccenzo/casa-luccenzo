@@ -10,14 +10,19 @@ export default function CierreScreen() {
   const closeDay = useCloseDay()
   const [declaredCash, setDeclaredCash] = useState('')
   const [result, setResult] = useState<string | null>(null)
+  const [closeError, setError] = useState<string | null>(null)
 
   const declaredNum = Number(declaredCash.replace(',', '.')) || 0
   const difference = totals ? declaredNum - totals.totalBs : 0
 
   async function handleClose() {
     if (!totals || !bcvRate) return
-    const outcome = await closeDay.mutateAsync({ totals, bcvRate, declaredCashBs: declaredNum })
-    setResult(outcome.synced ? 'Jornada cerrada.' : 'Jornada cerrada — se sincroniza cuando vuelva la conexión.')
+    try {
+      const outcome = await closeDay.mutateAsync({ totals, bcvRate, declaredCashBs: declaredNum })
+      setResult(outcome.synced ? 'Jornada cerrada.' : 'Jornada cerrada — se sincroniza cuando vuelva la conexión.')
+    } catch {
+      setError('No se pudo cerrar la jornada. Intentá de nuevo.')
+    }
   }
 
   if (isLoading) return <p className="p-6 text-sm text-[var(--color-text-muted)]">Calculando el día…</p>
@@ -79,14 +84,21 @@ export default function CierreScreen() {
               {result}
             </p>
           ) : (
-            <button
-              type="button"
-              disabled={closeDay.isPending}
-              onClick={handleClose}
-              className="mt-4 w-full rounded-xl bg-[var(--color-accent)] py-3 text-base font-medium text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-strong)] disabled:opacity-50"
-            >
-              {closeDay.isPending ? 'Cerrando…' : 'Cerrar jornada'}
-            </button>
+            <>
+              {closeError && (
+                <p role="alert" className="mt-4 text-sm text-[var(--color-danger)]">
+                  {closeError}
+                </p>
+              )}
+              <button
+                type="button"
+                disabled={closeDay.isPending}
+                onClick={handleClose}
+                className="mt-4 w-full rounded-xl bg-[var(--color-accent)] py-3 text-base font-medium text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-strong)] disabled:opacity-50"
+              >
+                {closeDay.isPending ? 'Cerrando…' : 'Cerrar jornada'}
+              </button>
+            </>
           )}
         </div>
       </div>

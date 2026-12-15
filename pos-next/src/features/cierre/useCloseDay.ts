@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useAuth } from '../auth/useAuth'
-import { supabase } from '../../lib/supabase'
+import { isTransientSupabaseError, supabase } from '../../lib/supabase'
 import { queueDayClose } from '../../lib/offlineQueue'
 import type { DayCloseRow, DayCloseTotals } from '../../lib/types'
 import type { DayTotals } from './useDayTotals'
@@ -40,6 +40,7 @@ export function useCloseDay() {
       if (navigator.onLine) {
         const { error } = await supabase.from('day_closes').insert(row)
         if (error) {
+          if (!isTransientSupabaseError(error)) throw error
           await queueDayClose(row)
           return { synced: false }
         }

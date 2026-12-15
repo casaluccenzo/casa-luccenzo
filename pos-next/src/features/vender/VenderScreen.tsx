@@ -32,9 +32,13 @@ export default function VenderScreen() {
 
   async function handleCheckout() {
     if (!bcvRate) return
-    const result = await checkout.mutateAsync({ lines: cart.lines, bcvRate })
-    cart.clear()
-    setToast(result.synced ? 'Cobrado' : 'Cobrado — se sincroniza cuando vuelva la conexión')
+    try {
+      const result = await checkout.mutateAsync({ lines: cart.lines, bcvRate })
+      cart.clear()
+      setToast(result.synced ? 'Cobrado' : 'Cobrado — se sincroniza cuando vuelva la conexión')
+    } catch {
+      setToast('No se pudo cobrar. El carrito sigue intacto, intentá de nuevo.')
+    }
     setTimeout(() => setToast(null), 3500)
   }
 

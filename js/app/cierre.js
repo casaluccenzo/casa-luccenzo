@@ -99,7 +99,7 @@ function validateTenders(rows, values) {
     const payments = rows.map((row, index) => {
         const actual = readTenderAmount(values[index]);
         if (actual === null) throw Error('Completa los importes recibidos, incluso si son cero.');
-        if (actual !== row.expected || row.missing.length || (row.currency === 'USD' && row.method !== 'Efectivo $')) difference = true;
+        if (actual !== row.expected || row.mismatches > 0 || (row.currency === 'USD' && row.method !== 'Efectivo $')) difference = true;
         return { ...row, actual };
     });
     return { payments, difference };
@@ -129,7 +129,7 @@ async function openTenderReview() {
     }
     panel.innerHTML = '<strong style="font-size:17px">Cuadre por método de pago</strong><p>Indica lo recibido según el banco, el terminal o el efectivo, antes de gastos y retiros. Usa números sin separador de miles.</p>';
     const ack = document.createElement('label');
-    ack.innerHTML = '<input type="checkbox"> Revisé las diferencias o referencias pendientes y autorizo cerrar con ellas.';
+    ack.innerHTML = '<input type="checkbox"> Revisé las diferencias del cuadre y autorizo cerrar con ellas.';
     const inputs = rows.map(row => {
         const line = document.createElement('div');
         line.style.cssText = 'padding:10px 0;border-top:1px solid #35506a';
@@ -139,7 +139,13 @@ async function openTenderReview() {
         line.querySelector('span').textContent = row.method + ' · ' + row.accounts + ' · ' + row.currency + ' ' + row.expected.toFixed(2);
         if (!row.expected) input.value = '0';
         if (row.currency === 'USD' && row.method !== 'Efectivo $') flags.textContent = 'Revisar método o tasa. Importe expresado en USD.';
-        if (row.missing.length) flags.textContent += ' Referencia ausente o importe distinto en ' + row.missing.map(ts =>
+        if (row.mismatches > 0) {
+            const mismatch = document.createElement('div');
+            mismatch.style.color = '#ffce80';
+            mismatch.textContent = 'Abonos con importe diferente o tasa faltante: ' + row.mismatches;
+            line.appendChild(mismatch);
+        }
+        if (row.missing.length) flags.textContent += ' Puedes cerrar sin completar las referencias de ' + row.missing.map(ts =>
             new Date(ts).toLocaleTimeString('es-VE', { timeZone: 'America/Caracas' })).join(', ');
         for (const stamp of row.missing) {
             const form = document.createElement('details');
@@ -152,7 +158,7 @@ async function openTenderReview() {
                 <button type="button" style="display:block;margin:8px 0;padding:10px">Guardar referencia</button>
                 <div role="alert" style="color:#ffce80"></div>`;
             const time = new Date(stamp).toLocaleString('es-VE', { timeZone: 'America/Caracas' });
-            form.querySelector('summary').textContent = 'Completar referencia · ' + time;
+            form.querySelector('summary').textContent = 'Completar referencia (opcional) · ' + time;
             const [ref, bs, seen] = form.querySelectorAll('input');
             const button = form.querySelector('button');
             const error = form.querySelector('[role="alert"]');

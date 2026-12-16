@@ -147,6 +147,9 @@ function makeContext(upsertResult) {
             assert.throws(() => ctx.validateTenders(rows, ['9200', bad]));
         }
         rows[0].missing.push('2026-11-28T23:19:17Z');
+        assert.strictEqual(ctx.validateTenders(rows, ['9200', '5.20']).difference, false);
+        assert.strictEqual(ctx.validateTenders(rows, ['9199', '5.20']).difference, true);
+        rows[0].mismatches = 1;
         assert.strictEqual(ctx.validateTenders(rows, ['9200', '5.20']).difference, true);
         ctx.currentReportData.tenderReview = () => { throw Error('Falta el cuadre'); };
         assert.strictEqual(await ctx.closeDayAndResetLogs(), false);

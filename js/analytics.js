@@ -760,6 +760,32 @@ function splitRepartoBases(r, fijosBs = 0) {
  * @param {number} rate tasa Bs por dólar
  * @returns {{totalBs:number, totalUsd:number, items:Array<{id,nombre,monto,moneda,montoBs}>}}
  */
+function fidelizacion(filas, directorio = window.ClientesFrecuentes) {
+    const clientes = new Map();
+    for (const s of filas) {
+        if (s.voided_at || ['abono','delivery'].includes(s.productId || s.product_id)) continue;
+        const key = directorio.rifKey(directorio.parseSaleClient(s.name)?.rif);
+        const ms = Date.parse(s.timestamp);
+        if (!key || !Number.isFinite(ms)) continue;
+        const dias = clientes.get(key) || new Set();
+        dias.add(new Date(ms - 4 * 3600000).toISOString().slice(0, 10));
+        clientes.set(key, dias);
+    }
+    const recurrentes = [...clientes.values()].filter(dias => dias.size > 1).length;
+    return { identificados: clientes.size, recurrentes };
+}
+
+function alertasOperacion(resumen, productos) {
+    const avisos = [];
+    const negativos = productos.filter(p => !p.hidden && Number(p.stock) < 0).sort((a,b) => a.stock-b.stock);
+    if (negativos.length) avisos.push('Revisar ' + negativos.length + ' saldos negativos. Prioridad: ' +
+        negativos.slice(0,3).map(p => p.name + ' (' + p.stock + ')').join(', ') + '.');
+    if (resumen.pendientes > 0) avisos.push('Verificar comprobantes de USD ' + resumen.pendientes.toFixed(2) + ' en ventas sin costo o tasa.');
+    if (resumen.negativas) avisos.push('Revisar precios y promociones en ' + resumen.negativas + ' líneas por debajo del costo.');
+    if (resumen.pico != null) avisos.push('Preparar caja y vitrina antes de las ' + resumen.pico + ':00, hora de mayor actividad.');
+    return avisos;
+}
+
 function indicadoresDireccion(filas) {
     const cuentas = new Set(), porHora = Array(24).fill(0);
     let ventas = 0, pendientes = 0, costo = 0, negativas = 0;
@@ -863,6 +889,7 @@ const AnalyticsManager = {
     aggregateRentabilidad,
     computeReparto,
     splitRepartoBases,
+    fidelizacion, alertasOperacion,
     indicadoresDireccion,
     metaCobertura,
     fixedExpensesTotal,
@@ -888,7 +915,8 @@ if (typeof module !== 'undefined' && module.exports) {
         aggregateRentabilidad,
         computeReparto,
         splitRepartoBases,
-        indicadoresDireccion,
+        fidelizacion, alertasOperacion,
+    indicadoresDireccion,
     metaCobertura,
     fixedExpensesTotal,
         buildSociosResumen,

@@ -152,7 +152,7 @@ function promptClientData(defaultName = '', localSales = [], defaultRif = '') {
                 if (!found.length) { closeList(); return; }
                 list.innerHTML = found.map((c, i) => `
                     <div role="option" data-i="${i}" aria-selected="${i === active}" style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.6rem 0.75rem; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.06); background: ${i === active ? 'rgba(212,175,55,0.2)' : 'transparent'};">
-                        <span style="font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.name)}</span>
+                        <span style="font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(c.name)}${c.visits > 1 ? '<small style="display:block;color:var(--color-gold)">' + Number(c.visits) + ' compras identificadas</small>' : ''}</span>
                         <span style="flex: 0 0 auto; font-size: 0.8rem; color: var(--color-gold); font-weight: 800;">${escapeHtml(c.rif)}</span>
                     </div>`).join('');
                 // mousedown (no click) para elegir antes de que el campo pierda el foco.

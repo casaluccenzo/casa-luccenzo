@@ -78,5 +78,15 @@ vm.runInContext(fs.readFileSync(__dirname + '/../js/app/fiados-pedidos.js', 'utf
     assert.equal(indicadores.negativas, 1);
     assert.equal(indicadores.pendientes, 2);
     assert.equal(indicadores.bruto.toFixed(2), '-0.20');
+    const { fidelizacion, alertasOperacion } = require('../js/analytics');
+    const directorio = require('../js/clientes-frecuentes');
+    const visitas = ['2026-01-02T03:30:00Z','2026-01-02T03:58:00Z','2026-01-02T04:10:00Z']
+        .map(timestamp => ({timestamp, name:'Pollo [Prueba - V-12345]'}));
+    assert.equal(fidelizacion(visitas.slice(0,2), directorio).recurrentes, 0);
+    assert.deepEqual(fidelizacion([...visitas,{name:'Sin identificar'}, {name:'[Test - V-00000]'}], directorio),
+        {identificados:1, recurrentes:1});
+    const avisos = alertasOperacion(indicadores,[{name:'Prueba',stock:-3},{name:'Oculto',stock:-5,hidden:true}]);
+    assert.equal(avisos.length,4);
+    assert.ok(!avisos.join('').includes('Oculto'));
     console.log('Control operativo OK');
 })().catch(e => { console.error(e); process.exitCode = 1; });

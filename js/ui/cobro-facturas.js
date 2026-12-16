@@ -302,15 +302,15 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
             `).join('')}
         </div>
 
-        <div hidden id="mobile-check" style="margin-bottom:1rem;padding:12px;border:1px solid #34d399;border-radius:10px;color:#f8fafc;font-size:14px">
+        <div hidden id="mobile-check" style="margin-bottom:1rem;color-scheme:dark;color:#f8fafc;font-size:14px">
             <strong>Verifica el abono en tu banco</strong>
             <label style="display:block;margin-top:8px">Referencia completa (6 a 24 dígitos)
-                <input type="text" id="mobile-ref" maxlength="24" inputmode="numeric" autocomplete="off" style="display:block;width:100%;padding:9px;box-sizing:border-box;color:#111827;background:white">
+                <input type="text" id="mobile-ref" maxlength="24" inputmode="numeric" autocomplete="off" style="display:block;width:100%;padding:9px;box-sizing:border-box;color:#f8fafc;background:#091321;border:1px solid #52657e;border-radius:6px;font-size:16px">
             </label>
             <label style="display:block;margin:8px 0">Monto recibido en Bs
-                <input type="text" id="mobile-bs" inputmode="decimal" placeholder="Sin separador de miles" style="display:block;width:100%;padding:9px;box-sizing:border-box;color:#111827;background:white">
+                <input type="text" id="mobile-bs" inputmode="decimal" placeholder="Sin separador de miles" style="display:block;width:100%;padding:9px;box-sizing:border-box;color:#f8fafc;background:#091321;border:1px solid #52657e;border-radius:6px;font-size:16px">
             </label>
-            <label><input type="checkbox" id="mobile-seen"> Confirmé el abono en el banco</label>
+            <label><input type="checkbox" id="mobile-seen" style="accent-color:#10b981"> Confirmé el abono en el banco</label>
             <div style="margin-top:5px">La caja comprueba el monto y los duplicados. No consulta tu banco.</div>
             <div role="alert" id="mobile-error" style="color:#fca5a5;font-weight:bold"></div>
         </div>

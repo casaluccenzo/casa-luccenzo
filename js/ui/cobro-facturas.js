@@ -303,7 +303,9 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
         </div>
 
         <div hidden id="mobile-check" style="margin-bottom:1rem;color-scheme:dark;color:#f8fafc;font-size:14px">
-            <strong>Verifica el abono en tu banco</strong>
+            <details>
+            <summary style="cursor:pointer;font-weight:700">Registrar referencia (opcional)</summary>
+            <small>Puedes confirmar sin referencia y completarla en el cierre. Si cierras esta sección, los datos no se guardarán.</small>
             <label style="display:block;margin-top:8px">Referencia completa (6 a 24 dígitos)
                 <input type="text" id="mobile-ref" maxlength="24" inputmode="numeric" autocomplete="off" style="display:block;width:100%;padding:9px;box-sizing:border-box;color:#f8fafc;background:#091321;border:1px solid #52657e;border-radius:6px;font-size:16px">
             </label>
@@ -313,6 +315,7 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
             <label><input type="checkbox" id="mobile-seen" style="accent-color:#10b981"> Confirmé el abono en el banco</label>
             <div style="margin-top:5px">La caja comprueba el monto y los duplicados. No consulta tu banco.</div>
             <div role="alert" id="mobile-error" style="color:#fca5a5;font-weight:bold"></div>
+            </details>
         </div>
         <!-- Client Info Inputs (Editable) -->
         <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem; font-size: 0.75rem;">
@@ -382,7 +385,10 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
         if (event.target.id !== 'mobile-seen') modalBody.querySelector('#mobile-seen').checked = false;
     });
     modalBody.querySelector('.btn-confirm-final-pay').addEventListener('click', async event => {
-        if (selectedMethod === 'Pago Móvil') {
+        const optional = modalBody.querySelector('#mobile-check details');
+        if (selectedMethod === 'Pago Móvil' && optional.open &&
+            (optional.querySelector('#mobile-ref').value.trim() || optional.querySelector('#mobile-bs').value.trim() ||
+                optional.querySelector('#mobile-seen').checked)) {
             const submit = event.currentTarget;
             const error = modalBody.querySelector('#mobile-error');
             error.textContent = '';

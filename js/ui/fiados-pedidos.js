@@ -74,8 +74,8 @@ function renderDebts(debts, onRecordPayment, onDeletePaid) {
                            </button>` 
                         : `<div style="display: flex; align-items: center; gap: 0.4rem;">
                              <span style="color: var(--color-success); font-size: 11px; font-weight: 800; background: rgba(52,211,153,0.1); padding: 0.2rem 0.5rem; border-radius: 4px; border: 1px solid rgba(52,211,153,0.2);">Al Día</span>
-                             ${onDeletePaid ? `<button class="btn-delete-debt" title="Borrar este crédito pagado" aria-label="Borrar el crédito pagado de ${escapeHtml(debt.clientName)}" style="height: 30px; padding: 0 0.65rem; font-size: 0.72rem; font-weight: 800; border-radius: var(--radius-md); border: 1px solid rgba(248,113,113,0.45); background: transparent; color: #F87171; cursor: pointer; display: flex; align-items: center; gap: 0.3rem;">
-                                 <i class="fa-solid fa-trash-can"></i> Eliminar
+                             ${onDeletePaid ? `<button class="btn-delete-debt" title="Archivar este crédito pagado" aria-label="Archivar el crédito pagado de ${escapeHtml(debt.clientName)}" style="height: 30px; padding: 0 0.65rem; font-size: 0.72rem; font-weight: 800; border-radius: var(--radius-md); border: 1px solid rgba(248,113,113,0.45); background: transparent; color: #F87171; cursor: pointer; display: flex; align-items: center; gap: 0.3rem;">
+                                 <i class="fa-solid fa-box-archive"></i> Archivar
                                </button>` : ''}
                            </div>`
                     }

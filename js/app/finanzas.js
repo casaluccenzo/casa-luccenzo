@@ -558,6 +558,18 @@ function resetRentShares() {
 }
 
 function renderRentExtras() {
+    const indicador = document.getElementById('rent-meta-cobertura');
+    if (indicador) {
+        const meta = rentFijosEstado === 'ok'
+            ? window.AnalyticsManager.metaCobertura(rentLast, rentFijosDelPeriodo().totalBs) : null;
+        indicador.hidden = !meta;
+        if (meta) {
+            const bs = n => n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            indicador.textContent = 'Punto de equilibrio estimado: Bs ' + bs(meta.metaBs)
+                + (meta.faltanteBs > 0 ? ' · Faltan Bs ' + bs(meta.faltanteBs) : ' · Meta alcanzada')
+                + '. Supone el mismo margen bruto, los gastos del período y los fijos completos sin prorratear. Evita registrar un mismo gasto dos veces.';
+        }
+    }
     window.UIManager.renderRentFijos(rentFijosDelPeriodo(), rentFijosEstado, {
         onSave: saveFixedExpense,
         onRemove: removeFixedExpense,

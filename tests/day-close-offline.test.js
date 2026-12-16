@@ -19,9 +19,11 @@ function makeContext(upsertResult) {
             SupabaseManager: {
                 isConfigured: () => true,
                 flushPendingSales: async () => ({ remaining: 0 }),
-                getDbSupportsLastClose: () => true,
-                upsertAppConfig: async () => upsertResult,
-                insertDayClose: async () => { calls.dayCloses++; return true; },
+                cerrarCaja: async () => {
+                    if (!upsertResult) return null;
+                    calls.dayCloses++;
+                    return new Date().toISOString();
+                },
                 resetPastelitoCapacity: () => {}
             },
             StorageManager: {
@@ -61,6 +63,13 @@ function makeContext(upsertResult) {
         assert.strictEqual(calls.dayCloses, 0);
         assert.ok(calls.toasts.some(t => /No se pudo cerrar la jornada/.test(t)), calls.toasts.join(' | '));
         assert.ok(!calls.toasts.some(t => /Jornada cerrada/.test(t)));
+    }
+    {
+        const { ctx, calls } = makeContext(true);
+        ctx.window.SupabaseManager.flushPendingSales = async () => ({ remaining: 1 });
+        assert.strictEqual(await vm.runInContext('closeDayAndResetLogs()', ctx), false);
+        assert.strictEqual(calls.dayCloses, 0);
+        assert.strictEqual(calls.clearSales, 0);
     }
     // Con conexión: cierra como siempre.
     {

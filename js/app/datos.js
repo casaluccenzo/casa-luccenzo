@@ -780,24 +780,10 @@ async function handleRealtimeDbUpdate(tableName, payload) {
                 deltaExpenses: adminStatsExpenses
             });
         }
-    } else if (tableName === 'debts') {
-        if (eventType === 'DELETE') {
-            debts = debts.filter(d => d.uuid !== oldRow.uuid);
-        } else {
-            const idx = debts.findIndex(d => d.uuid === newRow.uuid);
-            const formatted = {
-                uuid: newRow.uuid,
-                clientName: newRow.client_name,
-                amount: parseFloat(newRow.amount) || 0,
-                description: newRow.description,
-                timestamp: newRow.timestamp
-            };
-            if (idx !== -1) {
-                debts[idx] = formatted;
-            } else {
-                debts.push(formatted);
-            }
-        }
+    } else if (tableName === 'debts' || tableName === 'debt_payments') {
+        const actualizadas = await window.SupabaseManager.fetchDebts();
+        if (!actualizadas) return;
+        debts = actualizadas;
         window.StorageManager.saveDebts(debts);
         window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
     } else if (tableName === 'replenishments') {

@@ -433,7 +433,8 @@ function renderRentabilidad(r) {
     const c = document.getElementById('admin-rent-container');
     if (!c || !r) return;
     const t = r.totals;
-    if (t.unidades === 0) {
+    const cob = r.cobertura;
+    if (t.unidades === 0 && !cob?.totalBs) {
         c.innerHTML = `<div style="font-size:0.9rem; color:var(--color-text-muted); text-align:center; padding:2rem 0;">Sin ventas en este período.</div>`;
         return;
     }
@@ -441,10 +442,18 @@ function renderRentabilidad(r) {
 
     const warn = [];
     const excl = r.excluidas || { unidades: 0, ventasBs: 0, productos: [] };
+    const cobertura = cob?.totalBs > 0 ? `
+      <section class="rent-excl" aria-label="Cobertura de costos">
+        <div><strong>${(100 * cob.realesBs / cob.totalBs).toLocaleString('es-VE', {maximumFractionDigits:1})}% de la facturación con costo registrado al vender</strong>
+          <div>Registrado ${rentBs(cob.realesBs)} · Estimado ${rentBs(cob.estimadasBs)} · Sin costo ${rentBs(cob.pendientesBs)}</div>
+          <div>Productos y extras del período. Se excluyen entregas y abonos.</div>
+          ${cob.pendientesBs > 0 ? '<strong>Ganancia parcial. Faltan costos por registrar.</strong>' : ''}
+        </div>
+      </section>` : '';
     const exclBox = excl.unidades > 0 ? `
       <div class="rent-excl">
-        <div>Solo cuenta <strong>pasteles</strong> y productos con costo cargado. Quedan fuera ${excl.unidades} venta(s) por ${rentBs(excl.ventasBs)} de productos sin costo
-          <span style="color:var(--color-text-muted);">(${excl.productos.slice(0, 4).map(p => `${escapeHtml(p.name)} ×${p.unidades}`).join(', ')}${excl.productos.length > 4 ? '…' : ''})</span>.</div>
+        <div>Solo se incluyen productos con costo registrado o estimado. Quedan fuera ${excl.unidades} venta(s) por ${rentBs(excl.ventasBs)} de productos sin costo
+          <span style="color:var(--color-text-muted);">(${[...excl.productos].sort((a,b) => b.ventasBs - a.ventasBs).slice(0, 4).map(p => `${escapeHtml(p.name)} ×${p.unidades}`).join(', ')}${excl.productos.length > 4 ? '…' : ''})</span>.</div>
         <button class="btn-action-small rent-open-costs"><i class="fa-solid fa-plus"></i> Cargar costos de bebidas y otros</button>
       </div>` : '';
     if (r.sinCosto.unidades > 0) {
@@ -515,7 +524,7 @@ function renderRentabilidad(r) {
     notes.push('Montos en Bs con la tasa de cada venta. Precios con IVA incluido (el 16% del Seniat va en el reparto). Ventas anuladas no cuentan.');
 
     c.innerHTML = (warn.length ? `<div class="rent-warn">${warn.join('<br>')}</div>` : '')
-        + exclBox + kpis + table + gastos + dias
+        + cobertura + exclBox + kpis + '<div id="rent-meta-cobertura" class="rent-note" hidden></div>' + table + gastos + dias
         + `<div class="rent-note">${notes.join('<br>')}</div>`;
 
     c.querySelectorAll('.rent-open-costs').forEach(b => b.addEventListener('click', () => openRentCosts()));

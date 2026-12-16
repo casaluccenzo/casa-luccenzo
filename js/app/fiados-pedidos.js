@@ -11,7 +11,17 @@
  * Register client debt or add more balance to existing debtor
  * @param {Event} e Submit event
  */
-function addDebt(e) {
+function cantidadLocal(valor, precision = 2) {
+    const texto = String(valor).trim().replace(',', '.');
+    if (!/^\d+(?:\.\d+)?$/.test(texto) || (texto.split('.')[1] || '').length > precision) return NaN;
+    return Number.isFinite(Number(texto)) ? Number(texto) : NaN;
+}
+
+function sinConfirmar() {
+    window.UIManager.showToast('Operación sin confirmar. Actualiza los datos antes de reintentar.', 'fa-solid fa-triangle-exclamation');
+}
+
+async function addDebt(e) {
     e.preventDefault();
 
     const nameInput = document.getElementById('debt-client-name');
@@ -19,14 +29,15 @@ function addDebt(e) {
     const descInput = document.getElementById('debt-desc');
 
     const name = nameInput.value.trim();
-    const amount = parseFloat(amountInput.value);
+    const amount = cantidadLocal(amountInput.value);
     const description = descInput.value.trim();
 
     if (!name || isNaN(amount) || amount <= 0) return;
 
     triggerHaptic(15);
 
-    const existingClient = debts.find(d => d.clientName.toLowerCase() === name.toLowerCase());
+    const previo = debts.find(d => d.clientName.toLowerCase() === name.toLowerCase());
+    const existingClient = previo && { ...previo };
     let targetDebtObj;
 
     if (existingClient) {
@@ -36,8 +47,8 @@ function addDebt(e) {
         // an already-paid-down number as if it were the fresh original.
         const currentOriginal = (existingClient.originalAmount !== undefined && existingClient.originalAmount !== null)
             ? existingClient.originalAmount : existingClient.amount;
-        existingClient.originalAmount = currentOriginal + amount;
-        existingClient.amount += amount;
+        existingClient.originalAmount = Number((currentOriginal + amount).toFixed(2));
+        existingClient.amount = Number((existingClient.amount + amount).toFixed(2));
         existingClient.timestamp = new Date().toISOString();
         if (description) {
             existingClient.description = existingClient.description 
@@ -53,14 +64,22 @@ function addDebt(e) {
             description,
             timestamp: new Date().toISOString()
         };
-        debts.push(newDebt);
+
         targetDebtObj = newDebt;
     }
 
-    window.StorageManager.saveDebts(debts);
-
-    if (window.SupabaseManager.isConfigured()) {
-        window.SupabaseManager.upsertDebt(targetDebtObj);
+    if (addDebt.guardando) return;
+    addDebt.guardando = true;
+    try {
+        if (window.SupabaseManager.isConfigured()) {
+            const saved = await window.SupabaseManager.upsertDebt(targetDebtObj, previo);
+            if (!saved) return sinConfirmar();
+        }
+        debts = debts.filter(d => d.uuid !== targetDebtObj.uuid);
+        debts.push(targetDebtObj);
+        window.StorageManager.saveDebts(debts);
+    } finally {
+        addDebt.guardando = false;
     }
 
     window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
@@ -73,7 +92,7 @@ function addDebt(e) {
  * Settle customer payments, subtracting from debt ledger and adding cash to register
  * @param {string} uuid Client ledger unique identifier
  */
-function settleDebtPayment(uuid) {
+async function settleDebtPayment(uuid) {
     const client = debts.find(d => d.uuid === uuid);
     if (!client) return;
 
@@ -82,7 +101,7 @@ function settleDebtPayment(uuid) {
     const paymentPrompt = prompt(`Ingresa el monto que abona ${client.clientName}:\nDeuda actual: $${client.amount.toFixed(2)}`, client.amount.toFixed(2));
     if (paymentPrompt === null) return;
 
-    const paymentAmount = parseFloat(paymentPrompt);
+    const paymentAmount = cantidadLocal(paymentPrompt);
     if (isNaN(paymentAmount) || paymentAmount <= 0 || paymentAmount > client.amount) {
         alert("Monto inválido. No puede ser mayor que la deuda actual.");
         return;
@@ -90,16 +109,7 @@ function settleDebtPayment(uuid) {
 
     triggerHaptic(15);
 
-    // Plan B, Task 8: abonos son append-only (spec §5.3) -- ya no se persiste
-    // una resta de debts.amount (ver insertDebtPayment más abajo), así que
-    // dejar de mutar client.timestamp/description también: nada los sube a
-    // Postgres desde acá, y mutarlos solo local crearía una vista distinta a
-    // la de cualquier otro dispositivo (o esta misma pestaña tras un
-    // refetch). El monto sí se mantiene optimista en memoria para feedback
-    // instantáneo -- fetchDebts vuelve a calcular el mismo valor apenas
-    // insertDebtPayment sube.
-    client.amount = Math.max(0, client.amount - paymentAmount);
-
+    const saldo = Number(client.amount.toFixed(2));
     const saleItem = {
         uuid: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2) + Date.now().toString(36),
         productId: 'abono',
@@ -107,17 +117,22 @@ function settleDebtPayment(uuid) {
         price: paymentAmount,
         timestamp: new Date().toISOString()
     };
-    salesLog.push(saleItem);
+    if (window.SupabaseManager.isConfigured()) {
+        const stamp = await window.SupabaseManager.operacionCaja('cl_debt', {
+            p_debt: uuid, p_expected: saldo, p_amount: paymentAmount, p_id: saleItem.uuid,
+            p_device: myDeviceId, p_rate: bcvRate
+        });
+        if (!stamp) return sinConfirmar();
+        saleItem.timestamp = stamp;
+    }
+    if (client.originalAmount == null) client.originalAmount = saldo;
+    client.amount = Number((saldo - paymentAmount).toFixed(2));
+    if (!salesLog.some(s => s.uuid === saleItem.uuid)) salesLog.push(saleItem);
 
     window.StorageManager.saveDebts(debts);
     window.StorageManager.saveSalesLog(salesLog);
 
     logActivity("Abono de Deuda", `Cliente ${client.clientName} abonó $${paymentAmount.toFixed(2)}. Restante: $${client.amount.toFixed(2)}`);
-
-    if (window.SupabaseManager.isConfigured()) {
-        window.SupabaseManager.insertDebtPayment(client.uuid, paymentAmount, null, myDeviceId);
-        window.SupabaseManager.insertSale(saleItem);
-    }
 
     window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
     window.UIManager.renderCashRegister(salesLog, expenses);
@@ -130,35 +145,27 @@ function settleDebtPayment(uuid) {
     window.UIManager.showToast(`💵 Pago de $${paymentAmount.toFixed(2)} registrado en caja.`, "fa-solid fa-hand-holding-dollar");
 }
 
-/**
- * Borra de la lista un crédito que ya quedó pagado (saldo $0). Uno con saldo
- * pendiente no se borra desde aquí. Admin directo; la vendedora con la clave
- * de supervisor. Los abonos que ya entraron a caja (ventas "Abono: ...") no
- * se tocan; en Supabase el historial de abonos de ese crédito (debt_payments)
- * se borra junto con él (ON DELETE CASCADE).
- * @param {string} uuid Crédito a borrar
- */
+// Archivar conserva los abonos para conciliación.
 async function deletePaidDebt(uuid) {
     const client = debts.find(d => d.uuid === uuid);
     if (!client) return;
     if (client.amount > 0.009) {
-        window.UIManager.showToast(`⚠️ ${client.clientName} todavía debe $${client.amount.toFixed(2)}. Solo se borran créditos pagados.`, "fa-solid fa-triangle-exclamation");
+        window.UIManager.showToast(`⚠️ ${client.clientName} todavía debe $${client.amount.toFixed(2)}. Solo se archivan créditos pagados.`, "fa-solid fa-triangle-exclamation");
         return;
     }
-    if (!confirm(`¿Borrar el crédito de ${client.clientName}? Ya está pagado; desaparece de la lista y no se puede deshacer.`)) return;
-    if (!(await requireSupervisor(`Borrar el crédito pagado de "${client.clientName}"`))) return;
+    if (!confirm(`¿Archivar el crédito de ${client.clientName}? Ya está pagado; se conservará el historial.`)) return;
+    if (!(await requireSupervisor(`Archivar el crédito pagado de "${client.clientName}"`))) return;
 
     triggerHaptic(15);
+    if (window.SupabaseManager.isConfigured() && !(await window.SupabaseManager.operacionCaja('cl_debt', {
+        p_debt: uuid, p_expected: 0, p_amount: null, p_id: null, p_device: myDeviceId, p_rate: null
+    }))) return sinConfirmar();
     debts = debts.filter(d => d.uuid !== uuid);
     window.StorageManager.saveDebts(debts);
-    logActivity("Crédito Eliminado", `Se borró el crédito pagado de ${client.clientName}.`);
-
-    if (window.SupabaseManager.isConfigured()) {
-        window.SupabaseManager.deleteDebt(uuid);
-    }
+    logActivity("Crédito archivado", `Se archivó el crédito pagado de ${client.clientName}.`);
 
     window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
-    window.UIManager.showToast(`🗑️ Crédito de ${client.clientName} eliminado.`, "fa-solid fa-trash-can");
+    window.UIManager.showToast(`Crédito de ${client.clientName} archivado.`, "fa-solid fa-trash-can");
 }
 
 // ================= PEDIDOS ONLINE =================
@@ -168,14 +175,13 @@ async function deletePaidDebt(uuid) {
  * Does NOT touch stock or create a sale record -- staff still ring up the
  * sale normally when the customer picks up the order.
  */
-function handleConfirmPedido(id) {
+async function handleConfirmPedido(id) {
     const pedido = pedidosOnline.find(p => p.id === id);
     if (!pedido) return;
 
     triggerHaptic(15);
+    if (!(await window.SupabaseManager.updatePedidoStatus(id, 'confirmado'))) return sinConfirmar();
     pedido.status = 'confirmado';
-
-    window.SupabaseManager.updatePedidoStatus(id, 'confirmado');
     logActivity("Pedido Online Confirmado", `Pedido de ${pedido.customer_name} por $${Number(pedido.total).toFixed(2)} confirmado.`);
 
     window.UIManager.renderPedidosOnline(pedidosOnline, handleConfirmPedido, handleRechazarPedido);
@@ -186,16 +192,15 @@ function handleConfirmPedido(id) {
 /**
  * Marks a customer's online order as rejected (e.g. payment never arrived).
  */
-function handleRechazarPedido(id) {
+async function handleRechazarPedido(id) {
     const pedido = pedidosOnline.find(p => p.id === id);
     if (!pedido) return;
 
     if (!confirm(`¿Rechazar el pedido de ${pedido.customer_name} por $${Number(pedido.total).toFixed(2)}?`)) return;
 
     triggerHaptic(15);
+    if (!(await window.SupabaseManager.updatePedidoStatus(id, 'rechazado'))) return sinConfirmar();
     pedido.status = 'rechazado';
-
-    window.SupabaseManager.updatePedidoStatus(id, 'rechazado');
     logActivity("Pedido Online Rechazado", `Pedido de ${pedido.customer_name} por $${Number(pedido.total).toFixed(2)} rechazado.`);
 
     window.UIManager.renderPedidosOnline(pedidosOnline, handleConfirmPedido, handleRechazarPedido);
@@ -209,27 +214,26 @@ function handleRechazarPedido(id) {
  * Prompt to add stock to kitchen ingredient alacena
  * @param {string} id Ingredient identifier
  */
-function addIngredientStock(id) {
+async function addIngredientStock(id) {
     const ing = ingredients.find(i => i.id === id);
     if (!ing) return;
 
     triggerHaptic(15);
     const promptAmount = prompt(`¿Cuántos ${ing.unit} de "${ing.name}" deseas agregar?`, "5.0");
     if (promptAmount === null) return;
-    const amountVal = parseFloat(promptAmount);
+    const amountVal = cantidadLocal(promptAmount, 4);
     if (isNaN(amountVal) || amountVal <= 0) {
         alert("Cantidad inválida.");
         return;
     }
 
     triggerHaptic(15);
-    ing.stock += amountVal;
+    const total = window.SupabaseManager.isConfigured()
+        ? await window.SupabaseManager.operacionCaja('cl_add_ingredient', { p_id: id, p_amount: amountVal })
+        : Number(ing.stock) + amountVal;
+    if (total == null) return sinConfirmar();
+    ing.stock = Number(total);
     window.StorageManager.saveIngredients(ingredients);
-
-    if (window.SupabaseManager.isConfigured()) {
-        window.SupabaseManager.upsertIngredient(ing);
-    }
-
     window.UIManager.renderIngredientsPantry(ingredients, addIngredientStock);
     window.UIManager.showToast(`📦 Se agregaron +${amountVal} ${ing.unit} de ${ing.name}.`, "fa-solid fa-circle-check");
 }

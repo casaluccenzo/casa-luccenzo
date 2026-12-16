@@ -238,7 +238,7 @@ async function fetchExpenses(filterTimeOverride) {
 async function fetchDebts() {
     if (!client) return null;
     try {
-        const { data, error } = await client.from('debts').select('*').order('timestamp', { ascending: false });
+        const { data, error } = await client.from('debts').select('*').is('archived_at', null).order('timestamp', { ascending: false });
         if (error) throw error;
         const uuids = data.map(d => d.uuid).filter(Boolean);
         const paidByUuid = new Map();
@@ -710,7 +710,7 @@ async function deleteExpenses(uuids) {
     }
 }
 
-async function upsertDebt(debt) {
+async function upsertDebt(debt, previo) {
     // Plan B, Task 8: debts.amount is the ORIGINAL debt, never the computed
     // balance -- always persist originalAmount (mapDebtRow's raw stored
     // value) when the caller has it. Falls back to .amount for a brand new
@@ -726,10 +726,15 @@ async function upsertDebt(debt) {
         timestamp: debt.timestamp
     };
     try {
-        const { error } = await client.from('debts').upsert(payload);
-        if (error) throw error;
+        const query = previo
+            ? client.from('debts').update(payload).eq('uuid', debt.uuid)
+                .eq('amount', previo.originalAmount ?? previo.amount).is('archived_at', null)
+            : client.from('debts').insert(payload);
+        const { data, error } = await query.select('uuid').single();
+        return !error && data?.uuid === debt.uuid;
     } catch (e) {
         console.error("Supabase upsertDebt failed:", e);
+        return false;
     }
 }
 
@@ -765,13 +770,22 @@ async function insertDebtPayment(debtUuid, amount, method, deviceId) {
 // pedidos_online is not part of PowerSync's sync stream (Task 1) -- online
 // orders are inherently online-only, staff just confirm/reject them.
 async function updatePedidoStatus(id, status) {
-    if (!client) return;
-    const payload = { status };
+    if (!client) return false;
     try {
-        const { error } = await client.from('pedidos_online').update(payload).eq('id', id);
+        const { data, error } = await client.from('pedidos_online').update({ status })
+            .eq('id', id).eq('status', 'pendiente').select('id').single();
+        return !error && data?.id === id;
+    } catch { return false; }
+}
+
+async function operacionCaja(nombre, args) {
+    try {
+        const { data, error } = await client.rpc(nombre, args);
         if (error) throw error;
+        return data;
     } catch (e) {
-        console.error("Supabase updatePedidoStatus failed:", e);
+        console.error(nombre, e.message);
+        return null;
     }
 }
 
@@ -1962,6 +1976,7 @@ function subscribeToChanges(onDbChange) {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, (p) => onDbChange('products', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'sales' }, (p) => onDbChange('sales', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, (p) => onDbChange('expenses', p))
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'debt_payments' }, (p) => onDbChange('debt_payments', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'debts' }, (p) => onDbChange('debts', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'replenishments' }, (p) => onDbChange('replenishments', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'ingredients' }, (p) => onDbChange('ingredients', p))
@@ -1993,6 +2008,16 @@ function subscribeToChanges(onDbChange) {
 
 // Expose to window namespace
 window.SupabaseManager = {
+    operacionCaja,
+    async cerrarCaja(device) {
+        if (!dbSupportsLastClose) return null;
+        const cut = await operacionCaja('cl_close', { p_previous: supabaseLastCloseTime, p_device: device });
+        if (cut) supabaseLastCloseTime = cut;
+        return cut;
+    },
+    corregirCuenta: (stamp, old, rows) => operacionCaja('cl_correct', {
+        p_stamp: stamp, p_old: old.map(s => s.uuid), p_rows: rows.map(salePayload)
+    }),
     isConfigured,
     isTestEnvironment,
     init,

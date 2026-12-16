@@ -98,8 +98,8 @@ function validateTenders(rows, values) {
     let difference = false;
     const payments = rows.map((row, index) => {
         const actual = readTenderAmount(values[index]);
-        if (actual === null) throw Error('Completa los importes recibidos, incluso si son cero.');
-        if (actual !== row.expected || row.mismatches > 0 || (row.currency === 'USD' && row.method !== 'Efectivo $')) difference = true;
+        if (actual === null && values[index].trim()) throw Error('Corrige el importe o deja el campo vacío.');
+        if ((actual !== null && actual !== row.expected) || row.mismatches > 0 || (row.currency === 'USD' && row.method !== 'Efectivo $')) difference = true;
         return { ...row, actual };
     });
     return { payments, difference };
@@ -127,7 +127,7 @@ async function openTenderReview() {
         panel.textContent = 'No se pudieron cargar los cobros. Comprueba la conexión y vuelve a abrir el cierre.';
         return;
     }
-    panel.innerHTML = '<strong style="font-size:17px">Cuadre por método de pago</strong><p>Indica lo recibido según el banco, el terminal o el efectivo, antes de gastos y retiros. Usa números sin separador de miles.</p>';
+    panel.innerHTML = '<strong style="font-size:17px">Cuadre por método de pago (opcional)</strong><p>Puedes cerrar sin llenar los montos. Si cuentas algún método, indica lo recibido antes de gastos y retiros. El cero indica que no recibiste dinero.</p>';
     const ack = document.createElement('label');
     ack.innerHTML = '<input type="checkbox"> Revisé las diferencias del cuadre y autorizo cerrar con ellas.';
     const inputs = rows.map(row => {
@@ -137,7 +137,6 @@ async function openTenderReview() {
         const [info, flags] = line.querySelectorAll('div');
         const input = line.querySelector('input');
         line.querySelector('span').textContent = row.method + ' · ' + row.accounts + ' · ' + row.currency + ' ' + row.expected.toFixed(2);
-        if (!row.expected) input.value = '0';
         if (row.currency === 'USD' && row.method !== 'Efectivo $') flags.textContent = 'Revisar método o tasa. Importe expresado en USD.';
         if (row.mismatches > 0) {
             const mismatch = document.createElement('div');
@@ -184,7 +183,7 @@ async function openTenderReview() {
             const value = readTenderAmount(input.value);
             const delta = value === null ? null : Math.round((value - row.expected) * 100);
             info.style.color = delta === 0 ? '#6ee7b7' : '#ffce80';
-            info.textContent = delta === null ? 'Pendiente de conteo' : delta === 0 ? 'Cuadra' :
+            info.textContent = delta === null ? (input.value.trim() ? 'Importe inválido' : 'Sin contar') : delta === 0 ? 'Cuadra' :
                 (delta > 0 ? 'Sobra ' : 'Falta ') + row.currency + ' ' + (Math.abs(delta) / 100).toFixed(2);
         };
         render();

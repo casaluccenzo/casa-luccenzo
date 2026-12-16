@@ -670,7 +670,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     for (const row of review.p_rows) {
                         if (!row.accounts && !row.actual) continue;
                         message += '\n' + row.method + ' (' + row.currency + ') · esperado ' + row.expected.toFixed(2)
-                            + ' · recibido ' + row.actual.toFixed(2) + ' · diferencia ' + (row.actual - row.expected).toFixed(2);
+                            + (row.actual === null ? ' · sin contar' :
+                                ' · recibido ' + row.actual.toFixed(2) + ' · diferencia ' + (row.actual - row.expected).toFixed(2));
                         if (row.missing.length) message += ' · referencias por revisar ' + row.missing.length;
                     }
                     if (review.p_ack) message += '\nCierre con incidencias reconocidas.';

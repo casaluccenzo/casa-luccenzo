@@ -7,6 +7,84 @@
 
 // ================= DAY CLOSE BROADCASTS =================
 
+// Un vínculo por cada línea evita dar por facturada una cuenta editada
+// después de emitir. La fecha agrupa la cuenta, no prueba la emisión.
+function paidWithoutInvoice(rows) {
+    const accounts = new Map();
+    for (const row of rows) {
+        if (row.voided_at) continue;
+        const ts = new Date(row.timestamp).toISOString();
+        if (!accounts.has(ts)) accounts.set(ts, []);
+        accounts.get(ts).push({ ...row, productId: row.productId || row.product_id, price: Number(row.price) });
+    }
+    const pending = [];
+    for (const [timestamp, sales] of accounts) {
+        const data = invoiceDataForAccount(sales, 0);
+        if (data.skip) continue;
+        const lines = sales.filter(s => !window.Combos.isDeliverySale(s) && !window.Combos.isIvaExemptSale(s));
+        const ids = lines.map(s => s.invoice_sales?.find(x => x.invoices?.status === 'emitida')?.invoice_id);
+        if (ids[0] && ids.every(id => id === ids[0])) continue;
+        pending.push({
+            timestamp, amount: lines.reduce((sum, s) => sum + s.price, 0),
+            method: data.paymentMethod, keys: lines.map(s => s.uuid).sort()
+        });
+    }
+    return pending;
+}
+
+let closeReviewRun = 0;
+async function checkCloseInvoices(finalCheck) {
+    const run = ++closeReviewRun;
+    const box = document.getElementById('close-invoice-review');
+    const ack = document.getElementById('close-invoice-ack');
+    const message = document.getElementById('close-invoice-message');
+    const label = ack.parentElement;
+    if (!finalCheck) {
+        box.hidden = false;
+        label.hidden = true;
+        message.textContent = 'Comprobando facturas de la jornada…';
+    }
+    try {
+        const rows = window.SupabaseManager.isTestEnvironment?.()
+            ? salesLog : await window.SupabaseManager.fetchCloseInvoiceRows();
+        if (run !== closeReviewRun) return false;
+        const pending = paidWithoutInvoice(rows);
+        const key = JSON.stringify(pending);
+        const accepted = finalCheck && ack.checked && box.dataset.review === key;
+        if (!accepted) ack.checked = false;
+        box.dataset.review = key;
+        box.hidden = !pending.length;
+        label.hidden = !pending.length;
+        if (!pending.length) return true;
+        const total = pending.reduce((sum, a) => sum + a.amount, 0);
+        const lines = pending.map(a => {
+            const time = new Date(a.timestamp).toLocaleString('es-VE', {
+                timeZone: 'America/Caracas', day: '2-digit', month: '2-digit',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            });
+            return `${time} · US$ ${a.amount.toFixed(2)} · ${a.method || 'Pagado'}`;
+        });
+        message.textContent = [
+            `Ventas pagadas sin factura vigente completa: ${pending.length} · US$ ${total.toFixed(2)} facturables`,
+            ...lines, 'Revisa las cuentas en Historial antes de emitir. No vuelvas a cobrar.'
+        ].join('\n');
+        if (finalCheck && !accepted) {
+            box.scrollTop = 0;
+            window.UIManager.showToast('Revisa las ventas sin factura antes de cerrar.', 'fa-solid fa-triangle-exclamation');
+        }
+        return accepted;
+    } catch (error) {
+        if (run !== closeReviewRun) return false;
+        console.warn('Revisión de facturas no disponible', error);
+        box.hidden = false;
+        label.hidden = true;
+        ack.checked = false;
+        message.textContent = 'No se pudieron verificar las facturas. Comprueba la conexión y vuelve a intentar el cierre.';
+        return false;
+    }
+}
+
+
 /**
  * Open Cierre de Día modal overlay
  */
@@ -17,6 +95,7 @@ function openDayCloseModal() {
     currentReportData = { sales: salesLog, expenses: expenses, dateLabel: todayLabel, rate: currentRate, isHistory: false };
     setDayCloseModalShift(null);
     window.UIManager.renderDayCloseModal(salesLog, expenses, products, todayLabel, currentRate);
+    if (window.SupabaseManager?.isConfigured()) checkCloseInvoices(false);
     document.getElementById('day-close-modal').classList.remove('hidden');
 }
 
@@ -47,6 +126,9 @@ window.refreshClientesView = () => window.UIManager.renderClientesView(salesLog,
 
 /** Cambia título y botón del modal: corte de turno (no cierra) o cierre normal. */
 function setDayCloseModalShift(shift) {
+    closeReviewRun++;
+    document.getElementById('close-invoice-review').hidden = true;
+    document.getElementById('close-invoice-ack').checked = false;
     const title = document.querySelector('#day-close-modal .modal-header h3');
     const confirmBtn = document.getElementById('btn-cierre-dia-confirm');
     const info = shift ? SHIFT_INFO[shift] : null;
@@ -87,6 +169,7 @@ function openShiftCutModal() {
  * Close Cierre de Día modal overlay
  */
 function closeDayCloseModal() {
+    closeReviewRun++;
     triggerHaptic(15);
     document.getElementById('day-close-modal').classList.add('hidden');
 }
@@ -583,6 +666,7 @@ async function closeDayAndResetLogs() {
                 window.UIManager.showToast('Hay ventas pendientes. Recupera la conexión y vuelve a cerrar.', 'fa-solid fa-triangle-exclamation');
                 return false;
             }
+            if (!await checkCloseInvoices(true)) return false;
         }
         const nowStr = window.SupabaseManager.isConfigured()
             ? await window.SupabaseManager.cerrarCaja(myDeviceId)

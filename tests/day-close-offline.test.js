@@ -14,10 +14,12 @@ function makeContext(upsertResult) {
         Promise,
         Error,
         confirm: () => true,
+        document: { getElementById: () => ({ dataset: {}, parentElement: {} }) },
         window: {
             location: { protocol: 'http:' },
             SupabaseManager: {
                 isConfigured: () => true,
+                fetchCloseInvoiceRows: async () => [],
                 flushPendingSales: async () => ({ remaining: 0 }),
                 cerrarCaja: async () => {
                     if (!upsertResult) return null;
@@ -80,6 +82,49 @@ function makeContext(upsertResult) {
         assert.strictEqual(calls.clearSales, 1);
         assert.strictEqual(calls.dayCloses, 1);
         assert.strictEqual(vm.runInContext('salesLog.length', ctx), 0);
+    }
+    // La revisión usa la misma clasificación de cuentas que la emisión real.
+    {
+        const { ctx, calls } = makeContext(true);
+        const nodes = {};
+        ctx.document.getElementById = id => (nodes[id] ||= { dataset: {}, parentElement: {} });
+        ctx.Combos = ctx.window.Combos = require('../js/combos');
+        ctx.window.InvoiceRenderer = { CONSUMIDOR_FINAL: { name: 'CF', rif: 'V00000' } };
+        vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/app/ventas.js'), 'utf8'), ctx);
+        const row = { uuid: 'uno', product_id: 'pollo', price: '2.50', timestamp: '2026-12-01T19:00:00Z',
+            name: 'Pollo [Mesa] (Pagado - Punto de Venta)', invoice_sales: [] };
+        const link = status => [{ invoice_id: 'a', invoices: { status } }];
+        const billed = { ...row, invoice_sales: link('emitida') };
+        const count = rows => ctx.paidWithoutInvoice(rows).length;
+        assert.strictEqual(count([billed]), 0);
+        assert.strictEqual(count([{ ...row, invoice_sales: link('anulada') }]), 1);
+        assert.strictEqual(count([billed, { ...row, uuid: 'dos' }]), 1);
+        for (const product_id of ['abono', 'delivery', 'papelon_con_limon']) {
+            assert.strictEqual(count([{ ...row, product_id }]), 0);
+        }
+        for (const name of ['Pollo [Mesa]', 'Pollo · Consumo personal [Mesa] (Pagado)', 'Pollo [Ajuste Inventario] (Pagado)']) {
+            assert.strictEqual(count([{ ...row, name }]), 0);
+        }
+        assert.strictEqual(count([{ ...row, voided_at: row.timestamp }]), 0);
+        let rows = [row, { ...row, uuid: 'dos' }, { ...row, product_id: 'delivery' }];
+        const manager = ctx.window.SupabaseManager;
+        manager.fetchCloseInvoiceRows = async () => rows;
+        await ctx.checkCloseInvoices(false);
+        assert.match(nodes['close-invoice-message'].textContent, /1 · US\$ 5\.00/);
+        assert.strictEqual(await ctx.closeDayAndResetLogs(), false);
+        assert.strictEqual(calls.clearSales, 0);
+        nodes['close-invoice-ack'].checked = true;
+        rows = [row];
+        assert.strictEqual(await ctx.closeDayAndResetLogs(), false, 'cambió la lista');
+        assert.strictEqual(nodes['close-invoice-ack'].checked, false);
+        manager.fetchCloseInvoiceRows = async () => { throw Error('offline'); };
+        assert.strictEqual(await ctx.closeDayAndResetLogs(), false);
+        assert.strictEqual(calls.dayCloses, 0);
+        manager.fetchCloseInvoiceRows = async () => rows;
+        await ctx.checkCloseInvoices(false);
+        nodes['close-invoice-ack'].checked = true;
+        assert.strictEqual(await ctx.closeDayAndResetLogs(), true);
+        assert.strictEqual(calls.dayCloses, 1);
     }
     console.log('day-close-offline.test.js OK');
 })().catch(e => { console.error(e); process.exit(1); });

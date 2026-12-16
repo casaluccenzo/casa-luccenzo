@@ -57,7 +57,9 @@ jobs:
           CREATE EXTENSION "uuid-ossp" WITH SCHEMA extensions;
           DROP SCHEMA public;
           SQL
-          7z x -so -p"$PASSPHRASE" "$ARCHIVO" -r public.sql | sql >/dev/null 2>"$RUNNER_TEMP/errores"
+          7z x -so -p"$PASSPHRASE" "$ARCHIVO" -r public.sql | sql -v VERBOSITY=verbose >/dev/null 2>"$RUNNER_TEMP/errores"
+          grep -Eo 'ERROR:  [A-Z0-9]{5}' "$RUNNER_TEMP/errores" | sort | uniq -c || true
+          grep -Eo '(role|schema|function|extension|relation|type|publication) "?[a-z_][a-z0-9_.]*"?(\\(\\))? does not exist' "$RUNNER_TEMP/errores" | sort | uniq -c || true
           echo "Errores SQL de compatibilidad: $(grep -c ERROR "$RUNNER_TEMP/errores" || true)"
           7z x -so -p"$PASSPHRASE" "$ARCHIVO" -r public.sql | python3 scripts/validar-copia.py | sql -v ON_ERROR_STOP=1 >/dev/null 2>&1
           echo "Verificados todos los conteos COPY del esquema público"

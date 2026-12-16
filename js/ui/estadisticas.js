@@ -433,6 +433,7 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
         return;
     }
 
+    const resumen = AM.indicadoresDireccion(salesHistory);
     const dailyTotals = AM.aggregateSalesByDay(salesHistory);
     if (dailyTotals.length === 0) {
         container.innerHTML = `<div style="font-size: 0.85rem; color: var(--color-text-muted); text-align: center; padding: 1.5rem 0;">Todavía no hay suficiente historial de ventas para analizar. Volvé a mirar esta pestaña en unos días.</div>`;
@@ -537,6 +538,14 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
     `).join('') : `<div style="font-size: 11px; color: var(--color-text-muted); text-align: center; padding: 1rem 0;">Sin historial suficiente para ese día todavía.</div>`;
 
     container.innerHTML = `
+        <h3>Resumen del período</h3>
+        <div class="rent-kpis">
+          <div class="rent-kpi"><div class="rent-kpi-label">Ventas de productos</div><strong>$${resumen.ventas.toFixed(2)}</strong><div class="rent-kpi-sub">Sin abonos ni envíos</div></div>
+          <div class="rent-kpi"><div class="rent-kpi-label">Cuenta promedio</div><strong>$${resumen.ticket.toFixed(2)}</strong><div class="rent-kpi-sub">${resumen.cuentas} cuentas agrupadas por fecha y hora exactas</div></div>
+          <div class="rent-kpi"><div class="rent-kpi-label">Mayor actividad</div><strong>${resumen.pico == null ? '—' : resumen.pico + ':00 h'}</strong><div class="rent-kpi-sub">Por cuentas · Caracas</div></div>
+          <div class="rent-kpi"><div class="rent-kpi-label">Resultado bruto parcial</div><strong>$${resumen.bruto.toFixed(2)}</strong><div class="rent-kpi-sub">Solo con costo y tasa históricos</div></div>
+        </div>
+        <p class="rent-note">Ventas sin costo o tasa: $${resumen.pendientes.toFixed(2)} · Líneas por debajo del costo: ${resumen.negativas}. Incluye cuentas abiertas. Los gastos se consultan en Rentabilidad.</p>
         <div style="background: rgba(10, 20, 38, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 1rem; margin-bottom: 0.75rem;">
             <div style="font-size: 10px; font-weight: 900; color: var(--color-gold); text-transform: uppercase; letter-spacing: 0.05em;">HOY VS. PROMEDIO HISTÓRICO</div>
             <div style="font-size: 1.6rem; font-weight: 900; color: #FFFFFF; font-family: monospace; margin-top: 0.25rem;">$${todayTotal.toFixed(2)}</div>

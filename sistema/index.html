@@ -975,6 +975,19 @@
                                 <button id="btn-analytics-prep-tomorrow" class="segmented-btn">Preparar mañana</button>
                             </div>
                         </div>
+                        <details class="rent-excl" id="registro-mermas">
+                            <summary style="cursor:pointer;font-weight:800">Mermas de vitrina · últimos 30 días</summary>
+                            <p class="rent-note">Solo registra unidades descartadas que todavía figuran en el stock. No vuelvas a descontarlas en el conteo manual.</p>
+                            <form id="form-merma" style="display:grid;gap:0.6rem;grid-template-columns:repeat(auto-fit,minmax(155px,1fr))">
+                                <select class="form-input" id="merma-producto" aria-label="Producto" required></select>
+                                <input class="form-input" type="number" id="merma-cantidad" aria-label="Unidades descartadas" placeholder="Unidades" min="1" step="1" required>
+                                <select class="form-input" id="merma-motivo" aria-label="Motivo de la merma" required>
+                                    <option>Daño</option><option>Vencimiento</option><option>Quemado</option><option>Sobrante descartado</option>
+                                </select>
+                                <button type="submit" class="btn-action-small">Registrar y descontar</button>
+                            </form>
+                            <div id="mermas-periodo" aria-live="polite" class="rent-note"></div>
+                        </details>
                         <div id="admin-analytics-container">
                             <div style="font-size: 0.85rem; color: var(--color-text-muted); text-align: center; padding: 1.5rem 0;">Cargando historial de ventas...</div>
                         </div>

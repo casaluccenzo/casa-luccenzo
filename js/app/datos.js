@@ -411,9 +411,86 @@ async function loadAndRenderSalePriceAlerts() {
  * to avoid pulling months of sales on every dashboard load.
  * @param {boolean} forceRefetch Bypass the cache for the current range
  */
+async function mostrarMermas() {
+    const panel = document.getElementById('registro-mermas');
+    if (!panel || currentRole !== 'admin') return;
+    const form = document.getElementById('form-merma');
+    const prod = document.getElementById('merma-producto');
+    const qty = document.getElementById('merma-cantidad');
+    const motivo = document.getElementById('merma-motivo');
+    const info = document.getElementById('mermas-periodo');
+    const boton = form.querySelector('button');
+    const anterior = prod.value;
+    prod.replaceChildren(new window.Option('Selecciona producto', ''));
+    for (const p of products.filter(x => !x.hidden && x.stock > 0)) {
+        prod.add(new window.Option(p.name + ' · ' + p.stock + ' disponibles', p.id, false, p.id === anterior));
+    }
+    const db = window.SupabaseManager.isConfigured() && window.SupabaseManager.getClient();
+    boton.disabled = !db || !!form.dataset.busy;
+    if (!db) { info.textContent = 'Se necesita conexión al inventario para registrar mermas.'; return; }
+    form.onsubmit = async event => {
+        event.preventDefault();
+        const p = products.find(x => x.id === prod.value);
+        const n = Number(qty.value);
+        if (currentRole !== 'admin' || form.dataset.busy) return;
+        if (!p || !Number.isInteger(n) || n <= 0 || n > p.stock) {
+            info.textContent = 'Revisa las unidades disponibles.';
+            return;
+        }
+        const causa = motivo.value;
+        if (!confirm('¿Descontar ' + n + ' de ' + p.name + ' por ' + causa.toLowerCase() + '?')) return;
+        const firma = JSON.stringify([p.id,n,causa]);
+        if (form.dataset.firma !== firma) {
+            form.dataset.firma = firma;
+            form.dataset.id = crypto.randomUUID();
+        }
+        boton.disabled = true;
+        form.dataset.busy = '1';
+        try {
+            const stock = await window.SupabaseManager.operacionCaja('cl_merma', {
+                p_id: form.dataset.id, p_producto: p.id, p_cantidad: n, p_motivo: causa, p_equipo: myDeviceId
+            });
+            if (stock == null) { info.textContent = 'Merma sin confirmar. Actualiza el inventario antes de reintentar.'; return; }
+            delete form.dataset.firma;
+            p.stock = Number(stock);
+            window.StorageManager.saveProducts(products);
+            form.reset();
+            logActivity('Merma de vitrina', p.name + ' ×' + n + ' · ' + causa);
+            window.UIManager.showToast('Merma registrada. Quedan ' + stock + ' unidades.', 'fa-solid fa-check');
+        } finally {
+            delete form.dataset.busy;
+            boton.disabled = false;
+        }
+        await mostrarMermas();
+    };
+    const desde = new Date(Date.now() - 30 * 86400000).toISOString();
+    const { data, error } = await db.from('stock_movements').select('product_id,delta,note')
+        .eq('type','count_down').like('note','Merma: %').gte('created_at',desde)
+        .order('created_at',{ascending:false}).limit(500);
+    if (error) { info.textContent = 'No se pudo consultar el historial de mermas.'; return; }
+    const grupos = new Map();
+    let total = 0;
+    for (const m of data) {
+        const clave = (products.find(x => x.id === m.product_id)?.name || m.product_id) + ' · ' + m.note.slice(7);
+        grupos.set(clave, (grupos.get(clave) || 0) - m.delta);
+        total -= m.delta;
+    }
+    info.textContent = total + ' unidades descartadas' + (data.length === 500 ? ' en los últimos 500 movimientos' : '') + '.';
+    for (const [clave, n] of [...grupos].sort((a,b) => b[1]-a[1])) {
+        const linea = document.createElement('div');
+        linea.textContent = clave + ' ×' + n;
+        info.appendChild(linea);
+    }
+}
+
 async function loadAndRenderAnalytics(forceRefetch = false) {
     if (currentRole !== 'admin') return;
 
+    const panelMerma = document.getElementById('registro-mermas');
+    if (panelMerma) {
+        panelMerma.ontoggle = () => { if (panelMerma.open) mostrarMermas(); };
+        if (panelMerma.open) mostrarMermas();
+    }
     const container = document.getElementById('admin-analytics-container');
     const hasCached = Array.isArray(analyticsSalesCache[analyticsRangeDays]);
 

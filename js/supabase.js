@@ -1739,9 +1739,9 @@ async function fetchSalesHistory(days) {
 
         const rows = await fetchAllPages(offset => {
             let query = client.from('sales')
-                .select('product_id, name, price, timestamp')
+                .select('product_id, name, price, timestamp, cost_at_sale, bcv_rate')
                 .is('voided_at', null)
-                .order('timestamp', { ascending: true })
+                .order('timestamp', { ascending: true }).order('uuid', { ascending: true })
                 .range(offset, offset + POSTGREST_PAGE_SIZE - 1);
             if (startIso) query = query.gte('timestamp', startIso);
             return query;

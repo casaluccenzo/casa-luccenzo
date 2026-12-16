@@ -57,9 +57,42 @@ jobs:
           CREATE EXTENSION "uuid-ossp" WITH SCHEMA extensions;
           DROP SCHEMA public;
           SQL
+          # Solo roles heredados sin inicio de sesión, dentro de la base temporal.
+          7z x -so -p"$PASSPHRASE" "$ARCHIVO" -r public.sql | grep -Eo 'powersync_[a-f0-9]{24,40}' | sort -u | awk '{print "CREATE ROLE "$1" NOLOGIN;"}' | sql -v ON_ERROR_STOP=1 >/dev/null
+          for dump in auth-data.sql cron-data.sql; do
+            7z x -so -p"$PASSPHRASE" "$ARCHIVO" -r "$dump" | python3 -c '
+          import re,sys
+          tabla=None
+          vistas=set()
+          for line in sys.stdin:
+              if tabla is None:
+                  if not line.startswith("COPY "): continue
+                  m=re.fullmatch(r"COPY (auth|cron)\.([a-z_0-9]+) \((.+)\) FROM stdin;",line.strip())
+                  if not m: raise ValueError("Formato COPY inesperado")
+                  tabla=m[1]+"_"+m[2]
+                  cols=m[3].split(", ")
+                  print("CREATE TEMP TABLE tmp_"+tabla+" ("+",".join("c"+str(i)+" text" for i in range(len(cols)))+");")
+                  print("COPY tmp_"+tabla+" FROM stdin;")
+                  n=0
+              elif line.rstrip("\r\n")==r"\.":
+                  print(r"\.")
+                  print("SELECT 1/((count(*)="+str(n)+")::int) FROM tmp_"+tabla+";")
+                  if tabla=="auth_users":
+                      print("INSERT INTO auth.users(id) SELECT c"+str(cols.index("id"))+"::uuid FROM tmp_auth_users;")
+                  vistas.add(tabla)
+                  tabla=None
+              else:
+                  if line.count("\t")!=len(cols)-1: raise ValueError("Fila incompleta")
+                  sys.stdout.write(line)
+                  n+=1
+          if tabla or not vistas.intersection({"auth_users","cron_job"}): raise ValueError("Falta bloque")
+          ' | sql -v ON_ERROR_STOP=1 >/dev/null 2>&1
+            echo "Control de filas correcto: $dump"
+          done
           7z x -so -p"$PASSPHRASE" "$ARCHIVO" -r public.sql | sql -v VERBOSITY=verbose >/dev/null 2>"$RUNNER_TEMP/errores"
           grep -Eo 'ERROR:  [A-Z0-9]{5}' "$RUNNER_TEMP/errores" | sort | uniq -c || true
           grep -Eo '(role|schema|function|extension|relation|type|publication) "?[a-z_][a-z0-9_.]*"?(\\(\\))? does not exist' "$RUNNER_TEMP/errores" | sort | uniq -c || true
           echo "Errores SQL de compatibilidad: $(grep -c ERROR "$RUNNER_TEMP/errores" || true)"
           7z x -so -p"$PASSPHRASE" "$ARCHIVO" -r public.sql | python3 scripts/validar-copia.py | sql -v ON_ERROR_STOP=1 >/dev/null 2>&1
+          ! grep -q 'ERROR:\|FATAL:' "$RUNNER_TEMP/errores" || exit 1
           echo "Verificados todos los conteos COPY del esquema público"

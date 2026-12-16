@@ -143,7 +143,12 @@ function makeContext(upsertResult) {
             { method: 'Efectivo $', expected: 5.2, currency: 'USD', missing: [] }];
         assert.strictEqual(ctx.validateTenders(rows, ['9200', '5,20']).difference, false);
         assert.strictEqual(ctx.validateTenders(rows, ['9199', '6.20']).difference, true);
-        for (const bad of ['', '-5', '8.123', '1e2', '1.000,50']) {
+        const skipped = ctx.validateTenders(rows, ['', ' ']);
+        assert.strictEqual(skipped.difference, false);
+        assert.ok(skipped.payments.every(p => p.actual === null));
+        assert.strictEqual(ctx.validateTenders(rows, ['', '5.20']).difference, false);
+        assert.strictEqual(ctx.validateTenders(rows, ['0', '']).difference, true);
+        for (const bad of ['-5', '8.123', '1e2', '1.000,50']) {
             assert.throws(() => ctx.validateTenders(rows, ['9200', bad]));
         }
         rows[0].missing.push('2026-11-28T23:19:17Z');

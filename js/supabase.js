@@ -1162,6 +1162,18 @@ async function voidInvoiceForCorrection(saleTimestamp, reason) {
  * Facturas (emitidas y anuladas) de las cuentas desde `sinceIso`, para mostrar
  * el N° en Clientes → Historial. null si no se pudo consultar.
  */
+// Leer todas las cajas del local con las mismas reglas de acceso del POS.
+async function fetchCloseInvoiceRows() {
+    const since = currentSalesExpensesFilterTime();
+    return fetchAllPages(offset => client.from('sales')
+        .select('uuid,timestamp,name,product_id,price,invoice_sales(invoice_id,invoices(status))')
+        .gt('timestamp', since)
+        .is('voided_at', null)
+        .order('timestamp', { ascending: true })
+        .order('uuid', { ascending: true })
+        .range(offset, offset + POSTGREST_PAGE_SIZE - 1));
+}
+
 async function fetchInvoicesSince(sinceIso) {
     if (!client) return null;
     try {
@@ -2073,6 +2085,7 @@ window.SupabaseManager = {
     updateInvoiceClient,
     voidInvoiceForCorrection,
     fetchInvoicesSince,
+    fetchCloseInvoiceRows,
     issueDeliveryNote,
     fetchDeliveryNoteFor,
     fetchDeliveryNotes,

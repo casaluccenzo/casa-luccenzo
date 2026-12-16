@@ -202,7 +202,8 @@ function mobileReceipt(ref, amount, seen, expected) {
     if (!/^[0-9]{6,24}$/.test(reference) || /^0+$/.test(reference)) throw Error('Revisa la referencia completa.');
     if (!/^\d+(?:[.,]\d{1,2})?$/.test(amount.trim())) throw Error('Indica el monto sin separadores de miles.');
     const bs = Number(amount.trim().replace(',', '.'));
-    if (!Number.isFinite(bs) || bs <= 0 || bs !== Number(expected.toFixed(2))) throw Error('El abono no coincide con el importe de la cuenta.');
+    // Al completar una referencia desde el cierre el servidor coteja el monto.
+    if (!Number.isFinite(bs) || bs <= 0 || (expected !== null && bs !== Number(expected.toFixed(2)))) throw Error('El abono no coincide con el importe de la cuenta.');
     if (!seen) throw Error('Confirma en tu banco que recibiste el abono.');
     return { reference, bs };
 }

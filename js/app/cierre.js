@@ -141,6 +141,39 @@ async function openTenderReview() {
         if (row.currency === 'USD' && row.method !== 'Efectivo $') flags.textContent = 'Revisar método o tasa. Importe expresado en USD.';
         if (row.missing.length) flags.textContent += ' Referencia ausente o importe distinto en ' + row.missing.map(ts =>
             new Date(ts).toLocaleTimeString('es-VE', { timeZone: 'America/Caracas' })).join(', ');
+        for (const stamp of row.missing) {
+            const form = document.createElement('details');
+            form.style.cssText = 'padding:8px 0;color:#f8fafc';
+            form.innerHTML = `<summary style="cursor:pointer"></summary>
+                <p>Busca el abono en el banco. El servidor cotejará el monto con la venta. No se hará otro cobro.</p>
+                <label>Referencia completa <input inputmode="numeric" maxlength="24" autocomplete="off" style="padding:8px;width:100%;box-sizing:border-box"></label>
+                <label>Bs recibidos <input inputmode="decimal" style="padding:8px;width:100%;box-sizing:border-box"></label>
+                <label><input type="checkbox"> Confirmé el abono en el banco</label>
+                <button type="button" style="display:block;margin:8px 0;padding:10px">Guardar referencia</button>
+                <div role="alert" style="color:#ffce80"></div>`;
+            const time = new Date(stamp).toLocaleString('es-VE', { timeZone: 'America/Caracas' });
+            form.querySelector('summary').textContent = 'Completar referencia · ' + time;
+            const [ref, bs, seen] = form.querySelectorAll('input');
+            const button = form.querySelector('button');
+            const error = form.querySelector('[role="alert"]');
+            ref.oninput = bs.oninput = () => { seen.checked = false; };
+            button.onclick = async () => {
+                try {
+                    const receipt = mobileReceipt(ref.value, bs.value, seen.checked, null);
+                    button.disabled = ref.disabled = bs.disabled = seen.disabled = true;
+                    await api.recordMobile(stamp, receipt);
+                    row.missing = row.missing.filter(ts => ts !== stamp);
+                    form.replaceWith(document.createTextNode('Referencia guardada · ' + time + ' '));
+                    flags.textContent = row.missing.length ? 'Referencias pendientes: ' + row.missing.length : '';
+                    ack.querySelector('input').checked = false;
+                    refresh();
+                } catch (e) {
+                    button.disabled = ref.disabled = bs.disabled = seen.disabled = false;
+                    error.textContent = e.message || 'No se pudo confirmar la referencia.';
+                }
+            };
+            line.appendChild(form);
+        }
         const render = () => {
             const value = readTenderAmount(input.value);
             const delta = value === null ? null : Math.round((value - row.expected) * 100);

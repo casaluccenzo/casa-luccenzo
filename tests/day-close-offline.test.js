@@ -131,6 +131,8 @@ function makeContext(upsertResult) {
         const { ctx, calls } = makeContext(true);
         vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/ui/cobro-facturas.js'), 'utf8'), ctx);
         const ref = '000123456';
+        assert.strictEqual(ctx.mobileReceipt(ref, '12,10', true, null).bs, 12.10);
+        assert.throws(() => ctx.mobileReceipt(ref, '0', true, null));
         assert.strictEqual(ctx.mobileReceipt(ref, '9200,00', true, 9200).reference, ref);
         for (const bad of ['', '123', '12345a', '000000', '1'.repeat(25)]) {
             assert.throws(() => ctx.mobileReceipt(bad, '9200', true, 9200));

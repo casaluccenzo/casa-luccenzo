@@ -197,6 +197,17 @@ function promptClientData(defaultName = '', localSales = [], defaultRif = '') {
     });
 }
 
+function mobileReceipt(ref, amount, seen, expected) {
+    const reference = ref.trim();
+    if (!/^[0-9]{6,24}$/.test(reference) || /^0+$/.test(reference)) throw Error('Revisa la referencia completa.');
+    if (!/^\d+(?:[.,]\d{1,2})?$/.test(amount.trim())) throw Error('Indica el monto sin separadores de miles.');
+    const bs = Number(amount.trim().replace(',', '.'));
+    // Al completar una referencia desde el cierre el servidor coteja el monto.
+    if (!Number.isFinite(bs) || bs <= 0 || (expected !== null && bs !== Number(expected.toFixed(2)))) throw Error('El abono no coincide con el importe de la cuenta.');
+    if (!seen) throw Error('Confirma en tu banco que recibiste el abono.');
+    return { reference, bs };
+}
+
 function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = new Date().toISOString(), onSelect = null) {
     const overlay = document.createElement('div');
     overlay.className = 'modal-backdrop';
@@ -291,6 +302,18 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
             `).join('')}
         </div>
 
+        <div hidden id="mobile-check" style="margin-bottom:1rem;padding:12px;border:1px solid #34d399;border-radius:10px;color:#f8fafc;font-size:14px">
+            <strong>Verifica el abono en tu banco</strong>
+            <label style="display:block;margin-top:8px">Referencia completa (6 a 24 dígitos)
+                <input type="text" id="mobile-ref" maxlength="24" inputmode="numeric" autocomplete="off" style="display:block;width:100%;padding:9px;box-sizing:border-box;color:#111827;background:white">
+            </label>
+            <label style="display:block;margin:8px 0">Monto recibido en Bs
+                <input type="text" id="mobile-bs" inputmode="decimal" placeholder="Sin separador de miles" style="display:block;width:100%;padding:9px;box-sizing:border-box;color:#111827;background:white">
+            </label>
+            <label><input type="checkbox" id="mobile-seen"> Confirmé el abono en el banco</label>
+            <div style="margin-top:5px">La caja comprueba el monto y los duplicados. No consulta tu banco.</div>
+            <div role="alert" id="mobile-error" style="color:#fca5a5;font-weight:bold"></div>
+        </div>
         <!-- Client Info Inputs (Editable) -->
         <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem; font-size: 0.75rem;">
             <div style="margin-bottom: 0.5rem;">
@@ -330,6 +353,8 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
     optionBtns.forEach(btn => {
         btn.addEventListener('click', () => {
             selectedMethod = btn.dataset.method;
+            modalBody.querySelector('#mobile-check').hidden = selectedMethod !== 'Pago Móvil';
+            modalBody.querySelector('#mobile-seen').checked = false;
             optionBtns.forEach(b => {
                 const isActive = b.dataset.method === selectedMethod;
                 b.style.border = isActive ? '2px solid var(--color-gold)' : '2px solid rgba(255,255,255,0.1)';
@@ -353,7 +378,29 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
         });
     });
 
-    modalBody.querySelector('.btn-confirm-final-pay').addEventListener('click', () => {
+    modalBody.querySelector('#mobile-check').addEventListener('input', event => {
+        if (event.target.id !== 'mobile-seen') modalBody.querySelector('#mobile-seen').checked = false;
+    });
+    modalBody.querySelector('.btn-confirm-final-pay').addEventListener('click', async event => {
+        if (selectedMethod === 'Pago Móvil') {
+            const submit = event.currentTarget;
+            const error = modalBody.querySelector('#mobile-error');
+            error.textContent = '';
+            const controls = modalBody.querySelectorAll('input, button, select');
+            const enabled = Array.from(controls).filter(el => !el.disabled);
+            try {
+                const receipt = mobileReceipt(modalBody.querySelector('#mobile-ref').value,
+                    modalBody.querySelector('#mobile-bs').value, modalBody.querySelector('#mobile-seen').checked, totalVES);
+                submit.disabled = true;
+                enabled.forEach(el => { el.disabled = true; });
+                await waitPendingSaleWrite(timestamp);
+                await window.SupabaseManager.recordMobile(timestamp, receipt);
+            } catch (e) {
+                enabled.forEach(el => { el.disabled = false; });
+                error.textContent = e.message || 'No se pudo comprobar la referencia. Revisa la conexión.';
+                return;
+            }
+        }
         const updatedName = modalBody.querySelector('#pay-client-name-input').value.trim() || 'Cliente';
         const updatedRif = readRifField(modalBody, 'pay-client-rif-input');
         closeModal();

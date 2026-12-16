@@ -88,6 +88,122 @@ async function checkCloseInvoices(finalCheck) {
 /**
  * Open Cierre de Día modal overlay
  */
+// Los totales son cobros brutos por cuenta, antes de gastos o retiros.
+function readTenderAmount(value) {
+    if (!/^\d{1,13}(?:[.,]\d{1,2})?$/.test(value.trim())) return null;
+    return Number(value.trim().replace(',', '.'));
+}
+
+function validateTenders(rows, values) {
+    let difference = false;
+    const payments = rows.map((row, index) => {
+        const actual = readTenderAmount(values[index]);
+        if (actual === null) throw Error('Completa los importes recibidos, incluso si son cero.');
+        if (actual !== row.expected || row.missing.length || (row.currency === 'USD' && row.method !== 'Efectivo $')) difference = true;
+        return { ...row, actual };
+    });
+    return { payments, difference };
+}
+
+async function openTenderReview() {
+    const report = currentReportData;
+    const panel = document.createElement('section');
+    panel.id = 'close-tender-review';
+    panel.style.cssText = 'background:#102235;color:#f8fafc;padding:14px;border-radius:12px;margin-bottom:14px;font-size:14px';
+    panel.textContent = 'Consultando cobros por método…';
+    document.getElementById('day-close-modal-body').prepend(panel);
+    const api = window.SupabaseManager;
+    let rows;
+    if (api.isTestEnvironment()) {
+        rows = groupSalesByPaymentMethod(salesLog).rows.filter(r => !['__open','Deuda / Crédito'].includes(r.key)).map(r => ({
+            method: r.key, accounts: r.count, currency: r.key === 'Efectivo $' ? 'USD' : 'Bs',
+            expected: Number((r.amount * (r.key === 'Efectivo $' ? 1 : report.rate)).toFixed(2)), missing: []
+        }));
+    } else {
+        rows = await api.operacionCaja('cl_tenders', {});
+    }
+    if (report !== currentReportData || !panel.isConnected) return;
+    if (!Array.isArray(rows)) {
+        panel.textContent = 'No se pudieron cargar los cobros. Comprueba la conexión y vuelve a abrir el cierre.';
+        return;
+    }
+    panel.innerHTML = '<strong style="font-size:17px">Cuadre por método de pago</strong><p>Indica lo recibido según el banco, el terminal o el efectivo, antes de gastos y retiros. Usa números sin separador de miles.</p>';
+    const ack = document.createElement('label');
+    ack.innerHTML = '<input type="checkbox"> Revisé las diferencias o referencias pendientes y autorizo cerrar con ellas.';
+    const inputs = rows.map(row => {
+        const line = document.createElement('div');
+        line.style.cssText = 'padding:10px 0;border-top:1px solid #35506a';
+        line.innerHTML = '<label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:120px"></span><input inputmode="decimal" placeholder="Recibido" style="border-radius:6px;border:0;width:110px;padding:9px;background:white;color:#102235"></label><div role="status"></div><div style="color:#ffce80"></div>';
+        const [info, flags] = line.querySelectorAll('div');
+        const input = line.querySelector('input');
+        line.querySelector('span').textContent = row.method + ' · ' + row.accounts + ' · ' + row.currency + ' ' + row.expected.toFixed(2);
+        if (!row.expected) input.value = '0';
+        if (row.currency === 'USD' && row.method !== 'Efectivo $') flags.textContent = 'Revisar método o tasa. Importe expresado en USD.';
+        if (row.missing.length) flags.textContent += ' Referencia ausente o importe distinto en ' + row.missing.map(ts =>
+            new Date(ts).toLocaleTimeString('es-VE', { timeZone: 'America/Caracas' })).join(', ');
+        for (const stamp of row.missing) {
+            const form = document.createElement('details');
+            form.style.cssText = 'padding:8px 0;color:#f8fafc';
+            form.innerHTML = `<summary style="cursor:pointer"></summary>
+                <p>Busca el abono en el banco. El servidor cotejará el monto con la venta. No se hará otro cobro.</p>
+                <label>Referencia completa <input inputmode="numeric" maxlength="24" autocomplete="off" style="padding:8px;width:100%;box-sizing:border-box"></label>
+                <label>Bs recibidos <input inputmode="decimal" style="padding:8px;width:100%;box-sizing:border-box"></label>
+                <label><input type="checkbox"> Confirmé el abono en el banco</label>
+                <button type="button" style="display:block;margin:8px 0;padding:10px">Guardar referencia</button>
+                <div role="alert" style="color:#ffce80"></div>`;
+            const time = new Date(stamp).toLocaleString('es-VE', { timeZone: 'America/Caracas' });
+            form.querySelector('summary').textContent = 'Completar referencia · ' + time;
+            const [ref, bs, seen] = form.querySelectorAll('input');
+            const button = form.querySelector('button');
+            const error = form.querySelector('[role="alert"]');
+            ref.oninput = bs.oninput = () => { seen.checked = false; };
+            button.onclick = async () => {
+                try {
+                    const receipt = mobileReceipt(ref.value, bs.value, seen.checked, null);
+                    button.disabled = ref.disabled = bs.disabled = seen.disabled = true;
+                    await api.recordMobile(stamp, receipt);
+                    row.missing = row.missing.filter(ts => ts !== stamp);
+                    form.replaceWith(document.createTextNode('Referencia guardada · ' + time + ' '));
+                    flags.textContent = row.missing.length ? 'Referencias pendientes: ' + row.missing.length : '';
+                    ack.querySelector('input').checked = false;
+                    refresh();
+                } catch (e) {
+                    button.disabled = ref.disabled = bs.disabled = seen.disabled = false;
+                    error.textContent = e.message || 'No se pudo confirmar la referencia.';
+                }
+            };
+            line.appendChild(form);
+        }
+        const render = () => {
+            const value = readTenderAmount(input.value);
+            const delta = value === null ? null : Math.round((value - row.expected) * 100);
+            info.style.color = delta === 0 ? '#6ee7b7' : '#ffce80';
+            info.textContent = delta === null ? 'Pendiente de conteo' : delta === 0 ? 'Cuadra' :
+                (delta > 0 ? 'Sobra ' : 'Falta ') + row.currency + ' ' + (Math.abs(delta) / 100).toFixed(2);
+        };
+        render();
+        input.addEventListener('input', () => {
+            render();
+            ack.querySelector('input').checked = false;
+            refresh();
+        });
+        panel.appendChild(line);
+        return input;
+    });
+    panel.appendChild(ack);
+    const refresh = () => {
+        try { ack.hidden = !validateTenders(rows, inputs.map(i => i.value)).difference; }
+        catch { ack.hidden = true; }
+    };
+    refresh();
+    report.tenderReview = () => {
+        if (!panel.isConnected) throw Error('Vuelve a abrir el cierre para actualizar los importes.');
+        const result = validateTenders(rows, inputs.map(i => i.value));
+        if (result.difference && !ack.querySelector('input').checked) throw Error('Revisa las diferencias del cuadre antes de cerrar.');
+        return { p_rows: result.payments, p_ack: result.difference };
+    };
+}
+
 function openDayCloseModal() {
     triggerHaptic(15);
     const todayLabel = new Date().toLocaleDateString();
@@ -96,6 +212,7 @@ function openDayCloseModal() {
     setDayCloseModalShift(null);
     window.UIManager.renderDayCloseModal(salesLog, expenses, products, todayLabel, currentRate);
     if (window.SupabaseManager?.isConfigured()) checkCloseInvoices(false);
+    if (window.SupabaseManager?.isConfigured()) openTenderReview();
     document.getElementById('day-close-modal').classList.remove('hidden');
 }
 
@@ -668,8 +785,18 @@ async function closeDayAndResetLogs() {
             }
             if (!await checkCloseInvoices(true)) return false;
         }
+        let review;
+        if (window.SupabaseManager.isConfigured()) {
+            try {
+                if (!currentReportData.tenderReview) throw Error('Espera el cuadre o vuelve a abrir el cierre para actualizarlo.');
+                review = currentReportData.tenderReview();
+            } catch (error) {
+                window.UIManager.showToast(error.message, 'fa-solid fa-triangle-exclamation', 8000);
+                return false;
+            }
+        }
         const nowStr = window.SupabaseManager.isConfigured()
-            ? await window.SupabaseManager.cerrarCaja(myDeviceId)
+            ? await window.SupabaseManager.cerrarCaja(myDeviceId, review)
             : new Date().toISOString();
         if (!nowStr) {
             const err = new Error('Cierre sin confirmar');
@@ -677,6 +804,7 @@ async function closeDayAndResetLogs() {
             throw err;
         }
         window.StorageManager.saveLastCloseTime(nowStr);
+        if (review) currentReportData.closedPayments = review;
 
         // 2. Clear local arrays
         salesLog = [];

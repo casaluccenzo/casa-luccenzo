@@ -44,6 +44,7 @@ function makeContext(upsertResult) {
         var expenses = [];
         var products = [];
         var myDeviceId = 'test';
+        var currentReportData = { tenderReview: () => ({ p_rows: [], p_ack: false }) };
         var useAutoBcv = true, currentRole = 'local', activeCategory = 'todos', searchQuery = '';
         function fetchBcvRate() { return Promise.resolve(); }
         function adjustStock() {} function handleUndoSale() {} function deleteExpense() {}
@@ -125,6 +126,32 @@ function makeContext(upsertResult) {
         nodes['close-invoice-ack'].checked = true;
         assert.strictEqual(await ctx.closeDayAndResetLogs(), true);
         assert.strictEqual(calls.dayCloses, 1);
+    }
+    {
+        const { ctx, calls } = makeContext(true);
+        vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/ui/cobro-facturas.js'), 'utf8'), ctx);
+        const ref = '000123456';
+        assert.strictEqual(ctx.mobileReceipt(ref, '12,10', true, null).bs, 12.10);
+        assert.throws(() => ctx.mobileReceipt(ref, '0', true, null));
+        assert.strictEqual(ctx.mobileReceipt(ref, '9200,00', true, 9200).reference, ref);
+        for (const bad of ['', '123', '12345a', '000000', '1'.repeat(25)]) {
+            assert.throws(() => ctx.mobileReceipt(bad, '9200', true, 9200));
+        }
+        assert.throws(() => ctx.mobileReceipt(ref, '9200.01', true, 9200));
+        assert.throws(() => ctx.mobileReceipt(ref, '9200', false, 9200));
+        const rows = [{ method: 'Pago Móvil', expected: 9200, currency: 'Bs', missing: [] },
+            { method: 'Efectivo $', expected: 5.2, currency: 'USD', missing: [] }];
+        assert.strictEqual(ctx.validateTenders(rows, ['9200', '5,20']).difference, false);
+        assert.strictEqual(ctx.validateTenders(rows, ['9199', '6.20']).difference, true);
+        for (const bad of ['', '-5', '8.123', '1e2', '1.000,50']) {
+            assert.throws(() => ctx.validateTenders(rows, ['9200', bad]));
+        }
+        rows[0].missing.push('2026-11-28T23:19:17Z');
+        assert.strictEqual(ctx.validateTenders(rows, ['9200', '5.20']).difference, true);
+        ctx.currentReportData.tenderReview = () => { throw Error('Falta el cuadre'); };
+        assert.strictEqual(await ctx.closeDayAndResetLogs(), false);
+        assert.strictEqual(calls.dayCloses, 0);
+        assert.strictEqual(calls.clearSales, 0);
     }
     console.log('day-close-offline.test.js OK');
 })().catch(e => { console.error(e); process.exit(1); });

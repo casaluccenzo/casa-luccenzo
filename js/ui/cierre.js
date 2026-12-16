@@ -270,7 +270,9 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
                 if (window.currentReportData) {
                     window.currentReportData.rate = newRate;
                 }
+                const review = document.getElementById('close-tender-review');
                 renderDayCloseModal(salesLog, expenses, products, customDateLabel, newRate, opts);
+                if (review) modalBody.prepend(review);
             }
         });
     }

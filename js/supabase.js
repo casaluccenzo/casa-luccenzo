@@ -1163,6 +1163,20 @@ async function voidInvoiceForCorrection(saleTimestamp, reason) {
  * el N° en Clientes → Historial. null si no se pudo consultar.
  */
 // Leer todas las cajas del local con las mismas reglas de acceso del POS.
+async function recordMobile(timestamp, receipt) {
+    if (isTestEnvironment()) {
+        const key = 'test-mobile-' + receipt.reference;
+        const previous = sessionStorage.getItem(key);
+        if (previous && previous !== timestamp) throw Error('Referencia repetida en pruebas.');
+        sessionStorage.setItem(key, timestamp);
+        return;
+    }
+    const { data, error } = await client.rpc('cl_record_mobile', {
+        p_stamp: timestamp, p_ref: receipt.reference, p_bs: receipt.bs
+    });
+    if (error || data !== true) throw Error(error?.message || 'Referencia sin confirmar.');
+}
+
 async function fetchCloseInvoiceRows() {
     const since = currentSalesExpensesFilterTime();
     return fetchAllPages(offset => client.from('sales')
@@ -2021,9 +2035,10 @@ function subscribeToChanges(onDbChange) {
 // Expose to window namespace
 window.SupabaseManager = {
     operacionCaja,
-    async cerrarCaja(device) {
+    recordMobile,
+    async cerrarCaja(device, review) {
         if (!dbSupportsLastClose) return null;
-        const cut = await operacionCaja('cl_close', { p_previous: supabaseLastCloseTime, p_device: device });
+        const cut = await operacionCaja('cl_close_reviewed', { p_previous: supabaseLastCloseTime, p_device: device, ...review });
         if (cut) supabaseLastCloseTime = cut;
         return cut;
     },

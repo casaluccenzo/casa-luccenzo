@@ -441,7 +441,9 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
 
     const weekdayPattern = AM.getWeekdayPattern(salesHistory);
     const flavorRanking = AM.getFlavorRanking(salesHistory, products, { limit: 10 });
-    const recommendation = AM.getDailyPrepRecommendation(salesHistory, products, targetWeekday);
+    // El máximo de vitrina cambia al cierre y no representa la capacidad de producción.
+    const catalogo = products.filter(p => !p.hidden).map(p => p.category === 'pastelitos' ? { ...p, max: null } : p);
+    const recommendation = AM.getDailyPrepRecommendation(salesHistory, catalogo, targetWeekday);
 
     const now = new Date();
     const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -506,6 +508,12 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
     }).join('') : `<div style="font-size: 11px; color: var(--color-text-muted); text-align: center; padding: 1rem 0;">Sin ventas registradas en este rango.</div>`;
 
     // Recomendación de preparación, agrupada por categoría
+    const plan = recommendation.filter(r => r.category === 'pastelitos').map(r => {
+        const prod = products.find(p => p.id === r.productId);
+        const stock = Math.max(0, Number(prod?.stock) || 0);
+        return { id: r.productId, stock, max: r.suggested };
+    });
+    const insumos = window.RecipeCalculator?.calculateIngredients(plan) || [];
     const groupedRec = {};
     recommendation.forEach(r => {
         if (!groupedRec[r.category]) groupedRec[r.category] = [];
@@ -521,7 +529,8 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
                     <span style="font-size: 0.8rem; color: var(--color-white); font-weight: 700;">
                         ${escapeHtml(r.name)}${r.lowConfidence ? ' <span style="color: #FBBF24; font-size: 9px; font-weight: 800;">(dato preliminar)</span>' : ''}
                     </span>
-                    <span style="font-family: monospace; font-weight: 900; color: var(--color-gold); font-size: 0.95rem;">${r.suggested} unid.</span>
+                    <span style="font-family: monospace; font-weight: 900; color: var(--color-gold); font-size: 0.95rem;">${r.suggested} unid.
+                        ${r.category === 'pastelitos' ? '<br>Faltan ' + Math.max(0, r.suggested - plan.find(p => p.id === r.productId).stock) : ''}</span>
                 </div>
             `).join('')}
         </div>
@@ -549,7 +558,9 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
             </div>
             <div style="background: rgba(10, 20, 38, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 1rem;">
                 <div style="font-size: 10px; font-weight: 900; color: var(--color-gold); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem;">👨‍🍳 Preparar para ${escapeHtml(targetLabel)}</div>
+                <p class="rent-note">Meta según ventas del mismo día de la semana. El faltante descuenta el stock actual. Confirma que siga disponible antes de preparar.</p>
                 ${recHtml}
+                ${insumos.length ? '<details><summary>Insumos estimados para los faltantes</summary><p>Solo incluye recetas disponibles. No descuenta inventario.</p>' + insumos.map(i => '<div>' + escapeHtml(i.name) + ' · ' + i.amount + ' ' + i.unit + '</div>').join('') + '</details>' : ''}
             </div>
         </div>
     `;

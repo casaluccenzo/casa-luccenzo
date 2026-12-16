@@ -86,7 +86,21 @@ function calculateIngredients(criticalItems) {
     });
 }
 
+// El inventario está expresado en kg. Conservar gramos hasta aplicar el movimiento.
+function consumoGramos(id, cantidad) {
+    const claves = {
+        'Harina de Trigo': 'harina', 'Margarina': 'margarina',
+        'Carne Mechada Guisada': 'carne_mechada', 'Pollo Guisado desmechado': 'pollo',
+        'Queso Blanco': 'queso', 'Carne Molida Guisada': 'molida',
+        'Relleno Especial (4 Estaciones)': 'estaciones', 'Relleno Especial (Primavera)': 'primavera',
+        'Queso Ricota': 'ricota', 'Tocineta picada': 'tocineta'
+    };
+    return Object.fromEntries(Object.entries(RECIPES[id] || {}).map(([nombre, gramos]) =>
+        [claves[nombre] || nombre, gramos * cantidad]));
+}
+
 // Expose to window namespace
 window.RecipeCalculator = {
+    consumoGramos,
     calculateIngredients
 };

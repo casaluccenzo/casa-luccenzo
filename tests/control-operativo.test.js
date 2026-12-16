@@ -47,5 +47,25 @@ vm.runInContext(fs.readFileSync(__dirname + '/../js/app/fiados-pedidos.js', 'utf
     assert.deepEqual(metaCobertura(informe, 10), {metaBs:50, faltanteBs:0});
     informe.totals.gananciaBs = 0;
     assert.equal(metaCobertura(informe, 50), null);
+    const output = {};
+    const campos = { 'cost-financial-results-container': output, 'cost-calc-product-select': { value: 'x' },
+        'cost-calc-sell-price': { dataset: {} } };
+    const calc = vm.createContext({ document: { getElementById: id => campos[id] },
+        window: { bcvRate: 100, AnalyticsManager: require('../js/analytics') } });
+    vm.runInContext(fs.readFileSync(__dirname + '/../js/ui/costos-usuarios.js', 'utf8'), calc);
+    calc.renderCostFinancialResults([{id:'x', price: 5, price_bs: 200, cost_usd: 3}], []);
+    assert.match(output.innerHTML, /-50%/);
+    assert.match(output.innerHTML, /-1\.00/);
+    calc.renderCostFinancialResults([{id:'x', price: 2, cost: 100}], []);
+    assert.match(output.innerHTML, /50%/);
+    calc.renderCostFinancialResults([{id:'x', price: 2}], []);
+    assert.match(output.textContent, /Falta el costo/);
+    const recetas = vm.createContext({window:{}});
+    vm.runInContext(fs.readFileSync(__dirname + '/../js/recipes.js', 'utf8'), recetas);
+    const gramos = recetas.window.RecipeCalculator.consumoGramos;
+    assert.equal(gramos('pollo', 1).harina / 1000, 0.05);
+    assert.equal(gramos('pollo', 25).pollo / 1000, 0.75);
+    assert.equal(gramos('tocineta', 10).queso, 150);
+    assert.equal(gramos('mechada', 20).harina, 1000);
     console.log('Control operativo OK');
 })().catch(e => { console.error(e); process.exitCode = 1; });

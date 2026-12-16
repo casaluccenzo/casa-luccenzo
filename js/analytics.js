@@ -760,6 +760,31 @@ function splitRepartoBases(r, fijosBs = 0) {
  * @param {number} rate tasa Bs por dólar
  * @returns {{totalBs:number, totalUsd:number, items:Array<{id,nombre,monto,moneda,montoBs}>}}
  */
+function indicadoresDireccion(filas) {
+    const cuentas = new Set(), porHora = Array(24).fill(0);
+    let ventas = 0, pendientes = 0, costo = 0, negativas = 0;
+    for (const s of filas) {
+        const id = s.productId || s.product_id;
+        if (s.voided_at || id === 'delivery' || id === 'abono') continue;
+        const precio = Number(s.price) || 0;
+        ventas += precio;
+        const tasa = Number(s.bcv_rate || s.bcvRate);
+        const bs = Number(s.cost_at_sale ?? s.cost);
+        if (bs > 0 && tasa > 0) {
+            costo += bs / tasa;
+            if (bs / tasa > precio + 0.005) negativas++;
+        } else pendientes += precio;
+        const stamp = Date.parse(s.timestamp);
+        if (Number.isFinite(stamp) && !cuentas.has(stamp)) {
+            cuentas.add(stamp);
+            porHora[(new Date(stamp).getUTCHours() + 20) % 24]++;
+        }
+    }
+    return {ventas, pendientes, bruto: ventas - pendientes - costo, negativas,
+        cuentas: cuentas.size, ticket: cuentas.size ? ventas / cuentas.size : 0,
+        pico: cuentas.size ? porHora.indexOf(Math.max(...porHora)) : null};
+}
+
 function metaCobertura(informe, fijosBs) {
     const t = informe?.totals;
     if (!t || !(t.ventasBs > 0) || !(t.gananciaBs > 0) ||
@@ -838,6 +863,7 @@ const AnalyticsManager = {
     aggregateRentabilidad,
     computeReparto,
     splitRepartoBases,
+    indicadoresDireccion,
     metaCobertura,
     fixedExpensesTotal,
     buildSociosResumen,
@@ -862,7 +888,8 @@ if (typeof module !== 'undefined' && module.exports) {
         aggregateRentabilidad,
         computeReparto,
         splitRepartoBases,
-        metaCobertura,
+        indicadoresDireccion,
+    metaCobertura,
     fixedExpensesTotal,
         buildSociosResumen,
             productCostBs,

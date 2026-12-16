@@ -67,5 +67,16 @@ vm.runInContext(fs.readFileSync(__dirname + '/../js/app/fiados-pedidos.js', 'utf
     assert.equal(gramos('pollo', 25).pollo / 1000, 0.75);
     assert.equal(gramos('tocineta', 10).queso, 150);
     assert.equal(gramos('mechada', 20).harina, 1000);
+    const indicadores = require('../js/analytics').indicadoresDireccion([
+        {productId:'a', price:1, cost_at_sale:120, bcv_rate:100, timestamp:'2026-01-01T13:00:00Z'},
+        {productId:'b', price:2, timestamp:'2026-01-01T13:00:00Z'},
+        {productId:'abono',price:50}, {productId:'delivery',price:10}, {price:30,voided_at:'2026-01-02'}
+    ]);
+    assert.equal(indicadores.cuentas, 1);
+    assert.equal(indicadores.pico, 9);
+    assert.equal(indicadores.ticket, 3);
+    assert.equal(indicadores.negativas, 1);
+    assert.equal(indicadores.pendientes, 2);
+    assert.equal(indicadores.bruto.toFixed(2), '-0.20');
     console.log('Control operativo OK');
 })().catch(e => { console.error(e); process.exitCode = 1; });

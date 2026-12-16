@@ -31,3 +31,11 @@ jobs:
 
       - name: npm audit (production dependencies)
         run: npm audit --omit=dev --audit-level=high
+
+      - name: Probar recuperación con datos ficticios
+        shell: bash
+        run: |
+          set -euo pipefail
+          for t in products sales app_config debts debt_payments day_closes stock_movements; do
+            printf 'COPY public.%s (id, descripcion) FROM stdin;\n1\tprueba\n\\.\n' "$t"
+          done | bash scripts/ensayo-respaldo.sh

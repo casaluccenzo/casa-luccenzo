@@ -434,6 +434,8 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
     }
 
     const resumen = AM.indicadoresDireccion(salesHistory);
+    const lealtad = AM.fidelizacion(salesHistory);
+    const avisos = AM.alertasOperacion(resumen, products);
     const dailyTotals = AM.aggregateSalesByDay(salesHistory);
     if (dailyTotals.length === 0) {
         container.innerHTML = `<div style="font-size: 0.85rem; color: var(--color-text-muted); text-align: center; padding: 1.5rem 0;">Todavía no hay suficiente historial de ventas para analizar. Volvé a mirar esta pestaña en unos días.</div>`;
@@ -539,6 +541,14 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
 
     container.innerHTML = `
         <h3>Resumen del período</h3>
+        <section class="rent-note">
+            <strong>Clientes que regresaron</strong>
+            <p>${lealtad.identificados ? lealtad.recurrentes + ' de ' + lealtad.identificados + ' clientes identificados compraron en días distintos (' + Math.round(lealtad.recurrentes * 100 / lealtad.identificados) + '%).' : 'Sin cuentas con identificación en el período.'} Se excluyen clientes anónimos.</p>
+            <strong>Prioridades de la jornada</strong>
+            <ul>${avisos.map(a => '<li>' + escapeHtml(a) + '</li>').join('')}</ul>
+            <button class="btn-action-small" type="button" id="resumen-gerencia-ia">Analizar indicadores con Gemini</button>
+            <p id="informe-gerencia" aria-live="polite" style="white-space:pre-wrap">Solo se envían indicadores agrupados, sin nombres ni documentos.</p>
+        </section>
         <div class="rent-kpis">
           <div class="rent-kpi"><div class="rent-kpi-label">Ventas de productos</div><strong>$${resumen.ventas.toFixed(2)}</strong><div class="rent-kpi-sub">Sin abonos ni envíos</div></div>
           <div class="rent-kpi"><div class="rent-kpi-label">Cuenta promedio</div><strong>$${resumen.ticket.toFixed(2)}</strong><div class="rent-kpi-sub">${resumen.cuentas} cuentas agrupadas por fecha y hora exactas</div></div>
@@ -573,4 +583,29 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
             </div>
         </div>
     `;
+    const boton = container.querySelector('#resumen-gerencia-ia');
+    const informe = container.querySelector('#informe-gerencia');
+    boton.onclick = async () => {
+        boton.disabled = true;
+        informe.textContent = 'Preparando informe…';
+        try {
+            const sesion = await window.SupabaseManager.getCurrentSession();
+            if (!sesion?.access_token) throw new Error('Sin sesión');
+            const indicadores = { ventasUsd: +resumen.ventas.toFixed(2), cuentas: resumen.cuentas,
+                faltanCostosOTasaUsd: +resumen.pendientes.toFixed(2), bajoCosto: resumen.negativas,
+                horaPicoCaracas: resumen.pico, productosNegativos: products.filter(p => !p.hidden && p.stock < 0).length,
+                clientesIdentificados: lealtad.identificados, recurrentes: lealtad.recurrentes };
+            const res = await fetch('/api/gemini', {
+                method: 'POST', signal: window.AbortSignal.timeout(20000),
+                headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sesion.access_token },
+                body: JSON.stringify({ query: 'En español, sugiere tres acciones operativas concretas para la panadería según estos indicadores del período seleccionado. Las ventas incluyen cuentas abiertas. No inventes causas, cifras ni ganancias. Máximo 100 palabras, texto plano. ' + JSON.stringify(indicadores) })
+            });
+            if (!res.ok) throw new Error('Sin respuesta');
+            const { text } = await res.json();
+            if (!text?.trim()) throw new Error('Vacío');
+            informe.textContent = 'Sugerencias de Gemini\n' + text;
+        } catch {
+            informe.textContent = 'Gemini no está disponible. Las prioridades calculadas arriba siguen disponibles.';
+        } finally { boton.disabled = false; }
+    };
 }

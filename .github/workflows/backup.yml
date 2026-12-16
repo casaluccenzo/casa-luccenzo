@@ -87,3 +87,16 @@ jobs:
           retention-days: 30
           compression-level: 0
           if-no-files-found: error
+
+      # Después de subir el archivo: un fallo del ensayo nunca impide conservar la copia.
+      - uses: actions/checkout@v4
+        with:
+          path: verificacion
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Ensayar recuperación aislada del archivo cifrado
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd verificacion
+          7z x -so -p"$PASSPHRASE" "../casa-lucenzo-backup-$STAMP.7z" -r public.sql | bash scripts/ensayo-respaldo.sh

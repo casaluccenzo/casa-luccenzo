@@ -1,0 +1,63 @@
+name: Ensayo aislado de recuperación
+on:
+  push:
+    branches: ['ensayo/restaurar-*']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Obtener última copia programada correcta de main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow backup.yml --branch main --status success --event schedule --limit 1 --json databaseId --jq '.[0].databaseId')
+          [[ "$run" =~ ^[0-9]+$ ]]
+          echo "Copia de ejecución $run"
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --pattern 'casa-lucenzo-backup-*' --dir "$RUNNER_TEMP/copia"
+          archivo=$(find "$RUNNER_TEMP/copia" -name 'casa-lucenzo-backup-????-??-??.7z' -type f -print -quit)
+          test -s "$archivo"
+          echo "ARCHIVO=$archivo" >> "$GITHUB_ENV"
+          basename "$archivo"
+      - name: Verificar cifrado y recuperar siete tablas en PostgreSQL sin red
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$PASSPHRASE"
+          7z t -p"$PASSPHRASE" "$ARCHIVO" >/dev/null
+          7z x -so -p"$PASSPHRASE" "$ARCHIVO" -r public.sql | env -u PASSPHRASE bash scripts/ensayo-respaldo.sh
+      - name: Restaurar esquema público y comprobar datos con tipos originales
+        env:
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          db=$(docker run -d --rm --network none --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=temporal postgres:17)
+          trap 'docker stop "$db" >/dev/null' EXIT
+          for i in {1..60}; do
+            if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres >/dev/null; then break; fi
+            sleep 1
+          done
+          sql() { docker exec -i "$db" psql -qX -U postgres "$@"; }
+          sql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE supabase_admin;
+          CREATE SCHEMA auth; CREATE SCHEMA extensions; CREATE TABLE auth.users(id uuid primary key);
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS 'select null::uuid';
+          CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql AS 'select null::jsonb';
+          CREATE FUNCTION auth.role() RETURNS text LANGUAGE sql AS 'select null::text';
+          CREATE EXTENSION pgcrypto WITH SCHEMA extensions;
+          CREATE EXTENSION "uuid-ossp" WITH SCHEMA extensions;
+          DROP SCHEMA public;
+          SQL
+          7z x -so -p"$PASSPHRASE" "$ARCHIVO" -r public.sql | sql >/dev/null 2>"$RUNNER_TEMP/errores"
+          echo "Errores SQL de compatibilidad: $(grep -c ERROR "$RUNNER_TEMP/errores" || true)"
+          7z x -so -p"$PASSPHRASE" "$ARCHIVO" -r public.sql | python3 scripts/validar-copia.py | sql -v ON_ERROR_STOP=1 >/dev/null 2>&1
+          echo "Verificados todos los conteos COPY del esquema público"

@@ -5,10 +5,46 @@
 // carga importa. Ese orden vive en sistema/index.html (y se repite en sw.js y
 // js/app/index.js; tests/script-order.test.js comprueba que coincidan).
 
-function handleDeleteCostInsumo(id) {
+function compraVista(row) {
+    return { ...row, remote: true, price: Number(row.price), qty: Number(row.qty),
+        unit: { solid: 'kg', liquid: 'L', unit: 'unid.' }[row.type] };
+}
+
+async function cargarCompras() {
+    const status = document.getElementById('purchase-status');
+    const local = window.StorageManager.loadCostInsumos();
+    const modo = window.SupabaseManager.isConfigured();
+    costInsumos = local;
+    if (modo) {
+        try {
+            const { data, error } = await window.SupabaseManager.getClient().from('insumo_purchases')
+                .select('id,name,supplier,price,qty,type,created_at').is('archived_at', null)
+                .order('created_at', { ascending: false }).limit(500);
+            if (error) throw error;
+            costInsumos = [...data.map(compraVista), ...local];
+        } catch {
+            status.textContent = 'Sin acceso al historial compartido. Solo se muestran referencias locales.';
+            window.UIManager.renderCostCalculator(products, local, handleDeleteCostInsumo);
+            return;
+        }
+    }
+    status.textContent = (modo ? 'Hasta 500 compras recientes y referencias locales.' : 'Solo en este equipo.')
+        + ' No modifica caja ni existencias.';
+    window.UIManager.renderCostCalculator(products, costInsumos, handleDeleteCostInsumo);
+}
+
+async function handleDeleteCostInsumo(id) {
+    if (costInsumos.find(x => x.id === id)?.remote) {
+        if (!confirm('¿Archivar esta compra y retirarla del cálculo?')) return;
+        const { error, data } = await window.SupabaseManager.getClient().from('insumo_purchases')
+            .update({ archived_at: new Date().toISOString() }).eq('id', id).select('id').single();
+        if (error || !data) return sinConfirmar();
+        await cargarCompras();
+        return;
+    }
     triggerHaptic(15);
     costInsumos = costInsumos.filter(i => i.id !== id);
-    window.StorageManager.saveCostInsumos(costInsumos);
+    window.StorageManager.saveCostInsumos(costInsumos.filter(x => !x.remote));
     window.UIManager.renderCostCalculator(products, costInsumos, handleDeleteCostInsumo);
     window.UIManager.showToast("🗑️ Insumo eliminado de la calculadora.", "fa-solid fa-trash");
 }
@@ -179,7 +215,7 @@ function initAdminDashboardListeners() {
     if (tabCostsBtn && panelCosts) {
         tabCostsBtn.addEventListener('click', () => {
             activateTab(tabCostsBtn, panelCosts);
-            window.UIManager.renderCostCalculator(products, costInsumos, handleDeleteCostInsumo);
+            cargarCompras();
         });
     }
 
@@ -282,15 +318,35 @@ function initAdminDashboardListeners() {
     // Form to Add New Cost Insumo
     const formAddInsumo = document.getElementById('form-add-cost-insumo');
     if (formAddInsumo) {
-        formAddInsumo.addEventListener('submit', (e) => {
+        formAddInsumo.addEventListener('submit', async (e) => {
             e.preventDefault();
             triggerHaptic(15);
             const name = document.getElementById('cost-insumo-name').value.trim();
             const type = document.getElementById('cost-insumo-type').value;
-            const qty = parseFloat(document.getElementById('cost-insumo-qty').value) || 1;
-            const price = parseFloat(document.getElementById('cost-insumo-price').value) || 0;
+            const qty = cantidadLocal(document.getElementById('cost-insumo-qty').value, 4);
+            const price = cantidadLocal(document.getElementById('cost-insumo-price').value);
 
-            if (!name || qty <= 0 || price <= 0) return;
+            if (!name || !(qty > 0) || !(price > 0) || formAddInsumo.dataset.busy) return;
+            const supplier = document.getElementById('purchase-supplier').value.trim();
+            if (window.SupabaseManager.isConfigured()) {
+                const signature = JSON.stringify([name, supplier, type, qty, price]);
+                if (formAddInsumo.dataset.signature !== signature) {
+                    formAddInsumo.dataset.signature = signature;
+                    formAddInsumo.dataset.purchaseId = crypto.randomUUID();
+                }
+                formAddInsumo.dataset.busy = '1';
+                try {
+                    const { error } = await window.SupabaseManager.getClient().from('insumo_purchases')
+                        .insert({ id: formAddInsumo.dataset.purchaseId, name, supplier, type, qty, price });
+                    if (error && error.code !== '23505') return sinConfirmar();
+                    delete formAddInsumo.dataset.signature;
+                    formAddInsumo.reset();
+                    await cargarCompras();
+                    window.UIManager.showToast('Compra registrada.', 'fa-solid fa-circle-check');
+                } catch { sinConfirmar(); }
+                finally { delete formAddInsumo.dataset.busy; }
+                return;
+            }
 
             let unitLabel = 'kg';
             if (type === 'liquid') unitLabel = 'L';
@@ -302,11 +358,11 @@ function initAdminDashboardListeners() {
                 type,
                 qty,
                 price,
-                unit: unitLabel
+                supplier, created_at: new Date().toISOString(), unit: unitLabel
             };
 
-            costInsumos.push(newInsumo);
-            window.StorageManager.saveCostInsumos(costInsumos);
+            costInsumos.unshift(newInsumo);
+            window.StorageManager.saveCostInsumos(costInsumos.filter(x => !x.remote));
             formAddInsumo.reset();
 
             window.UIManager.renderCostCalculator(products, costInsumos, handleDeleteCostInsumo);

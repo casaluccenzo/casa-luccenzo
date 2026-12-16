@@ -12,7 +12,15 @@
  * @param {string} id Product identifier
  * @param {number|null} customAmount Custom quantity specified by cook
  */
-function deliverProduct(id, customAmount = null) {
+const despachosEnCurso = new Set();
+async function deliverProduct(id, customAmount = null) {
+    if (despachosEnCurso.has(id)) return;
+    despachosEnCurso.add(id);
+    try { await despacharTanda(id, customAmount); }
+    finally { despachosEnCurso.delete(id); }
+}
+
+async function despacharTanda(id, customAmount) {
     const product = products.find(p => p.id === id);
     if (!product) return;
 
@@ -33,44 +41,36 @@ function deliverProduct(id, customAmount = null) {
         timestamp: new Date().toISOString()
     };
 
-    // Deduct recipe ingredients from pantry stock
-    if (window.RecipeCalculator) {
-        const recipeList = window.RecipeCalculator.calculateIngredients([{ ...product, stock: product.stock, max: product.max }]);
-        recipeList.forEach(recipeItem => {
-            const targetIng = ingredients.find(ing => {
-                if (recipeItem.name === "Harina de Trigo") return ing.id === 'harina';
-                if (recipeItem.name === "Margarina") return ing.id === 'margarina';
-                if (recipeItem.name === "Relleno Carne Mechada") return ing.id === 'carne_mechada';
-                if (recipeItem.name === "Relleno Pollo Desmechado") return ing.id === 'pollo';
-                if (recipeItem.name === "Relleno Queso Blanco") return ing.id === 'queso';
-                return false;
-            });
-            if (targetIng) {
-                const calculatedDeduction = (recipeItem.amount / (product.max - product.stock || 1)) * amountToSend;
-                targetIng.stock = Math.max(0, targetIng.stock - calculatedDeduction);
-                if (window.SupabaseManager.isConfigured()) {
-                    window.SupabaseManager.upsertIngredient(targetIng);
-                }
-            }
+    const gramos = window.RecipeCalculator.consumoGramos(id, amountToSend);
+    const remoto = window.SupabaseManager.isConfigured();
+    const revisar = [];
+    if (remoto) {
+        const guardado = await window.SupabaseManager.operacionCaja('cl_dispatch', {
+            p_id: newDispatch.uuid, p_product: id, p_name: product.name, p_qty: amountToSend,
+            p_unit: newDispatch.unit, p_grams: gramos
         });
-        window.StorageManager.saveIngredients(ingredients);
-        window.UIManager.renderIngredientsPantry(ingredients, addIngredientStock);
+        if (!guardado) return sinConfirmar();
+        for (const ing of ingredients) {
+            if (guardado.stock[ing.id] != null) ing.stock = Number(guardado.stock[ing.id]);
+        }
+        revisar.push(...guardado.revisar);
+    } else {
+        for (const [clave, cantidad] of Object.entries(gramos)) {
+            const ing = ingredients.find(x => x.id === clave && x.unit === 'kg');
+            if (!ing || ing.stock < cantidad / 1000) revisar.push(clave);
+            if (ing) ing.stock = Math.max(0, ing.stock - cantidad / 1000);
+        }
     }
-
-    // Filter local dispatches
-    replenishments = replenishments.filter(r => r.productId !== id || r.status !== 'en_camino');
-    replenishments.push(newDispatch);
+    window.StorageManager.saveIngredients(ingredients);
+    window.UIManager.renderIngredientsPantry(ingredients, addIngredientStock);
+    if (!replenishments.some(r => r.uuid === newDispatch.uuid)) replenishments.push(newDispatch);
     window.StorageManager.saveReplenishments(replenishments);
-
-    // Sync to Supabase
-    if (window.SupabaseManager.isConfigured()) {
-        window.SupabaseManager.upsertReplenishment(newDispatch);
-    }
 
     window.UIManager.renderCocina(products, deliverProduct, replenishments, salesLog);
     window.UIManager.renderPendingDispatches(replenishments, confirmReceipt);
 
     window.UIManager.showToast(`🚚 "${product.name}" (${amountToSend} ${product.unit || 'unid.'}) enviado a vitrina.`, "fa-solid fa-paper-plane");
+    if (revisar.length) window.UIManager.showToast('Despacho guardado. Revisa existencias o unidades de: ' + revisar.join(', '), 'fa-solid fa-triangle-exclamation', 10000);
     logActivity("Despacho Cocina", `Cocinado y enviado ${amountToSend} ${product.unit || 'unid.'} de ${product.name} a vitrina`);
 }
 

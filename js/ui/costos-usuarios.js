@@ -99,6 +99,16 @@ function renderCostCalculator(products, costInsumos, onDeleteInsumo) {
         if (!costInsumos || costInsumos.length === 0) {
             insumosContainer.innerHTML = `<div style="text-align: center; font-size: 11px; color: var(--color-text-muted); padding: 1rem;">No hay insumos registrados.</div>`;
         } else {
+            const anteriores = new Map();
+            const cambios = new Map();
+            for (const item of [...costInsumos].reverse()) {
+                if (!item.created_at) continue;
+                const key = item.type + ':' + item.name.toLowerCase().trim();
+                const anterior = anteriores.get(key);
+                const precio = item.price / item.qty;
+                if (anterior > 0) cambios.set(item.id, 100 * (precio / anterior - 1));
+                anteriores.set(key, precio);
+            }
             costInsumos.forEach(item => {
                 const card = document.createElement('div');
                 card.style.cssText = "background: var(--v-0-0-0-3, rgba(0, 0, 0, 0.3)); border: 1px solid rgba(255,255,255,0.06); border-radius: var(--radius-md); padding: 0.6rem 0.75rem; margin-bottom: 0.5rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;";
@@ -123,14 +133,16 @@ function renderCostCalculator(products, costInsumos, onDeleteInsumo) {
                 card.innerHTML = `
                     <div>
                         <div style="display: flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; font-weight: 800; color: var(--color-white);">
-                            <span>${item.name}</span>
+                            <span>${escapeHtml(item.name)}</span>
                             ${typeBadge}
                         </div>
                         <div style="font-size: 10px; color: var(--color-text-muted); margin-top: 2px;">
-                            Compra: $${item.price.toFixed(2)} por ${item.qty} ${item.unit} | ${detailText}
+                            ${item.created_at ? new Date(item.created_at).toLocaleDateString("es-VE") : "Referencia local"} · ${escapeHtml(item.supplier || "Sin proveedor")}<br>
+                            Compra: $${item.price.toFixed(2)} por ${item.qty} ${escapeHtml(item.unit)} | ${detailText}
+                            ${cambios.has(item.id) ? '<br>Frente a la compra anterior: ' + (cambios.get(item.id) > 0 ? '+' : '') + cambios.get(item.id).toFixed(1) + '% por unidad' : ''}
                         </div>
                     </div>
-                    <button class="btn-delete-insumo" style="background: rgba(239, 68, 68, 0.15); border: 1px solid var(--color-danger); color: var(--color-danger); width: 26px; height: 26px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 10px;" title="Eliminar insumo">
+                    <button class="btn-delete-insumo" style="background: rgba(239, 68, 68, 0.15); border: 1px solid var(--color-danger); color: var(--color-danger); width: 26px; height: 26px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 10px;" title="${item.remote ? 'Archivar compra' : 'Eliminar referencia local'}">
                         <i class="fa-solid fa-trash-can"></i>
                     </button>
                 `;
@@ -175,19 +187,23 @@ function renderCostFinancialResults(products, costInsumos) {
     const product = products.find(p => p.id === selectedProdId) || (products && products[0]);
     if (!product) return;
 
-    // Update sell price input if switching product
-    if (sellPriceInput && (!sellPriceInput.value || sellPriceInput.dataset.activeProdId !== product.id)) {
-        sellPriceInput.value = (product.price || 1.50).toFixed(2);
+    const bcv = Number(window.bcvRate) || 0;
+    const precio = product.price_bs > 0 && bcv > 0 ? product.price_bs / bcv : Number(product.price);
+    if (sellPriceInput && sellPriceInput.dataset.activeProdId !== product.id) {
+        sellPriceInput.value = precio > 0 ? precio.toFixed(2) : '';
         sellPriceInput.dataset.activeProdId = product.id;
     }
-
-    const sellPrice = parseFloat(sellPriceInput ? sellPriceInput.value : 0) || (product.price || 1.50);
-    const bcv = window.bcvRate || 1;
+    const sellPrice = sellPriceInput ? Number(sellPriceInput.value) : precio;
+    if (!(sellPrice > 0) || !(bcv > 0)) {
+        resultsContainer.textContent = 'Verifica el precio de venta y la tasa antes de calcular.';
+        return;
+    }
 
     // Calculate recipe production cost from insumos database
     const findInsumo = (key, defaultPricePerG) => {
         if (!costInsumos) return defaultPricePerG;
-        const found = costInsumos.find(i => i.id === key || i.name.toLowerCase().includes(key));
+        const found = costInsumos.find(i => i.type === (key === 'aceite' ? 'liquid' : 'solid') &&
+            (i.id === key || i.name.toLowerCase().includes(key.replace('_', ' '))));
         if (found) {
             const unitPrice = found.price / (found.qty || 1);
             return unitPrice / 1000; // price per gram or ml
@@ -203,16 +219,17 @@ function renderCostFinancialResults(products, costInsumos) {
     let ingredientBreakdownHtml;
     let costSourceHtml;
 
-    if (product.cost > 0) {
+    const costoBs = window.AnalyticsManager.productCostBs(product, bcv);
+    if (costoBs > 0) {
         // Real cost the business actually pays (e.g. Bs.800/unit to the
         // third-party producer, set in Configurar Productos) beats any
         // ingredient-recipe guess -- using both at once is how this
         // calculator used to show a $0.26 "cost" and 753% margin on a
         // pastelito that really costs Bs.800 to have made.
-        unitProductionCost = product.cost / bcv;
+        unitProductionCost = costoBs / bcv;
         ingredientBreakdownHtml = `
             <div style="font-size: 10px; color: var(--color-text-muted); margin-top: 0.5rem; background: var(--v-0-0-0-2, rgba(0, 0, 0, 0.2)); padding: 0.5rem; border-radius: var(--radius-md);">
-                • Costo real pagado al productor: Bs. ${product.cost.toFixed(2)} / unidad
+                • Costo real pagado al productor: Bs. ${costoBs.toFixed(2)} / unidad
             </div>
         `;
         costSourceHtml = `<span style="font-size: 9px; font-weight: 800; color: var(--color-success); text-transform: uppercase;"><i class="fa-solid fa-check-circle"></i> Costo real (Configurar Productos)</span>`;
@@ -236,7 +253,7 @@ function renderCostFinancialResults(products, costInsumos) {
         } else if (product.id.includes('pollo')) {
             fillingName = 'Pollo Desmechado';
             fillingCost = 30 * findInsumo('pollo', 50.00 / 15000);
-        } else if (product.id.includes('queso')) {
+        } else if (product.id.includes('queso') && !product.id.includes('tocineta')) {
             fillingName = 'Queso Blanco';
             fillingCost = 30 * findInsumo('queso', 45.00 / 10000);
         } else if (product.id.includes('tocineta')) {
@@ -244,6 +261,7 @@ function renderCostFinancialResults(products, costInsumos) {
             fillingCost = (15 * findInsumo('queso', 45.00 / 10000)) + (15 * findInsumo('tocineta', 30.00 / 5000));
         } else {
             fillingName = 'Relleno Especial';
+            fillingGrams = 35;
             fillingCost = 35 * findInsumo('carne_mechada', 75.00 / 15000);
         }
 
@@ -258,20 +276,14 @@ function renderCostFinancialResults(products, costInsumos) {
             </div>
         `;
     } else {
-        // Fallback for non-pastelito items (drinks/cakes)
-        unitProductionCost = sellPrice * 0.40; // 40% estimated cost basis
-        ingredientBreakdownHtml = `
-            <div style="font-size: 10px; color: var(--color-text-muted); margin-top: 0.5rem; background: var(--v-0-0-0-2, rgba(0, 0, 0, 0.2)); padding: 0.5rem; border-radius: var(--radius-md);">
-                • Costo estimado de adquisición/elaboración: $${unitProductionCost.toFixed(2)}
-            </div>
-        `;
+        resultsContainer.textContent = 'Falta el costo de este producto. Regístralo en Rentabilidad para calcular su margen.';
+        return;
+    }
     }
 
-    } // end of the product.cost > 0 / recipe-estimate branch
-
-    const netProfitPerUnit = Math.max(0, sellPrice - unitProductionCost);
+    const netProfitPerUnit = sellPrice - unitProductionCost;
     const netProfitBs = netProfitPerUnit * bcv;
-    const profitMarginPct = unitProductionCost > 0 ? ((netProfitPerUnit / unitProductionCost) * 100) : 0;
+    const profitMarginPct = sellPrice > 0 ? ((netProfitPerUnit / sellPrice) * 100) : 0;
 
     // Tray of 25 items calculation
     const trayProfitUsd = netProfitPerUnit * 25;
@@ -295,16 +307,16 @@ function renderCostFinancialResults(products, costInsumos) {
 
                 <!-- Net Profit Card -->
                 <div style="background: rgba(16, 185, 129, 0.1); border: 1.5px solid rgba(16, 185, 129, 0.35); border-radius: var(--radius-lg); padding: 0.6rem; text-align: center;">
-                    <div style="font-size: 9px; font-weight: 800; color: #10B981; text-transform: uppercase;">Ganancia Neta / Unid</div>
-                    <div style="font-size: 1.15rem; font-weight: 900; color: var(--color-success); margin-top: 2px; font-family: var(--font-mono);">$${netProfitPerUnit.toFixed(2)}</div>
+                    <div style="font-size: 9px; font-weight: 800; color: #10B981; text-transform: uppercase;">Resultado bruto / unid.</div>
+                    <div style="font-size: 1.15rem; font-weight: 900; color: ${netProfitPerUnit < 0 ? "var(--color-danger)" : "var(--color-success)"}; margin-top: 2px; font-family: var(--font-mono);">${netProfitPerUnit.toFixed(2)}</div>
                     <div style="font-size: 9px; color: #10B981; font-weight: 800;">Bs. ${netProfitBs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 </div>
 
                 <!-- Margin % Card -->
                 <div style="background: rgba(201, 162, 74, 0.1); border: 1.5px solid rgba(201, 162, 74, 0.35); border-radius: var(--radius-lg); padding: 0.6rem; text-align: center;">
-                    <div style="font-size: 9px; font-weight: 800; color: var(--color-gold); text-transform: uppercase;">Rendimiento</div>
+                    <div style="font-size: 9px; font-weight: 800; color: var(--color-gold); text-transform: uppercase;">Margen bruto</div>
                     <div style="font-size: 1.15rem; font-weight: 900; color: var(--color-gold); margin-top: 2px; font-family: var(--font-mono);">${profitMarginPct.toFixed(0)}%</div>
-                    <div style="font-size: 9px; color: var(--color-text-muted);">Margen sobre costo</div>
+                    <div style="font-size: 9px; color: var(--color-text-muted);">Margen sobre venta</div>
                 </div>
             </div>
 
@@ -314,7 +326,7 @@ function renderCostFinancialResults(products, costInsumos) {
                     <span style="font-size: 11px; font-weight: 900; color: var(--color-gold); text-transform: uppercase; display: flex; align-items: center; gap: 0.35rem;">
                         <i class="fa-solid fa-layer-group"></i> Rendimiento por Lote (Bandeja 25 pzs)
                     </span>
-                    <span style="font-size: 10px; font-weight: 900; color: #10B981;">+$${trayProfitUsd.toFixed(2)} Netos</span>
+                    <span style="font-size: 10px; font-weight: 900; color: #10B981;">${trayProfitUsd.toFixed(2)} brutos</span>
                 </div>
                 <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; text-align: center; font-size: 10px;">
                     <div>
@@ -326,7 +338,7 @@ function renderCostFinancialResults(products, costInsumos) {
                         <b style="font-size: 11px; color: var(--color-danger);">$${trayCostUsd.toFixed(2)}</b>
                     </div>
                     <div>
-                        <span style="color: var(--color-text-muted); display: block;">Ganancia Limpia</span>
+                        <span style="color: var(--color-text-muted); display: block;">Resultado bruto</span>
                         <b style="font-size: 11px; color: var(--color-success);">Bs. ${trayProfitBs.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b>
                     </div>
                 </div>

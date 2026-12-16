@@ -1142,9 +1142,11 @@
                                 
                                 <!-- Add Insumo Form -->
                                 <form id="form-add-cost-insumo" style="background: var(--v-0-0-0-25, rgba(0, 0, 0, 0.25)); border: 1px solid rgba(255,255,255,0.08); border-radius: var(--radius-md); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                                    <div style="font-size: 10px; font-weight: 800; color: var(--color-gold); text-transform: uppercase;">+ Registrar Compra de Insumo</div>
+                                    <strong>Registrar compra de insumo</strong>
+                                    <div class="rent-note" id="purchase-status">Referencia de costos. No modifica caja ni existencias.</div>
+                                    <input type="text" class="form-input" id="purchase-supplier" aria-label="Proveedor" maxlength="120" placeholder="Proveedor (opcional)">
                                     <div style="display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0.5rem;">
-                                        <input type="text" id="cost-insumo-name" placeholder="Ej: Aceite, Harina, Queso" required class="form-input" style="height: 32px; font-size: 0.75rem;">
+                                        <input type="text" id="cost-insumo-name" maxlength="120" placeholder="Ej: Aceite, Harina, Queso" required class="form-input" style="height: 32px; font-size: 0.75rem;">
                                         <select id="cost-insumo-type" class="form-input" style="height: 32px; font-size: 0.75rem; background: var(--color-bg-dark); color: var(--color-white);">
                                             <option value="solid">Sólido (kg)</option>
                                             <option value="liquid">Líquido (L)</option>

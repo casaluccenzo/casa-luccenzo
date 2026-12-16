@@ -579,64 +579,20 @@ async function closeDayAndResetLogs() {
         // cierra antes de subirlas, quedan fuera del informe del día.
         if (window.SupabaseManager.isConfigured()) {
             const { remaining } = await window.SupabaseManager.flushPendingSales();
-            if (remaining > 0 && !confirm(
-                `⚠️ Hay ${remaining} venta(s) de este equipo que todavía no llegan al servidor (falla de internet).\n\n` +
-                `Si cierras ahora no saldrán en el informe de hoy (se enviarán después igual).\n\n` +
-                `¿Cerrar la jornada de todas formas?  (Cancelar = esperar a que se envíen)`
-            )) {
-                return;
+            if (remaining > 0) {
+                window.UIManager.showToast('Hay ventas pendientes. Recupera la conexión y vuelve a cerrar.', 'fa-solid fa-triangle-exclamation');
+                return false;
             }
         }
-
-        window.UIManager.showToast("⏳ Cerrando jornada y preparando vitrina...", "fa-solid fa-hourglass-start");
-
-        const nowStr = new Date().toISOString();
-
-        // 1. Record the close on the server FIRST. Writing it locally up front
-        // meant a failed server write still advanced this device's cutoff: the
-        // day's sales dropped out of its view while every other device -- and
-        // the database -- still had the day open.
-        if (window.SupabaseManager.isConfigured()) {
-            if (window.SupabaseManager.getDbSupportsLastClose()) {
-                console.log("Saving last day close timestamp to Supabase app_config...");
-                // Si el servidor no lo guarda (sin internet, servidor caído),
-                // NO se cierra en este equipo: antes el error se tragaba, la
-                // caja quedaba en cero aquí y al recargar volvía a abrir con
-                // las ventas de ayer. Ahora avisa y la jornada sigue abierta.
-                const saved = await window.SupabaseManager.upsertAppConfig({ lastCloseTime: nowStr });
-                if (saved === false) {
-                    const err = new Error('No se pudo guardar el cierre en el servidor');
-                    err.closeNotSaved = true;
-                    throw err;
-                }
-            } else {
-                console.log("Database does not support last_close_time. Voiding daily sales and clearing expenses from Supabase as fallback...");
-                await Promise.all(salesLog.map(s => window.SupabaseManager.voidSale(s.uuid, "Cierre de jornada (sin soporte de last_close_time)")));
-                await window.SupabaseManager.deleteExpenses(expenses.map(e => e.uuid));
-            }
+        const nowStr = window.SupabaseManager.isConfigured()
+            ? await window.SupabaseManager.cerrarCaja(myDeviceId)
+            : new Date().toISOString();
+        if (!nowStr) {
+            const err = new Error('Cierre sin confirmar');
+            err.closeNotSaved = true;
+            throw err;
         }
         window.StorageManager.saveLastCloseTime(nowStr);
-
-        // 1b. Also record the close in day_closes (Plan A/B, migrations 026/030/033).
-        // last_close_at() reads MAX(day_closes.closed_at) to know where "today"
-        // starts for the pastelitos stock calculation; app_config.last_close_time
-        // above doesn't feed that at all. Isolated in its own try/catch like the
-        // BCV refresh below -- the close is already committed by this point, a
-        // failure here must not report a completed close as failed.
-        if (window.SupabaseManager.isConfigured()) {
-            try {
-                // Un reintento: day_closes es lo que usa el stock de pasteles
-                // para saber dónde empieza "hoy".
-                let ok = await window.SupabaseManager.insertDayClose(nowStr, myDeviceId);
-                if (ok === false) {
-                    await new Promise(r => setTimeout(r, 1500));
-                    ok = await window.SupabaseManager.insertDayClose(nowStr, myDeviceId);
-                }
-                if (ok === false) console.warn("Day close committed, but insertDayClose failed twice.");
-            } catch (e) {
-                console.warn("Day close committed, but insertDayClose failed.", e);
-            }
-        }
 
         // 2. Clear local arrays
         salesLog = [];
@@ -698,7 +654,7 @@ async function closeDayAndResetLogs() {
     } catch (e) {
         console.error("Failed to reset logs during day close", e);
         const msg = (e && e.closeNotSaved)
-            ? "❌ No se pudo cerrar la jornada: no hay conexión con el servidor. La caja sigue abierta y no se perdió nada. Revisa el internet y toca Cerrar otra vez."
+            ? "❌ No se pudo cerrar la jornada con confirmación del servidor. Actualiza la caja y comprueba el último cierre antes de reintentar."
             : "❌ Error al cerrar la jornada. No se cerró -- revisá la conexión y probá de nuevo.";
         // 10 s: es un aviso importante y largo, que no se pierda.
         window.UIManager.showToast(msg, "fa-solid fa-circle-xmark", 10000);

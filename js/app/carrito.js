@@ -513,29 +513,6 @@ async function handleCheckoutCart(opts) {
     const editingSalesStr = sessionStorage.getItem('casa_lucenzo_editing_sales');
     const timestamp = editingTimestamp || new Date().toISOString();
 
-    if (editingSalesStr && editingTimestamp) {
-        // Void by timestamp (the account's real identity key), not by a
-        // uuid list captured back when "Modificar" was pressed -- that list
-        // can go stale, which used to leave the old rows behind forever
-        // while the corrected set was inserted right on top of them,
-        // silently doubling that account's sales. If the void can't be
-        // confirmed right now, stop here instead of inserting a replacement
-        // on top of rows that might still be active.
-        if (window.SupabaseManager.isConfigured()) {
-            const voided = await window.SupabaseManager.voidSalesByTimestamp(editingTimestamp, "Corrección de cuenta");
-            if (!voided) {
-                window.UIManager.showToast("⚠️ No se pudo confirmar la corrección por falta de conexión. Probá de nuevo en unos segundos -- no se guardó nada todavía.", "fa-solid fa-triangle-exclamation");
-                return;
-            }
-        }
-        // Remove old entries from local memory log
-        salesLog = salesLog.filter(s => s.timestamp !== editingTimestamp);
-
-        sessionStorage.removeItem('casa_lucenzo_editing_sales');
-        sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
-    }
-    sessionStorage.removeItem('casa_lucenzo_editing_client_name');
-
     // Create sales log items for each cart product (as open active account)
     const newSales = [];
     currentCart.forEach(cartItem => {
@@ -549,12 +526,27 @@ async function handleCheckoutCart(opts) {
                 // Producto extra: lo que costó afuera (si la caja lo puso).
                 // Costo en $ (si lo tiene) se pasa a Bs con la tasa de este cobro.
                 cost: prod ? window.AnalyticsManager.productCostBs(prod, bcvRate) : (Combos && Combos.isExtraSale(cartItem) ? (cartItem.costBs || 0) : 0),
-                timestamp: timestamp
+                bcvRate, timestamp: timestamp
             };
             newSales.push(saleItem);
         }
     });
 
+    const correcting = !!(editingSalesStr && editingTimestamp);
+    if (correcting) {
+        if (window.SupabaseManager.isConfigured()) {
+            const old = JSON.parse(editingSalesStr);
+            const { remaining } = await window.SupabaseManager.flushPendingSales();
+            if (remaining || !(await window.SupabaseManager.corregirCuenta(editingTimestamp, old, newSales))) {
+                window.UIManager.showToast('Corrección sin confirmar. Actualiza la cuenta antes de reintentar.', 'fa-solid fa-triangle-exclamation');
+                return;
+            }
+        }
+        salesLog = salesLog.filter(s => s.timestamp !== editingTimestamp);
+        sessionStorage.removeItem('casa_lucenzo_editing_sales');
+        sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
+    }
+    sessionStorage.removeItem('casa_lucenzo_editing_client_name');
     salesLog.push(...newSales);
     window.StorageManager.saveSalesLog(salesLog);
     logActivity("Registro Venta", `Venta de ${newSales.length} ítems por $${newSales.reduce((s,x)=>s+x.price, 0).toFixed(2)}. Cliente: ${clientName || 'Sin Nombre'}`);
@@ -586,7 +578,7 @@ async function handleCheckoutCart(opts) {
     // insertSales anota las ventas en la cola de pendientes antes de
     // escribirlas en Supabase; si falla la red quedan en este equipo y se
     // reintentan solas (flushPendingSales). Maneja sus propios errores.
-    const saveWrite = window.SupabaseManager.isConfigured()
+    const saveWrite = !correcting && window.SupabaseManager.isConfigured()
         ? window.SupabaseManager.insertSales(newSales)
         : Promise.resolve(true);
 

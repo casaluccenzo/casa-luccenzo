@@ -578,6 +578,7 @@ function aggregateRentabilidad(sales = [], products = [], opts = {}) {
     // Productos extra sin el costo puesto: no se sabe cuánto se ganó, así que
     // van aparte (fuera de ventas y ganancia) en vez de inflar la ganancia.
     let extrasSinCosto = { count: 0, bs: 0 };
+    let ventasReales = 0, ventasEstimadas = 0, ventasPendientes = 0;
     let estimadas = 0;
     const excl = { unidades: 0, ventasBs: 0, _prod: {} };
 
@@ -602,6 +603,10 @@ function aggregateRentabilidad(sales = [], products = [], opts = {}) {
         if (real > 0) costoBs = real;
         else if (actual > 0) { costoBs = actual; estado = 'estimado'; estimadas += 1; }
         else estado = 'sin_costo';
+
+        if (estado === 'real') ventasReales += bs;
+        else if (estado === 'estimado') ventasEstimadas += bs;
+        else ventasPendientes += bs;
 
         if (soloConCosto && estado === 'sin_costo') {
             const xname = (prod && prod.name) || (s.name || '').replace(PRODUCT_NAME_CLEAN_RE, '') || pid || '—';
@@ -674,6 +679,11 @@ function aggregateRentabilidad(sales = [], products = [], opts = {}) {
             unidades: categorias.reduce((t, c) => t + c.unidades, 0)
         },
         categorias,
+        cobertura: {
+            realesBs: r2(ventasReales), estimadasBs: r2(ventasEstimadas),
+            pendientesBs: r2(ventasPendientes + extrasSinCosto.bs),
+            totalBs: r2(ventasReales + ventasEstimadas + ventasPendientes + extrasSinCosto.bs)
+        },
         estimadas,
         sinCosto: {
             unidades: categorias.reduce((t, c) => t + c.sinCosto.unidades, 0),
@@ -750,6 +760,16 @@ function splitRepartoBases(r, fijosBs = 0) {
  * @param {number} rate tasa Bs por dólar
  * @returns {{totalBs:number, totalUsd:number, items:Array<{id,nombre,monto,moneda,montoBs}>}}
  */
+function metaCobertura(informe, fijosBs) {
+    const t = informe?.totals;
+    if (!t || !(t.ventasBs > 0) || !(t.gananciaBs > 0) ||
+        informe.cobertura?.pendientesBs > 0 || !(fijosBs >= 0)) return null;
+    const gastos = fijosBs + t.gastosBs;
+    if (!(gastos > 0)) return null;
+    const meta = gastos * t.ventasBs / t.gananciaBs;
+    return { metaBs: +meta.toFixed(2), faltanteBs: +Math.max(0, meta - t.ventasBs).toFixed(2) };
+}
+
 function fixedExpensesTotal(items = [], rate = 1) {
     const r2 = v => Number((v || 0).toFixed(2));
     const tasa = Number(rate) > 0 ? Number(rate) : 1;
@@ -818,6 +838,7 @@ const AnalyticsManager = {
     aggregateRentabilidad,
     computeReparto,
     splitRepartoBases,
+    metaCobertura,
     fixedExpensesTotal,
     buildSociosResumen,
     productCostBs,
@@ -841,7 +862,8 @@ if (typeof module !== 'undefined' && module.exports) {
         aggregateRentabilidad,
         computeReparto,
         splitRepartoBases,
-        fixedExpensesTotal,
+        metaCobertura,
+    fixedExpensesTotal,
         buildSociosResumen,
             productCostBs,
         REPARTO_DEFAULT,

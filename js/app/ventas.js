@@ -232,6 +232,10 @@ function startExtraInvoiceAccount(clientLabel) {
 async function handleUndoSale(timestamp) {
     const matchingSales = salesLog.filter(s => s.timestamp === timestamp);
     if (matchingSales.length === 0) return;
+    if (matchingSales.some(s => s.productId === 'abono')) {
+        window.UIManager.showToast('Este abono está vinculado a un crédito. Revisa su historial antes de corregirlo.', 'fa-solid fa-triangle-exclamation');
+        return;
+    }
     triggerHaptic(15);
 
     // La factura se revisa (y se anula) después del sí, para no anularla si
@@ -331,6 +335,10 @@ window.handleAutocorrectSales = handleAutocorrectSales;
 async function handleEditSale(timestamp) {
     const matchingSales = salesLog.filter(s => s.timestamp === timestamp);
     if (matchingSales.length === 0) return;
+    if (matchingSales.some(s => s.productId === 'abono')) {
+        window.UIManager.showToast('Este abono está vinculado a un crédito. Revisa su historial antes de corregirlo.', 'fa-solid fa-triangle-exclamation');
+        return;
+    }
 
     // A closed/collected sale is tagged "(Pagado ...)" on every item's name.
     // Reopening one for correction is money-sensitive: the corrected cuenta comes
@@ -451,6 +459,10 @@ function applyInFlightSaleRenames(list) {
 async function markTransactionAsPaid(timestamp, paymentMethod, updatedName = null, updatedRif = null) {
     const matchingSales = salesLog.filter(s => s.timestamp === timestamp);
     if (matchingSales.length === 0) return;
+    if (matchingSales.some(s => s.productId === 'abono')) {
+        window.UIManager.showToast('Este abono está vinculado a un crédito. Revisa su historial antes de corregirlo.', 'fa-solid fa-triangle-exclamation');
+        return;
+    }
 
     let clientName = "Cliente";
     let clientRif = "";

@@ -3,6 +3,32 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const { aggregateRentabilidad, metaCobertura } = require('../js/analytics');
 
+{
+    const fields = { id: 'demo', price: '2', cost: '50', 'price-bs-fixed': '', margin: { style: {} } };
+    const demo = { id: 'demo', cost: 50 };
+    const preview = vm.createContext({
+        window: { AnalyticsManager: require('../js/analytics') }, bcvRate: 100, products: [demo],
+        document: { getElementById: id => id.endsWith('-margin') ? fields.margin : { value: fields[id.replace(/^(edit-prod|new)-/, '')] } }
+    });
+    vm.runInContext(fs.readFileSync(__dirname + '/../js/app/productos.js', 'utf8'), preview);
+    const read = (prefix = 'edit-prod') => {
+        preview.previewProductMargin(prefix);
+        return fields.margin.textContent;
+    };
+    assert.match(read('new'), /75,00 %/);
+    fields['price-bs-fixed'] = '40';
+    assert.match(read(), /-25,00 %/);
+    demo.cost_usd = 0.3;
+    assert.match(read(), /\(25,00 %\).*USD/);
+    fields.cost = '40';
+    assert.match(read(), /\(0,00 %\)/);
+    fields.cost = '';
+    assert.match(read(), /Falta el costo/);
+    preview.bcvRate = 0;
+    fields['price-bs-fixed'] = '';
+    assert.match(read(), /pendiente de tasa/);
+}
+
 const events = [];
 let ok = false;
 const ctx = vm.createContext({

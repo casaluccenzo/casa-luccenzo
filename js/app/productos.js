@@ -95,6 +95,7 @@ function addNewProduct(e) {
     window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
 
     document.getElementById('add-product-form').reset();
+    previewProductMargin('new');
     window.UIManager.showToast(`✨ "${name}" agregado con éxito.`, "fa-solid fa-plus");
     logActivity("Producto Agregado", `Nuevo producto registrado: ${name} (Precio: $${price.toFixed(2)}, Max: ${max})`);
 }
@@ -125,7 +126,33 @@ function editProductPrompt(id) {
     document.getElementById('edit-product-modal').classList.remove('hidden');
 }
 
+function previewProductMargin(prefix) {
+    const field = key => document.getElementById(prefix + '-' + key);
+    const output = field('margin');
+    if (!output) return;
+    const original = prefix === 'edit-prod' && products.find(p => p.id === field('id').value);
+    const rate = Number(window.bcvRate || bcvRate);
+    const fixed = Number(field('price-bs-fixed')?.value);
+    const price = Math.round((fixed > 0 ? fixed : Number(field('price').value) * rate) * 100) / 100;
+    const entered = Number(field('cost').value);
+    const useUsd = original?.cost_usd > 0 && Math.abs(entered - (Number(original.cost) || 0)) <= 0.005;
+    const cost = useUsd ? window.AnalyticsManager.productCostBs(original, rate) : entered;
+    output.style.color = 'var(--color-text-muted)';
+    if ((!(fixed > 0) || useUsd) && !(rate > 0)) {
+        output.textContent = 'Margen pendiente de tasa.';
+    } else if (!(cost > 0) || !(price > 0)) {
+        output.textContent = cost > 0 ? 'Falta el precio para calcular el margen.' : 'Falta el costo para calcular el margen.';
+    } else {
+        const amount = Math.round(price * 100) - Math.round(cost * 100);
+        const format = n => n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        output.textContent = 'Margen bruto estimado por unidad · Bs. ' + format(amount / 100) +
+            ' (' + format(amount / price) + ' %)' + (useUsd ? ' · Costo en USD convertido a Bs.' : '');
+        if (amount < 0) output.style.color = 'var(--color-danger)';
+    }
+}
+
 function updateEditPriceBsPreview() {
+    previewProductMargin('edit-prod');
     const priceEl = document.getElementById('edit-prod-price');
     const bsEl = document.getElementById('edit-prod-price-bs');
     if (priceEl && bsEl) {

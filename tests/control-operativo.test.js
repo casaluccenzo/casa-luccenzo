@@ -29,6 +29,36 @@ const { aggregateRentabilidad, metaCobertura } = require('../js/analytics');
     assert.match(read(), /pendiente de tasa/);
 }
 
+{
+    const C = require('../js/combos');
+    assert.ok(C.matchesName('Café con Leche', ' leche  CAFE '));
+    assert.ok(!C.matchesName('Café negro', 'cafe leche'));
+    const choices = [2200, 2400].map(price_bs => ({ category: 'pastelitos', price_bs }));
+    const combo = C.COMBOS.find(c => c.id === 'pana');
+    const monday = new Date('2026-12-15T03:59:59Z');
+    const tuesday = new Date('2026-12-15T04:00:00Z');
+    assert.deepEqual(C.comboPreview(combo, choices, monday), { min: 5000, max: 5400, promo: false });
+    assert.deepEqual(C.comboPreview(combo, choices, tuesday), { min: 4600, max: 4600, promo: true });
+    choices[0].price_bs = 1800;
+    assert.equal(C.comboPreview(combo, choices, tuesday).min, 4200);
+    choices[1].price_bs = null;
+    assert.deepEqual(C.comboPreview(combo, choices, tuesday), { promo: false });
+    const recipes = { window: {} };
+    vm.runInNewContext(fs.readFileSync(__dirname + '/../js/recipes.js', 'utf8'), recipes);
+    const R = recipes.window.RecipeCalculator;
+    const plan = [{ id: 'ricota', stock: 1, max: 3 }, { id: 'nuevo', stock: 0, max: 4 }, { id: 'otro', stock: 2, max: 2 }];
+    assert.deepEqual(R.missingRecipes(plan), [plan[1]]);
+    assert.equal(R.consumoGramos('ricota', 2).tocineta, 20);
+    assert.equal(R.calculateIngredients([{ id: 'pollo', stock: 0, max: 201 }]).find(i => i.name === 'Margarina').amount, 1.005);
+    const box = { style: {} };
+    const admin = { window: { Combos: C }, document: { getElementById: () => box } };
+    vm.runInNewContext(fs.readFileSync(__dirname + '/../js/ui/ajustes.js', 'utf8'), admin);
+    admin.renderPromoPreview([{ category: 'pastelitos', price_bs: 2200 }, { name: combo.drink }]);
+    assert.match(box.textContent, /Combo Pana · Bs/);
+    assert.match(box.textContent, /Falta bebida/);
+    assert.equal(R.calculateIngredients(plan).find(i => i.name === 'Harina de Trigo').amount, 100);
+}
+
 const events = [];
 let ok = false;
 const ctx = vm.createContext({

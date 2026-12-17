@@ -71,7 +71,7 @@ function renderStaffMeals(products, listContainer, searchQuery = '') {
         combosBar.classList.add('hidden');
     }
     const query = searchQuery.toLowerCase().trim();
-    const pasteles = products.filter(p => window.Combos.staffBsPrice(p) > 0 && (!query || p.name.toLowerCase().includes(query)));
+    const pasteles = products.filter(p => window.Combos.staffBsPrice(p) > 0 && (!query || window.Combos.matchesName(p.name, query)));
     const inCart = (id) => {
         const line = (window.currentCart || []).find(item => item.productId === id && item.combo === 'personal');
         return line ? line.quantity : 0;
@@ -132,15 +132,18 @@ function renderCombosBar(products) {
         return;
     }
     bar.classList.remove('hidden');
-    const promo = window.Combos.isPromoDay();
+    const today = new Date();
+    const previews = offered.map(c => C.comboPreview(c, products, today));
+    const label = info => !info.min ? 'Según sabor' : info.min === info.max
+        ? formatBsWhole(info.min) : formatBsWhole(info.min) + ' – ' + formatBsWhole(info.max);
     bar.innerHTML = `
-        <div class="combos-bar-title"><i class="fa-solid fa-gift"></i> Combos${promo ? ` <span class="combos-promo">Promo ${escapeHtml(window.Combos.PROMO.label)}: pastel en combo ${formatBsWhole(window.Combos.PROMO.priceBs)}</span>` : ''}</div>
+        <div class="combos-bar-title"><i class="fa-solid fa-gift"></i> Combos${previews.some(info => info.promo) ? ` <span class="combos-promo">Promo ${escapeHtml(window.Combos.PROMO.label)}: pasteles elegibles en combo a ${formatBsWhole(window.Combos.PROMO.priceBs)}</span>` : ''}</div>
         <div class="combos-bar-list">
-            ${offered.map(c => `
+            ${offered.map((c, index) => `
                 <button type="button" class="btn-combo" data-combo="${c.id}">
-                    <span class="btn-combo-name">${escapeHtml(c.name)}</span>
+                    <span class="btn-combo-name">${escapeHtml(c.name)}${previews[index].promo ? ' · Promo' : ''}</span>
                     <span class="btn-combo-desc">${c.pasteles === 1 ? 'Pastel' : `${c.pasteles} ${c.unit || 'pasteles'}`} + ${escapeHtml(c.drink)}</span>
-                    <span class="btn-combo-price">${formatBsWhole(window.Combos.comboBsToday(c, sample))}</span>
+                    <span class="btn-combo-price">${label(previews[index])}</span>
                 </button>`).join('')}
         </div>`;
     bar.querySelectorAll('.btn-combo').forEach(btn => {

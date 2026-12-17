@@ -514,9 +514,10 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
     const plan = recommendation.filter(r => r.category === 'pastelitos').map(r => {
         const prod = products.find(p => p.id === r.productId);
         const stock = Math.max(0, Number(prod?.stock) || 0);
-        return { id: r.productId, stock, max: r.suggested };
+        return { id: r.productId, name: prod?.name || r.productId, stock, max: r.suggested };
     });
     const insumos = window.RecipeCalculator?.calculateIngredients(plan) || [];
+    const missingRecipes = window.RecipeCalculator?.missingRecipes(plan) || [];
     const groupedRec = {};
     recommendation.forEach(r => {
         if (!groupedRec[r.category]) groupedRec[r.category] = [];
@@ -579,6 +580,7 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
                 <div style="font-size: 10px; font-weight: 900; color: var(--color-gold); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem;">👨‍🍳 Preparar para ${escapeHtml(targetLabel)}</div>
                 <p class="rent-note">Meta según ventas del mismo día de la semana. El faltante descuenta el stock actual. Confirma que siga disponible antes de preparar.</p>
                 ${recHtml}
+                ${missingRecipes.length ? '<p>Sin receta, fuera del cálculo · ' + missingRecipes.map(p => escapeHtml(p.name)).join(', ') + '</p>' : ''}
                 ${insumos.length ? '<details><summary>Insumos estimados para los faltantes</summary><p>Solo incluye recetas disponibles. No descuenta inventario.</p>' + insumos.map(i => '<div>' + escapeHtml(i.name) + ' · ' + i.amount + ' ' + i.unit + '</div>').join('') + '</details>' : ''}
             </div>
         </div>

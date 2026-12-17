@@ -29,7 +29,31 @@ function _wireSettingsFilters() {
     if (cat && !cat.dataset.wired) { cat.dataset.wired = '1'; cat.addEventListener('change', rerender); }
 }
 
+function renderPromoPreview(products) {
+    const box = document.getElementById('admin-combo-preview');
+    const C = window.Combos;
+    if (!box || !C?.comboPreview) return;
+    const available = (products || []).filter(p => !C.isHiddenFromSale(p));
+    const bs = n => 'Bs. ' + n.toLocaleString('es-VE', { maximumFractionDigits: 2 });
+    const today = new Date();
+    const lines = [
+        C.HIDDEN.combos ? 'Combos desactivados. Precios simulados para hoy.' : 'Precios estimados de hoy.',
+        'Promo de ' + C.PROMO.label + ' · Hasta ' + bs(C.PROMO.priceBs) + ' por pastel elegible en combo. No aplica a ventas individuales.'
+    ];
+    for (const combo of C.COMBOS) {
+        const info = C.comboPreview(combo, available, today);
+        let price = 'Falta precio fijo';
+        if (!C.comboProducts(combo, available).length) price = 'Sin sabores disponibles';
+        else if (!C.findDrink(combo, available)) price = 'Falta bebida en el catálogo';
+        else if (info.min) price = bs(info.min) + (info.max > info.min ? ' – ' + bs(info.max) : '') + (info.promo ? ' · Promo' : '');
+        lines.push(combo.name + ' · ' + price);
+    }
+    box.style.whiteSpace = 'pre-line';
+    box.textContent = lines.join('\n');
+}
+
 function renderSettingsProducts(products, editProduct, deleteProduct) {
+    renderPromoPreview(products);
     const container = document.getElementById('settings-products-list');
     if (!container) return;
 
@@ -42,7 +66,7 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
     const isHidden = p => !!(window.Combos && window.Combos.isHiddenFromSale(p));
     const shown = (products || []).filter(p =>
         (!catFilter || (catFilter === '__ocultos' ? isHidden(p) : (p.category || 'pastelitos') === catFilter)) &&
-        (!term || _normSearch(p.name).includes(term))
+        (!term || (window.Combos?.matchesName?.(p.name, term) ?? _normSearch(p.name).includes(term)))
     );
 
     const counter = document.getElementById('settings-products-count');

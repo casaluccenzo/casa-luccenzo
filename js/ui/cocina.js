@@ -276,12 +276,14 @@ function renderCocina(products, deliverProduct, replenishments = [], salesLog = 
     const neededPastelitosList = pastelitoProducts.filter(p => p.stock < p.max);
     if (window.RecipeCalculator && neededPastelitosList.length > 0) {
         const ingredients = window.RecipeCalculator.calculateIngredients(neededPastelitosList);
-        if (ingredients.length > 0) {
+        const missing = window.RecipeCalculator.missingRecipes(neededPastelitosList);
+        if (ingredients.length || missing.length) {
             const recipeSection = document.createElement('div');
             recipeSection.className = 'recipe-container';
             recipeSection.style.cssText = 'margin-top: 1rem; padding: 0.85rem; border-radius: 10px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08);';
             recipeSection.innerHTML = `
                 <h4 class="recipe-title" style="font-size: 0.8rem; font-weight: 800; color: var(--color-gold); margin-bottom: 0.5rem;"><i class="fa-solid fa-scale-balanced"></i> Ingredientes a preparar para esta Tanda:</h4>
+                ${missing.length ? '<p>Sin receta, fuera del cálculo · ' + missing.map(p => escapeHtml(p.name) + ' × ' + (p.max - p.stock)).join(', ') + '</p>' : ''}
                 <div class="recipe-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.4rem; font-size: 0.72rem;">
                     ${ingredients.map(ing => `
                         <div class="recipe-item" style="background: var(--v-0-0-0-3, rgba(0, 0, 0, 0.3)); padding: 0.35rem 0.5rem; border-radius: 6px; display: flex; justify-content: space-between;">

@@ -18,7 +18,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "pdfkit": "^0.17.2",
+    "pdfkit": "^0.21.0",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {

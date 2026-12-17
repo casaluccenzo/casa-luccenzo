@@ -425,6 +425,9 @@ function renderSimpleCobrarBar(cart, simple) {
             <span><i class="fa-solid fa-cart-shopping"></i> ${count} ${count === 1 ? 'artículo' : 'artículos'}</span>
             <strong>${escapeHtml(simpleBsLabel(totalVES))}</strong>
         </button>
+        <button type="button" class="simple-bar-nueva" id="simple-bar-nueva" data-action="nueva-venta" title="Guarda esta cuenta en Cuentas activas y deja la caja libre para otro cliente">
+            <i class="fa-solid fa-plus"></i> Nueva venta
+        </button>
         <button type="button" class="simple-bar-cobrar" data-action="cobrar">
             <i class="fa-solid fa-hand-holding-dollar"></i> COBRAR
         </button>`;
@@ -433,11 +436,18 @@ function renderSimpleCobrarBar(cart, simple) {
         if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     bar.querySelector('[data-action="cobrar"]').addEventListener('click', () => quickCheckout(window.handleCheckoutCart));
+    // Celular: el botón "Nueva venta" de la cuenta queda muy abajo, detrás de
+    // esta barra; aquí está a mano (misma función que en la cuenta).
+    bar.querySelector('[data-action="nueva-venta"]').addEventListener('click', () => window.handleCheckoutCart());
 }
 
 function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
     const container = document.getElementById('active-cart-container');
     if (!container) return;
+
+    // El botón grande de arriba se ve siempre; sin productos queda apagado.
+    const topBtn = document.getElementById('btn-nueva-venta-top');
+    if (topBtn) topBtn.classList.toggle('is-empty', !cart || cart.length === 0);
 
     const simple = typeof isModoSimple === 'function' && isModoSimple();
     renderSimpleCobrarBar(cart, simple);
@@ -656,3 +666,19 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
         window.open(`https://api.whatsapp.com/send?text=${encoded}`, '_blank');
     });
 }
+
+// Botón "Nueva venta" junto al título VENDER (pedido de Gustavo 17/12: bien
+// visible y arriba). Con productos en la cuenta hace lo mismo que "Nueva venta
+// (esta cuenta queda abierta)": pide el nombre, la guarda en Cuentas activas y
+// deja la caja libre. Sin productos solo avisa que la caja ya está libre.
+document.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('btn-nueva-venta-top');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+        if (typeof currentCart === 'undefined' || !currentCart.length) {
+            window.UIManager.showToast('La caja ya está libre: agrega los productos del cliente.', 'fa-solid fa-circle-info');
+            return;
+        }
+        window.handleCheckoutCart();
+    });
+});

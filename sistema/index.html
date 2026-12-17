@@ -245,7 +245,13 @@
             <section id="view-local" class="view-section">
                 <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
                     <div>
-                        <h2 class="view-title">¿Qué tenemos en Vitrina?</h2>
+                        <div class="local-title-row">
+                            <h2 class="view-title">¿Qué tenemos en Vitrina?</h2>
+                            <!-- Nueva venta (v1.0.106): guarda la cuenta en curso en Cuentas activas y deja la caja libre. js/ui/carrito.js -->
+                            <button id="btn-nueva-venta-top" class="btn-nueva-venta-top is-empty" type="button" title="Guarda la cuenta en curso en Cuentas activas y deja la caja libre para otro cliente">
+                                <i class="fa-solid fa-plus"></i> Nueva venta
+                            </button>
+                        </div>
                         <p class="section-subtitle">
                             Pulsa <strong style="color: var(--color-danger);">[-] Menos</strong> cuando vendas un pastelito.
                         </p>

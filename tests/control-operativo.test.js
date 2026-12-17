@@ -22,6 +22,37 @@ const ctx = vm.createContext({
 vm.runInContext(fs.readFileSync(__dirname + '/../js/app/fiados-pedidos.js', 'utf8'), ctx);
 (async () => {
     assert.equal(ctx.cantidadLocal('2,50'), 2.5);
+    const similar = [{ clientName: 'José Díaz', uuid: 'a' }, { clientName: 'JOSÉ DÍAZ', uuid: 'b' }];
+    assert.equal(ctx.matchingDebts(' José   Díaz ', similar).length, 2);
+    assert.equal(ctx.matchingDebts('José Díaz Norte', similar).length, 0);
+    assert.equal(ctx.matchingDebts('Jose Díaz', similar).length, 0);
+    {
+        const fields = {
+            'debt-client-name': { value: 'José Díaz' }, 'debt-amount': { value: '2' },
+            'debt-desc': { value: '' }, 'add-debt-form': { reset() {} },
+            'debt-existing': { value: '', parentElement: {}, replaceChildren() {}, add() {} }
+        };
+        const saved = [];
+        const fixture = vm.createContext({
+            document: { getElementById: id => fields[id] }, triggerHaptic() {},
+            debts: similar.map(d => ({ ...d, amount: 3, originalAmount: 5 })),
+            window: {
+                Option: function () {}, StorageManager: { saveDebts() {} },
+                UIManager: { showToast() {}, renderDebts() {} },
+                SupabaseManager: { isConfigured: () => true, upsertDebt: async d => saved.push(d) }
+            }
+        });
+        vm.runInContext(fs.readFileSync(__dirname + '/../js/app/fiados-pedidos.js', 'utf8'), fixture);
+        await fixture.addDebt({ preventDefault() {} });
+        assert.equal(saved.length, 0);
+        fields['debt-existing'].value = 'b';
+        await fixture.addDebt({ preventDefault() {} });
+        assert.equal(saved.length, 1);
+        assert.equal(saved[0].uuid, 'b');
+        assert.equal(saved[0].amount, 5);
+        assert.equal(saved[0].originalAmount, 7);
+        assert.equal(fixture.debts.find(d => d.uuid === 'a').amount, 3);
+    }
     assert.equal(ctx.cantidadLocal('1.125', 4), 1.125);
     for (const v of ['2,5x', '3,2.1', '1.005', '1e2', '']) assert.ok(Number.isNaN(ctx.cantidadLocal(v)));
     await ctx.settleDebtPayment('d');

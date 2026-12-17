@@ -425,6 +425,9 @@ function renderSimpleCobrarBar(cart, simple) {
             <span><i class="fa-solid fa-cart-shopping"></i> ${count} ${count === 1 ? 'artículo' : 'artículos'}</span>
             <strong>${escapeHtml(simpleBsLabel(totalVES))}</strong>
         </button>
+        <button type="button" class="simple-bar-nueva" id="simple-bar-nueva" data-action="nueva-venta" title="Guarda esta cuenta en Cuentas activas y deja la caja libre para otro cliente">
+            <i class="fa-solid fa-plus"></i> Nueva venta
+        </button>
         <button type="button" class="simple-bar-cobrar" data-action="cobrar">
             <i class="fa-solid fa-hand-holding-dollar"></i> COBRAR
         </button>`;
@@ -433,6 +436,9 @@ function renderSimpleCobrarBar(cart, simple) {
         if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     bar.querySelector('[data-action="cobrar"]').addEventListener('click', () => quickCheckout(window.handleCheckoutCart));
+    // Celular: el botón "Nueva venta" de la cuenta queda muy abajo, detrás de
+    // esta barra; aquí está a mano (misma función que en la cuenta).
+    bar.querySelector('[data-action="nueva-venta"]').addEventListener('click', () => window.handleCheckoutCart());
 }
 
 function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {

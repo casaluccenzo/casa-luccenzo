@@ -77,7 +77,7 @@ function buildSystemServiceNodes(data) {
             name: 'Vercel · POS',
             ok: vc.ok !== false,
             badge: vc.env === 'local' ? 'Local' : 'READY',
-            metric: `v${data.version || '—'} · ${vc.env || 'prod'}`,
+            metric: `v${data.version || '—'} · ${vc.env === 'production' ? 'prod' : (vc.env || 'prod')}`,
             summary: `Región ${vc.region || 'iad1'} · Rama ${vc.branch || 'main'}`,
             rows: [
                 ['Versión activa', `v${data.version || '—'}`],
@@ -241,45 +241,53 @@ function renderSystemControlPanel(container, data, callbacks = {}) {
                 </div>
 
                 <div class="cc-svg-scroll">
-                    <svg viewBox="0 0 760 245" class="cc-topo-svg" role="img" aria-label="Mapa animado de servicios de Casa Lucenzo">
+                    <svg viewBox="0 0 920 290" class="cc-topo-svg" role="img" aria-label="Mapa animado de servicios de Casa Lucenzo">
                         <defs>
-                            <filter id="ccGlow" x="-30%" y="-30%" width="160%" height="160%">
-                                <feGaussianBlur stdDeviation="2.8" result="b"></feGaussianBlur>
+                            <filter id="ccGlow" x="-40%" y="-40%" width="180%" height="180%">
+                                <feGaussianBlur stdDeviation="3" result="b"></feGaussianBlur>
                                 <feMerge>
                                     <feMergeNode in="b"></feMergeNode>
                                     <feMergeNode in="SourceGraphic"></feMergeNode>
                                 </feMerge>
                             </filter>
+                            <linearGradient id="ccNodeBg" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#13223b"></stop>
+                                <stop offset="100%" stop-color="#0b1526"></stop>
+                            </linearGradient>
+                            <linearGradient id="ccHubBg" x1="0" y1="0" x2="1" y2="1">
+                                <stop offset="0%" stop-color="#1a2944"></stop>
+                                <stop offset="100%" stop-color="#0d182c"></stop>
+                            </linearGradient>
                         </defs>
 
-                        <path id="cc-p-gh-vc" d="M 185 60 C 245 60, 265 112, 310 118" class="cc-flow-path cc-flow-gold"></path>
-                        <path id="cc-p-vc-sb" d="M 450 118 C 500 112, 520 60, 575 60" class="cc-flow-path cc-flow-green"></path>
-                        <path id="cc-p-vc-tg" d="M 450 132 C 500 138, 520 185, 575 185" class="cc-flow-path cc-flow-green slow"></path>
-                        <path id="cc-p-ai-vc" d="M 185 185 C 245 185, 265 138, 310 132" class="cc-flow-path cc-flow-gold"></path>
-                        <path id="cc-p-ai-gh" d="M 115 158 L 115 88" class="cc-flow-path cc-flow-muted slow"></path>
-                        <path id="cc-p-ai-sb" d="M 185 196 C 340 232, 520 170, 575 76" class="cc-flow-path cc-flow-muted slow"></path>
+                        <path id="cc-p-gh-vc" d="M 256 66 C 300 66, 300 132, 340 132" class="cc-flow-path cc-flow-gold"></path>
+                        <path id="cc-p-ai-vc" d="M 256 224 C 300 224, 300 158, 340 158" class="cc-flow-path cc-flow-gold"></path>
+                        <path id="cc-p-ai-gh" d="M 140 186 L 140 104" class="cc-flow-path cc-flow-muted slow"></path>
+                        <path id="cc-p-vc-sb" d="M 580 132 C 620 132, 620 66, 664 66" class="cc-flow-path cc-flow-green"></path>
+                        <path id="cc-p-vc-tg" d="M 580 158 C 620 158, 620 224, 664 224" class="cc-flow-path cc-flow-sky slow"></path>
+                        <path id="cc-p-sb-tg" d="M 780 104 L 780 186" class="cc-flow-path cc-flow-muted slow"></path>
 
-                        <circle r="4" class="cc-packet-gold" filter="url(#ccGlow)">
+                        <circle r="4.2" class="cc-packet-gold" filter="url(#ccGlow)">
                             <animateMotion dur="2.5s" repeatCount="indefinite"><mpath href="#cc-p-gh-vc"></mpath></animateMotion>
                         </circle>
-                        <circle r="4" class="cc-packet-green" filter="url(#ccGlow)">
+                        <circle r="4.2" class="cc-packet-gold" filter="url(#ccGlow)">
+                            <animateMotion dur="2.7s" repeatCount="indefinite"><mpath href="#cc-p-ai-vc"></mpath></animateMotion>
+                        </circle>
+                        <circle r="4.2" class="cc-packet-green" filter="url(#ccGlow)">
                             <animateMotion dur="2.1s" repeatCount="indefinite"><mpath href="#cc-p-vc-sb"></mpath></animateMotion>
                         </circle>
-                        <circle r="3.6" class="cc-packet-green" filter="url(#ccGlow)">
-                            <animateMotion dur="3.1s" repeatCount="indefinite"><mpath href="#cc-p-vc-tg"></mpath></animateMotion>
+                        <circle r="4" class="cc-packet-sky" filter="url(#ccGlow)">
+                            <animateMotion dur="2.9s" repeatCount="indefinite"><mpath href="#cc-p-vc-tg"></mpath></animateMotion>
                         </circle>
-                        <circle r="4" class="cc-packet-gold" filter="url(#ccGlow)">
-                            <animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#cc-p-ai-vc"></mpath></animateMotion>
-                        </circle>
-                        <circle r="3.4" class="cc-packet-gold" filter="url(#ccGlow)">
-                            <animateMotion dur="3.6s" repeatCount="indefinite"><mpath href="#cc-p-ai-sb"></mpath></animateMotion>
+                        <circle r="3.4" class="cc-packet-green" filter="url(#ccGlow)">
+                            <animateMotion dur="3.4s" repeatCount="indefinite"><mpath href="#cc-p-sb-tg"></mpath></animateMotion>
                         </circle>
 
-                        ${renderSvgNode('github', 40, 32, 145, 56, nodes)}
-                        ${renderSvgNode('assistant', 40, 158, 145, 56, nodes)}
-                        ${renderSvgNode('vercel', 310, 92, 140, 64, nodes, true)}
-                        ${renderSvgNode('supabase', 575, 32, 145, 56, nodes)}
-                        ${renderSvgNode('telegram', 575, 158, 145, 56, nodes)}
+                        ${renderSvgNode('github', 24, 28, 232, 76, nodes)}
+                        ${renderSvgNode('assistant', 24, 186, 232, 76, nodes)}
+                        ${renderSvgNode('vercel', 340, 102, 240, 86, nodes, true)}
+                        ${renderSvgNode('supabase', 664, 28, 232, 76, nodes)}
+                        ${renderSvgNode('telegram', 664, 186, 232, 76, nodes)}
                     </svg>
                 </div>
 
@@ -497,15 +505,76 @@ function renderSystemControlPanel(container, data, callbacks = {}) {
     systemControlClockTimer = setInterval(tickClock, 1000);
 }
 
+function renderSvgBrandLogo(id) {
+    // Logos vectoriales limpios de 24x24 para cada servicio del ecosistema.
+    switch (id) {
+        case 'github':
+            return {
+                bg: '#161e2e',
+                stroke: 'rgba(226, 232, 240, 0.25)',
+                svg: '<path fill="#f8fafc" d="M12 2C6.48 2 2 6.59 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.27 2.75 1.05A9.35 9.35 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.02 10.02 0 0 0 22 12.25C22 6.59 17.52 2 12 2z"/>'
+            };
+        case 'vercel':
+            return {
+                bg: '#1c180d',
+                stroke: 'rgba(201, 162, 74, 0.55)',
+                svg: '<polygon fill="#f8fafc" points="12,3.5 21.5,19.8 2.5,19.8"/>'
+            };
+        case 'supabase':
+            return {
+                bg: '#09251c',
+                stroke: 'rgba(62, 207, 142, 0.45)',
+                svg: '<path fill="#249361" d="M13.3 21.3c-.6.7-1.8.3-1.8-.6v-7.4h7.4c1.3 0 2 1.5 1.1 2.5l-6.7 5.5z"/><path fill="#3ECF8E" d="M10.7 2.7c.6-.7 1.8-.3 1.8.6v7.4H5.1c-1.3 0-2-1.5-1.1-2.5l6.7-5.5z"/>'
+            };
+        case 'telegram':
+            return {
+                bg: '#0a2236',
+                stroke: 'rgba(56, 189, 248, 0.45)',
+                svg: '<path fill="#38bdf8" d="M21.4 4.3 3.2 11.4c-1.2.5-1.2 1.2-.2 1.5l4.7 1.5 10.8-6.8c.5-.3 1-.1.6.2l-8.8 8-.3 4.8c.5 0 .7-.2 1-.5l2.4-2.3 4.9 3.6c.9.5 1.5.2 1.8-.8l3.2-15.1c.3-1.3-.5-1.9-1.9-1.2z"/>'
+            };
+        default:
+            return {
+                bg: '#221a0b',
+                stroke: 'rgba(201, 162, 74, 0.55)',
+                svg: '<path fill="#f5d061" d="M12 2.2c.6 4.7 2.9 7 7.6 7.6-4.7.6-7 2.9-7.6 7.6-.6-4.7-2.9-7-7.6-7.6 4.7-.6 7-2.9 7.6-7.6z"/><path fill="#34d399" d="M18.6 15.2c.3 1.8 1.2 2.7 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.3 2.7-1.2 3-3z"/>'
+            };
+    }
+}
+
+function truncateSvgMetric(str, maxLen = 21) {
+    const s = String(str || '');
+    return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
+}
+
 function renderSvgNode(id, x, y, w, h, nodes, isHub = false) {
     const n = nodes.find(item => item.id === id) || { name: id, metric: '', ok: true };
     const dotClass = n.ok ? 'cc-svg-dot-ok' : 'cc-svg-dot-warn';
+    const logo = renderSvgBrandLogo(id);
+    const badgeSize = isHub ? 44 : 40;
+    const badgeY = Math.round((h - badgeSize) / 2);
+    const logoScale = (badgeSize - 16) / 24;
+    const logoOffset = Math.round((badgeSize - 24 * logoScale) / 2);
+    const textX = 14 + badgeSize + 12;
+    const titleY = Math.round(h / 2) - 4;
+    const metricY = Math.round(h / 2) + 15;
+    const dotX = w - 16;
+    const dotY = 17;
+
     return `
         <g class="cc-svg-node ${isHub ? 'hub' : ''}" data-node="${escapeHtml(id)}" transform="translate(${x}, ${y})">
-            <rect width="${w}" height="${h}" rx="12" class="cc-svg-box"></rect>
-            <circle cx="16" cy="20" r="4.5" class="${dotClass}"></circle>
-            <text x="27" y="24" class="cc-svg-title">${escapeHtml(n.name)}</text>
-            <text x="14" y="42" class="cc-svg-metric">${escapeHtml(n.metric)}</text>
+            <g class="cc-svg-node-inner">
+                <rect width="${w}" height="${h}" rx="${isHub ? 16 : 14}" class="cc-svg-box ${isHub ? 'hub-box' : ''}"></rect>
+                <g transform="translate(14, ${badgeY})">
+                    <rect width="${badgeSize}" height="${badgeSize}" rx="11" fill="${logo.bg}" stroke="${logo.stroke}" stroke-width="1.2"></rect>
+                    <g transform="translate(${logoOffset}, ${logoOffset}) scale(${logoScale.toFixed(3)})">
+                        ${logo.svg}
+                    </g>
+                </g>
+                <circle cx="${dotX}" cy="${dotY}" r="8" class="${dotClass}" opacity="0.2"></circle>
+                <circle cx="${dotX}" cy="${dotY}" r="4.2" class="${dotClass}"></circle>
+                <text x="${textX}" y="${titleY}" class="cc-svg-title">${escapeHtml(n.name)}</text>
+                <text x="${textX}" y="${metricY}" class="cc-svg-metric">${escapeHtml(truncateSvgMetric(n.metric, isHub ? 23 : 22))}</text>
+            </g>
         </g>
     `;
 }

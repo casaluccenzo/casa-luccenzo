@@ -604,3 +604,83 @@ async function handleCheckoutCart(opts) {
         handleCheckoutCart._inProgress = false;
     }
 }
+
+// ---------------------------------------------------------------------------
+// Rescate de la v1.0.103 (pestañas de ventas simultáneas, revertidas).
+// Si esta caja quedó con cuentas en preparación o movimientos de stock sin
+// enviar guardados por esa versión, se pasan al carrito único de siempre:
+// - la cuenta seleccionada (o la primera con productos) vuelve al carrito;
+// - las demás se cancelan devolviendo su stock y se avisa cuáles eran;
+// - los movimientos pendientes se envían con su mismo id (sin duplicar).
+const V103_OPEN_SALES_KEY = 'casa_lucenzo_open_sales_v1';
+const V103_PENDING_MOVES_KEY = 'casa_lucenzo_v103_pending_moves';
+
+function rescueV103OpenSales() {
+    let stored = null;
+    try { stored = JSON.parse(localStorage.getItem(V103_OPEN_SALES_KEY) || 'null'); } catch (e) { stored = null; }
+    if (!stored || !Array.isArray(stored.sales)) return null;
+    const moves = Array.isArray(stored.movements) ? stored.movements.slice() : [];
+    const withItems = stored.sales.filter(s => s && Array.isArray(s.items) && s.items.length);
+    const keep = withItems.find(s => s.id === stored.activeId) || withItems[0] || null;
+    const cancelled = withItems.filter(s => s !== keep);
+    const label = s => s.clientName || ('Venta #' + s.number);
+
+    cancelled.forEach(sale => sale.items.forEach(item => {
+        // Delivery y productos extra no tienen vitrina: no hay stock que devolver.
+        if (!item.productId || !item.quantity || item.combo === 'delivery' || String(item.combo || '').startsWith('extra')) return;
+        moves.push({
+            id: crypto.randomUUID ? crypto.randomUUID() : 'sm_' + Date.now() + '_' + Math.random().toString(36).slice(2),
+            productId: item.productId, delta: item.quantity, type: 'sale_return', sourceUuid: sale.id,
+            deviceId: typeof myDeviceId !== 'undefined' ? myDeviceId : null, createdAt: new Date().toISOString()
+        });
+    }));
+
+    try {
+        if (keep && !localStorage.getItem('casa_lucenzo_current_cart')) {
+            localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(keep.items));
+            if (keep.clientName) sessionStorage.setItem('casa_lucenzo_editing_client_name', keep.clientName);
+            if (keep.editingTimestamp && Array.isArray(keep.editingSales)) {
+                sessionStorage.setItem('casa_lucenzo_editing_timestamp', keep.editingTimestamp);
+                sessionStorage.setItem('casa_lucenzo_editing_sales', JSON.stringify(keep.editingSales));
+            }
+        }
+        if (moves.length) {
+            const prev = JSON.parse(localStorage.getItem(V103_PENDING_MOVES_KEY) || '[]');
+            localStorage.setItem(V103_PENDING_MOVES_KEY, JSON.stringify(prev.concat(moves)));
+        }
+        localStorage.removeItem(V103_OPEN_SALES_KEY);
+    } catch (e) {
+        console.error('No se pudieron recuperar las cuentas de la versión anterior', e);
+        return null;
+    }
+    return { kept: keep ? label(keep) : null, cancelled: cancelled.map(s => label(s) + ' (' + s.items.reduce((n, i) => n + i.quantity, 0) + ' art.)') };
+}
+
+async function flushV103PendingMoves() {
+    let moves;
+    try { moves = JSON.parse(localStorage.getItem(V103_PENDING_MOVES_KEY) || '[]'); } catch (e) { moves = []; }
+    if (!moves.length) return 0;
+    const api = window.SupabaseManager;
+    const db = api && api.isConfigured() && api.getClient ? api.getClient() : null;
+    if (!db || navigator.onLine === false) return moves.length;
+    const left = [];
+    for (const m of moves) {
+        try {
+            const { error } = await db.from('stock_movements').upsert({
+                id: m.id, product_id: m.productId, delta: m.delta, type: m.type,
+                source_uuid: m.sourceUuid || null, device_id: m.deviceId || null, created_at: m.createdAt
+            }, { onConflict: 'id', ignoreDuplicates: true });
+            if (error) throw error;
+        } catch (e) {
+            console.warn('Movimiento de stock de la versión anterior sin enviar', e);
+            m.attempts = (m.attempts || 0) + 1;
+            // Tras varios intentos se deja de reintentar para no acumular basura.
+            if (m.attempts < 10) left.push(m);
+        }
+    }
+    try {
+        if (left.length) localStorage.setItem(V103_PENDING_MOVES_KEY, JSON.stringify(left));
+        else localStorage.removeItem(V103_PENDING_MOVES_KEY);
+    } catch (e) { /* sin espacio: se reintenta en la próxima carga */ }
+    return left.length;
+}

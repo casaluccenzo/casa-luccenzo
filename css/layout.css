@@ -8,9 +8,6 @@
 html {
     overflow-x: hidden;
     width: 100%;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
 }
 
 body {
@@ -18,9 +15,6 @@ body {
     color: var(--color-white);
     font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
     -webkit-tap-highlight-color: transparent;
     min-height: 100vh;
     display: flex;
@@ -30,11 +24,9 @@ body {
     width: 100%;
 }
 
-/* Mantener nitidez en botones, inputs y gráficos SVG en todo el POS */
+/* Mantener fuente coherente y gráficos SVG precisos en todo el POS */
 button, input, select, textarea {
     font-family: inherit;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
 }
 
 svg {

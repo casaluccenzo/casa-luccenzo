@@ -1272,7 +1272,6 @@ input:checked + .slider:before {
     align-items: center;
     justify-content: center;
     padding: 2rem;
-    backdrop-filter: blur(10px);
 }
 
 .pin-content {
@@ -4185,9 +4184,6 @@ body.modo-simple #combos-bar {
     color: var(--color-white, #f8fafc);
     font-family: var(--font-sans, 'Inter', system-ui, -apple-system, sans-serif);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
     overflow-x: hidden;
     position: relative;
 }

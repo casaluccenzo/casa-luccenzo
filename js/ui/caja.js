@@ -316,7 +316,7 @@ function renderLocal(products, adjustStock, activeCategory = 'todos', searchQuer
     // Apply search filter
     if (searchQuery.trim() !== '') {
         const query = searchQuery.toLowerCase().trim();
-        filteredProducts = filteredProducts.filter(p => p.name.toLowerCase().includes(query));
+        filteredProducts = filteredProducts.filter(p => window.Combos.matchesName(p.name, query));
     }
 
     // Algunos productos van de primeros en su pestaña (ver Combos.POS_FIRST).

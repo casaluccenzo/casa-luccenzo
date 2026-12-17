@@ -69,12 +69,12 @@ function calculateIngredients(criticalItems) {
         }
     });
 
-    // Format output (convert grams to kg if amount > 500g for easier reading)
+    // Conservar cada gramo al pasar a kg.
     return Object.entries(totals).map(([name, grams]) => {
         if (grams >= 1000) {
             return {
                 name,
-                amount: parseFloat((grams / 1000).toFixed(2)),
+                amount: grams / 1000,
                 unit: 'kg'
             };
         }
@@ -101,6 +101,7 @@ function consumoGramos(id, cantidad) {
 
 // Expose to window namespace
 window.RecipeCalculator = {
+    missingRecipes: items => items.filter(p => p.max > p.stock && !Object.hasOwn(RECIPES, p.id)),
     consumoGramos,
     calculateIngredients
 };

@@ -434,7 +434,7 @@
             const term = searchInput.value.trim().toLowerCase();
             productList.querySelectorAll('.product-card').forEach(card => {
                 const matchesCat = (cat === 'todos' || card.dataset.cat === cat);
-                const matchesTerm = !term || card.dataset.name.toLowerCase().includes(term);
+                const matchesTerm = !term || (window.Combos?.matchesName?.(card.dataset.name, term) ?? card.dataset.name.toLowerCase().includes(term));
                 card.style.display = (matchesCat && matchesTerm) ? 'flex' : 'none';
             });
         }

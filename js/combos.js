@@ -117,6 +117,20 @@
     function norm(s) {
         return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
     }
+    function matchesName(name, search) {
+        const text = norm(name);
+        return norm(search).split(/\s+/).every(word => text.includes(word));
+    }
+
+    function comboPreview(combo, products, date = new Date()) {
+        const choices = comboProducts(combo, products);
+        const prices = choices.map(p => comboPastelBsPrice(p, date, combo));
+        const promo = !combo.pastelBs && choices.some((p, i) => prices[i] > 0 && prices[i] < fixedBsPrice(p));
+        if (!prices.length || prices.includes(0)) return { promo };
+        const totals = prices.map(price => price * combo.pasteles + combo.drinkBs);
+        return { promo, min: Math.min(...totals), max: Math.max(...totals) };
+    }
+
     function findDrink(combo, products) {
         return (products || []).find(p => norm(p.name) === norm(combo.drink)) || null;
     }
@@ -255,6 +269,6 @@
         return list.map((p, i) => [p, i]).sort((a, b) => (rank(a[0]) - rank(b[0])) || (a[1] - b[1])).map(x => x[0]);
     }
 
-    root.Combos = { PROMO, IVA_EXEMPT, POS_FIRST, isIvaExemptSale, ivaExemptUsdOf, posOrder, COMBOS, STAFF, DELIVERY, EXTRA, isExtraSale, cleanExtraName, parseAmount, extraUsdOf, isDeliverySale, parseDeliveryUsd, deliveryUsdOf, caracasWeekday, isPromoDay, fixedBsPrice, comboCategory, comboProducts, comboPastelBsPrice, findDrink, comboBsToday, staffBsPrice, isStaffSale, HIDDEN, visibleCombos, isHiddenCategory, isHiddenFromSale, isHiddenOnWeb };
+    root.Combos = { PROMO, matchesName, comboPreview, IVA_EXEMPT, POS_FIRST, isIvaExemptSale, ivaExemptUsdOf, posOrder, COMBOS, STAFF, DELIVERY, EXTRA, isExtraSale, cleanExtraName, parseAmount, extraUsdOf, isDeliverySale, parseDeliveryUsd, deliveryUsdOf, caracasWeekday, isPromoDay, fixedBsPrice, comboCategory, comboProducts, comboPastelBsPrice, findDrink, comboBsToday, staffBsPrice, isStaffSale, HIDDEN, visibleCombos, isHiddenCategory, isHiddenFromSale, isHiddenOnWeb };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.Combos;
 })(typeof window !== 'undefined' ? window : globalThis);

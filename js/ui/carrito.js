@@ -445,6 +445,10 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
     const container = document.getElementById('active-cart-container');
     if (!container) return;
 
+    // El botón grande de arriba se ve siempre; sin productos queda apagado.
+    const topBtn = document.getElementById('btn-nueva-venta-top');
+    if (topBtn) topBtn.classList.toggle('is-empty', !cart || cart.length === 0);
+
     const simple = typeof isModoSimple === 'function' && isModoSimple();
     renderSimpleCobrarBar(cart, simple);
 
@@ -662,3 +666,19 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
         window.open(`https://api.whatsapp.com/send?text=${encoded}`, '_blank');
     });
 }
+
+// Botón "Nueva venta" junto al título VENDER (pedido de Gustavo 17/12: bien
+// visible y arriba). Con productos en la cuenta hace lo mismo que "Nueva venta
+// (esta cuenta queda abierta)": pide el nombre, la guarda en Cuentas activas y
+// deja la caja libre. Sin productos solo avisa que la caja ya está libre.
+document.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('btn-nueva-venta-top');
+    if (!btn) return;
+    btn.addEventListener('click', () => {
+        if (typeof currentCart === 'undefined' || !currentCart.length) {
+            window.UIManager.showToast('La caja ya está libre: agrega los productos del cliente.', 'fa-solid fa-circle-info');
+            return;
+        }
+        window.handleCheckoutCart();
+    });
+});

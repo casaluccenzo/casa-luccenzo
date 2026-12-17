@@ -75,7 +75,8 @@ const nodeGlobals = {
     setInterval: 'readonly',
     clearInterval: 'readonly',
     URL: 'readonly',
-    Response: 'readonly'
+    Response: 'readonly',
+    AbortController: 'readonly'
 };
 
 module.exports = [

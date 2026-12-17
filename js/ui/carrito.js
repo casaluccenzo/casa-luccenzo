@@ -422,7 +422,7 @@ function renderSimpleCobrarBar(cart, simple) {
     const totalVES = cart.reduce((sum, item) => sum + (item.price || 0) * item.quantity, 0) * (window.bcvRate || 1);
     bar.innerHTML = `
         <button type="button" class="simple-bar-info" data-action="ver-cuenta">
-            <span><i class="fa-solid fa-cart-shopping"></i> ${count} ${count === 1 ? 'artículo' : 'artículos'}</span>
+            <span><i class="fa-solid fa-cart-shopping"></i> ${typeof activeOpenSale === 'function' && activeOpenSale() ? escapeHtml(openSaleLabel(activeOpenSale())) + ' · ' : ''}${count} ${count === 1 ? 'artículo' : 'artículos'}</span>
             <strong>${escapeHtml(simpleBsLabel(totalVES))}</strong>
         </button>
         <button type="button" class="simple-bar-cobrar" data-action="cobrar">
@@ -435,10 +435,72 @@ function renderSimpleCobrarBar(cart, simple) {
     bar.querySelector('[data-action="cobrar"]').addEventListener('click', () => quickCheckout(window.handleCheckoutCart));
 }
 
+/**
+ * Texto del botón que cierra la pestaña: en una corrección dice "Descartar
+ * cambios" (la cuenta original no se anula), salvo que su factura ya se haya
+ * anulado, donde la única salida sin cobrar es anularla.
+ */
+function openSaleCancelLabel(short = false) {
+    const sale = typeof activeOpenSale === 'function' ? activeOpenSale() : null;
+    if (sale && sale.editingTimestamp && !sale.invoiceVoided) return '<i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Descartar cambios';
+    if (sale && sale.editingTimestamp) return '<i class="fa-solid fa-ban" aria-hidden="true"></i> Anular cuenta';
+    return '<i class="fa-solid fa-trash-can" aria-hidden="true"></i> ' + (short ? 'Cancelar' : 'Cancelar venta');
+}
+
+/** Pestañas de pedidos en preparación, también visibles con carrito vacío. */
+function renderOpenSalesBar() {
+    if (typeof openSales === 'undefined' || !openSales.length) return;
+    let bar = document.getElementById('open-sales-bar');
+    if (!bar) {
+        const layout = document.querySelector('#view-local .local-layout-wrapper');
+        if (!layout) return;
+        bar = document.createElement('div');
+        bar.id = 'open-sales-bar';
+        bar.className = 'open-sales-bar';
+        bar.setAttribute('aria-label', 'Ventas abiertas');
+        layout.before(bar);
+    }
+    const active = activeOpenSale();
+    bar.innerHTML = `
+        <div class="open-sales-head">
+            <strong><i class="fa-solid fa-cart-shopping" aria-hidden="true"></i> Ventas abiertas <span class="open-sales-count">${pendingOpenSales().length}</span></strong>
+            ${pendingOpenSaleMovements.length ? `<small class="open-sales-sync" title="${escapeHtml(pendingOpenSaleMovements.find(m => m.lastError)?.lastError || 'Sin conexión')}">Stock pendiente de sincronizar: ${pendingOpenSaleMovements.length}</small>` : ''}
+            <small class="open-sales-local">Solo en esta caja</small>
+            <div class="open-sales-actions">
+                <button type="button" id="btn-open-sale-new"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nueva venta</button>
+                <button type="button" id="btn-open-sale-rename" aria-label="Renombrar cuenta seleccionada" title="Renombrar"><i class="fa-solid fa-pen" aria-hidden="true"></i> Nombre</button>
+                <button type="button" id="btn-open-sale-cancel" aria-label="${active && active.editingTimestamp ? 'Descartar los cambios de la cuenta seleccionada' : 'Cancelar cuenta seleccionada'}">${openSaleCancelLabel(true)}</button>
+            </div>
+        </div>
+        <div class="open-sales-tabs" role="group" aria-label="Seleccionar venta">
+            ${openSales.map(sale => {
+                const selected = sale.id === activeOpenSaleId;
+                const qty = sale.items.reduce((sum, item) => sum + item.quantity, 0);
+                const total = sale.items.reduce((sum, item) => sum + (item.price || 0) * item.quantity, 0);
+                return `<button type="button" class="open-sale-tab${selected ? ' is-active' : ''}" data-sale-id="${escapeHtml(sale.id)}" aria-pressed="${selected}">
+                    <strong>${escapeHtml(openSaleLabel(sale))}</strong>
+                    <span>${qty} art. · ${escapeHtml(simpleBsLabel(total * (window.bcvRate || 1)))}</span>
+                    <small>${selected ? 'Seleccionada' : 'En espera'}${sale.editingTimestamp ? ' · edición' : ''}</small>
+                </button>`;
+            }).join('')}
+        </div>`;
+    bar.querySelector('#btn-open-sale-new').addEventListener('click', () => startOpenSale());
+    bar.querySelector('#btn-open-sale-rename').addEventListener('click', renameOpenSale);
+    bar.querySelector('#btn-open-sale-cancel').addEventListener('click', handleClearCart);
+    if (active && !active.items.length && !active.clientName && !active.editingTimestamp && openSales.length === 1) {
+        bar.querySelector('#btn-open-sale-cancel').disabled = true;
+    }
+    bar.querySelectorAll('[data-sale-id]').forEach(btn => btn.addEventListener('click', () => switchOpenSale(btn.dataset.saleId)));
+    const tabs = bar.querySelector('.open-sales-tabs');
+    const selected = tabs.querySelector('.is-active');
+    if (selected) tabs.scrollLeft = Math.max(0, selected.offsetLeft - tabs.offsetLeft - tabs.clientWidth + selected.offsetWidth + 8);
+}
+
 function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
     const container = document.getElementById('active-cart-container');
     if (!container) return;
 
+    renderOpenSalesBar();
     const simple = typeof isModoSimple === 'function' && isModoSimple();
     renderSimpleCobrarBar(cart, simple);
 
@@ -472,7 +534,7 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
         <div class="active-cart-card${simple ? ' cart-simple' : ''}${simple && _cartMasOpciones ? ' cart-mas-opciones' : ''}">
             <div class="active-cart-header">
                 <span class="active-cart-title">
-                    <i class="fa-solid fa-cart-shopping animate-pulse"></i> Cuenta del Cliente Activa
+                    <i class="fa-solid fa-cart-shopping animate-pulse"></i> ${typeof activeOpenSale === 'function' && activeOpenSale() ? escapeHtml(openSaleLabel(activeOpenSale())) : 'Cuenta del Cliente Activa'}
                 </span>
                 <span style="font-size: 10px; color: var(--color-gold); font-weight: bold;">
                     ${productLines.reduce((sum, item) => sum + item.quantity, 0)} artículos${deliveryUSD > 0 ? ' + delivery' : ''}
@@ -571,7 +633,7 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                     <i class="fa-solid fa-hand-holding-dollar text-lg"></i> COBRAR / REGISTRAR VENTA
                 </button>`}
                 <button class="btn-cart-secondary danger-outline" id="btn-cart-clear">
-                    <i class="fa-solid fa-trash-can"></i> Vaciar
+                    ${openSaleCancelLabel()}
                 </button>
                 <button class="btn-cart-secondary whatsapp-outline" id="btn-cart-share">
                     <i class="fa-brands fa-whatsapp"></i> Ticket Cliente

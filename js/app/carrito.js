@@ -5,6 +5,298 @@
 // carga importa. Ese orden vive en sistema/index.html (y se repite en sw.js y
 // js/app/index.js; tests/script-order.test.js comprueba que coincidan).
 
+// Las cuentas en preparación pertenecen a esta caja (navegador/dispositivo).
+// El stock sigue reservado por los movimientos sale/sale_return existentes:
+// cambiar de pestaña o restaurar el carrito NO vuelve a descontarlo.
+const OPEN_SALES_KEY = 'casa_lucenzo_open_sales_v1';
+let openSales = [];
+let activeOpenSaleId = null;
+let nextOpenSaleNumber = 1;
+let openSaleBusy = false;
+let pendingOpenSaleMovements = [];
+let openSaleMovementFlush = null;
+
+function newOpenSale(clientName = '', fromClients = false) {
+    return {
+        id: crypto.randomUUID ? crypto.randomUUID() : 'venta_' + Date.now() + '_' + Math.random().toString(36).slice(2),
+        number: nextOpenSaleNumber++, clientName, fromClients, items: [],
+        editingTimestamp: null, editingSales: null
+    };
+}
+
+function activeOpenSale() {
+    return openSales.find(s => s.id === activeOpenSaleId);
+}
+
+function openSaleLabel(sale) {
+    return sale.clientName || 'Venta #' + sale.number;
+}
+
+function selectOpenSale(sale) {
+    activeOpenSaleId = sale.id;
+    currentCart = sale.items;
+}
+
+function saveOpenSales() {
+    const active = activeOpenSale();
+    if (!active) return false;
+    active.items = currentCart;
+    try {
+        localStorage.setItem(OPEN_SALES_KEY, JSON.stringify({
+            sales: openSales, activeId: activeOpenSaleId, nextNumber: nextOpenSaleNumber,
+            movements: pendingOpenSaleMovements
+        }));
+        return true;
+    } catch (error) {
+        console.error('No se pudieron guardar las cuentas abiertas', error);
+        window.UIManager.showToast('No se guardaron las cuentas en este equipo. No recargues la página; revisa el almacenamiento.', 'fa-solid fa-triangle-exclamation', 8000);
+        return false;
+    }
+}
+
+function restoreOpenSales() {
+    try {
+        const stored = JSON.parse(localStorage.getItem(OPEN_SALES_KEY) || 'null');
+        if (stored && Array.isArray(stored.sales) && stored.sales.length
+            && stored.sales.every(s => s && typeof s.id === 'string' && Number.isSafeInteger(s.number) && Array.isArray(s.items))) {
+            openSales = stored.sales;
+            pendingOpenSaleMovements = Array.isArray(stored.movements) ? stored.movements : [];
+            nextOpenSaleNumber = Math.max(Number(stored.nextNumber) || 1, ...openSales.map(s => s.number + 1));
+            selectOpenSale(openSales.find(s => s.id === stored.activeId) || openSales[0]);
+            return;
+        }
+    } catch (e) { console.error('No se pudieron recuperar las cuentas abiertas', e); }
+
+    // Migración de la cuenta única anterior sin generar movimientos de stock.
+    let legacy = [];
+    let oldSales = null;
+    try {
+        legacy = JSON.parse(localStorage.getItem('casa_lucenzo_current_cart') || '[]');
+        oldSales = JSON.parse(sessionStorage.getItem('casa_lucenzo_editing_sales') || 'null');
+    } catch (e) { console.error('No se pudo recuperar el carrito anterior', e); }
+    const legacyName = sessionStorage.getItem('casa_lucenzo_editing_client_name') || '';
+    const first = newOpenSale(legacyName, !!legacyName);
+    first.items = Array.isArray(legacy) ? legacy : [];
+    first.editingTimestamp = sessionStorage.getItem('casa_lucenzo_editing_timestamp');
+    first.editingSales = Array.isArray(oldSales) ? oldSales : null;
+    openSales = [first];
+    selectOpenSale(first);
+    if (saveOpenSales()) {
+        localStorage.removeItem('casa_lucenzo_current_cart');
+        sessionStorage.removeItem('casa_lucenzo_editing_client_name');
+        sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
+        sessionStorage.removeItem('casa_lucenzo_editing_sales');
+    }
+}
+
+function cartOperationLocked() {
+    return openSaleBusy || handleCheckoutCart._inProgress
+        || (typeof closeDayAndResetLogs === 'function' && closeDayAndResetLogs._inProgress);
+}
+
+function repaintOpenSale() {
+    window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
+    window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
+}
+
+function switchOpenSale(id) {
+    if (cartOperationLocked() || id === activeOpenSaleId) return false;
+    const sale = openSales.find(s => s.id === id);
+    if (!sale || !saveOpenSales()) return false;
+    selectOpenSale(sale);
+    saveOpenSales();
+    repaintOpenSale();
+    return true;
+}
+
+function startOpenSale(clientName = '', fromClients = false) {
+    if (cartOperationLocked() || !saveOpenSales()) return false;
+    const active = activeOpenSale();
+    // Reutilizar la cuenta vacía sin nombre evita acumular pestañas inútiles.
+    if (active && !currentCart.length && !active.clientName && !active.editingTimestamp) {
+        active.clientName = clientName;
+        active.fromClients = fromClients;
+    } else {
+        const sale = newOpenSale(clientName, fromClients);
+        openSales.push(sale);
+        selectOpenSale(sale);
+    }
+    saveOpenSales();
+    repaintOpenSale();
+    return true;
+}
+
+function renameOpenSale() {
+    if (cartOperationLocked()) return;
+    const sale = activeOpenSale();
+    if (!sale) return;
+    const name = prompt('Nombre o referencia de la cuenta (opcional):', sale.clientName || '');
+    if (name === null) return;
+    // Los corchetes delimitan el cliente en el formato histórico de sales.name.
+    sale.clientName = name.replace(/[[\]\r\n]/g, ' ').trim().slice(0, 80);
+    saveOpenSales();
+    repaintOpenSale();
+}
+
+function finishOpenSale() {
+    const index = openSales.findIndex(s => s.id === activeOpenSaleId);
+    if (index !== -1) openSales.splice(index, 1);
+    if (!openSales.length) openSales.push(newOpenSale());
+    selectOpenSale(openSales[Math.min(Math.max(index, 0), openSales.length - 1)]);
+    saveOpenSales();
+}
+
+// Persistir también los movimientos pendientes de estas cuentas. El mismo id
+// se reintenta si se corta internet después de que Postgres recibió el INSERT.
+function queueOpenSaleMovement(product, delta, type) {
+    if (!delta) return;
+    const api = window.SupabaseManager;
+    if (!api.isConfigured() || api.isTestEnvironment?.() || !api.getClient) {
+        recordStockMovement(product, delta, type, activeOpenSaleId);
+        return;
+    }
+    pendingOpenSaleMovements.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : 'sm_' + Date.now() + '_' + Math.random().toString(36).slice(2),
+        productId: product.id, delta, type, sourceUuid: activeOpenSaleId,
+        deviceId: myDeviceId, createdAt: new Date().toISOString(),
+        stockAfter: product.stock
+    });
+}
+
+function commitOpenSaleChanges() {
+    if (saveOpenSales()) void flushOpenSaleMovements();
+}
+
+// Reutiliza el cliente Supabase autenticado del POS, sin cambiar credenciales
+// o permisos. La resolución de conflictos ignora duplicados (append-only).
+// Devuelve 'ok', 'offline' (sin red: se reintenta igual) o 'rejected' (el
+// servidor respondió con un error: cuenta como intento fallido).
+async function sendOpenSaleMovement(api, move) {
+    const db = api.getClient?.();
+    if (!db) return 'offline';
+    try {
+        const { error } = await db.from('stock_movements').upsert({
+            id: move.id, product_id: move.productId, delta: move.delta, type: move.type,
+            source_uuid: move.sourceUuid, device_id: move.deviceId, created_at: move.createdAt
+        }, { onConflict: 'id', ignoreDuplicates: true });
+        if (error) throw error;
+        return 'ok';
+    } catch (error) {
+        console.warn('Movimiento pendiente de inventario; se reintentará', error);
+        const message = String(error?.message || error || '');
+        const isNetwork = navigator.onLine === false || /fetch|network|timeout|abort/i.test(message);
+        move.lastError = message.slice(0, 160) || 'Error desconocido';
+        if (isNetwork) return 'offline';
+        move.attempts = (move.attempts || 0) + 1;
+        return 'rejected';
+    }
+}
+
+// Un movimiento que el servidor rechaza siempre (producto borrado, permiso,
+// dato inválido) no puede trabar la cola ni el cierre: tras estos intentos se
+// aparta a un registro local, se anota en la actividad y la cola sigue.
+const OPEN_SALE_MOVEMENT_MAX_REJECTIONS = 5;
+const OPEN_SALE_DISCARDED_KEY = 'casa_lucenzo_open_sales_discarded_movements';
+
+function setAsideOpenSaleMovements(moves, reason) {
+    if (!moves.length) return;
+    try {
+        const prev = JSON.parse(localStorage.getItem(OPEN_SALE_DISCARDED_KEY) || '[]');
+        const kept = (Array.isArray(prev) ? prev : []).concat(moves.map(m => ({ ...m, discardedAt: new Date().toISOString(), reason })));
+        localStorage.setItem(OPEN_SALE_DISCARDED_KEY, JSON.stringify(kept.slice(-200)));
+    } catch (e) { console.error('No se pudo guardar el registro de movimientos apartados', e); }
+    const ids = new Set(moves.map(m => m.id));
+    pendingOpenSaleMovements = pendingOpenSaleMovements.filter(m => !ids.has(m.id));
+    const detail = moves.map(m => {
+        const p = typeof products !== 'undefined' && products.find(x => x.id === m.productId);
+        return (p ? p.name : m.productId) + ' ' + (m.delta > 0 ? '+' : '') + m.delta;
+    }).join(', ');
+    if (typeof logActivity === 'function') {
+        logActivity('Inventario sin sincronizar', moves.length + ' movimiento(s) de stock apartados (' + reason + '): ' + detail + '. Revisa esa vitrina.');
+    }
+    saveOpenSales();
+}
+
+async function flushOpenSaleMovements() {
+    const api = window.SupabaseManager;
+    if (openSaleMovementFlush) return openSaleMovementFlush;
+    if (!pendingOpenSaleMovements.length || !api.isConfigured() || api.isTestEnvironment?.() || navigator.onLine === false) {
+        return pendingOpenSaleMovements.length;
+    }
+    openSaleMovementFlush = (async () => {
+        // Se recorre toda la cola: un movimiento fallido ya no frena a los demás.
+        for (const move of [...pendingOpenSaleMovements]) {
+            const result = await sendOpenSaleMovement(api, move);
+            if (result === 'offline') break;
+            if (result === 'ok') {
+                pendingOpenSaleMovements = pendingOpenSaleMovements.filter(m => m.id !== move.id);
+            }
+            if (!saveOpenSales()) break;
+        }
+        const poisoned = pendingOpenSaleMovements.filter(m => (m.attempts || 0) >= OPEN_SALE_MOVEMENT_MAX_REJECTIONS);
+        if (poisoned.length) {
+            setAsideOpenSaleMovements(poisoned, 'el servidor los rechazó ' + OPEN_SALE_MOVEMENT_MAX_REJECTIONS + ' veces: ' + (poisoned[0].lastError || ''));
+            window.UIManager.showToast('Hay ' + poisoned.length + ' movimiento(s) de stock que el servidor no aceptó. Se apartaron para no trabar la caja; revisa esa vitrina.', 'fa-solid fa-triangle-exclamation', 8000);
+        }
+        return pendingOpenSaleMovements.length;
+    })();
+    try {
+        return await openSaleMovementFlush;
+    } finally {
+        openSaleMovementFlush = null;
+        if (typeof renderOpenSalesBar === 'function') renderOpenSalesBar();
+    }
+}
+
+/**
+ * Salida manual para el cierre: si quedan movimientos sin enviar (sin
+ * internet o servidor caído), se pregunta si cerrar igual. Si se acepta, se
+ * apartan al registro local y se anotan en la actividad.
+ * @returns {boolean} true si se puede seguir con el cierre
+ */
+function resolvePendingOpenSaleMovementsForClose() {
+    const pending = pendingOpenSaleMovements.length;
+    if (!pending) return true;
+    const lastError = pendingOpenSaleMovements.find(m => m.lastError)?.lastError;
+    const ok = confirm('Hay ' + pending + ' movimiento(s) de inventario que no llegaron al servidor'
+        + (lastError ? ' (último error: ' + lastError + ')' : ' (sin conexión)') + '.\n\n'
+        + 'Si cierras igual, se apartan y el stock de esos productos puede quedar desfasado en las otras cajas: revísalo con "Cargar pasteles".\n\n'
+        + '¿Cerrar la jornada de todas formas?');
+    if (!ok) return false;
+    setAsideOpenSaleMovements([...pendingOpenSaleMovements], 'cierre de jornada sin poder enviarlos');
+    return true;
+}
+
+// Solo las cuentas con productos o correcciones pendientes impiden cerrar.
+function pendingOpenSales() {
+    return openSales.filter(s => s.items.length || s.editingTimestamp);
+}
+
+function warnPendingOpenSales() {
+    const pending = pendingOpenSales();
+    if (!pending.length) return false;
+    const labels = pending.slice(0, 4).map(openSaleLabel).join(', ');
+    window.UIManager.showToast('Hay ' + pending.length + ' cuenta(s) sin terminar: ' + labels + (pending.length > 4 ? '…' : '') + '. Cóbralas o cancélalas antes del cierre.', 'fa-solid fa-triangle-exclamation', 8000);
+    return true;
+}
+
+// Mantiene la política histórica de permitir corregir una vitrina desfasada,
+// pero no permite asignar a otro pedido las unidades ya reservadas en esta caja.
+function availableOpenSaleStock(product) {
+    const pending = pendingOpenSaleMovements.filter(m => m.productId === product.id).at(-1);
+    return pending ? Math.min(product.stock, pending.stockAfter) : product.stock;
+}
+
+function canReserveForOpenSale(product, quantity) {
+    const available = availableOpenSaleStock(product);
+    if (quantity <= Math.max(0, Number(available) || 0)) return true;
+    const reservedElsewhere = openSales.some(s => s.id !== activeOpenSaleId
+        && s.items.some(i => i.productId === product.id && i.quantity > 0));
+    if (!reservedElsewhere) return true;
+    window.UIManager.showToast('No quedan unidades disponibles de ' + product.name + ': otra cuenta abierta tiene unidades reservadas.', 'fa-solid fa-triangle-exclamation');
+    return false;
+}
+
 /**
  * Adds one combo to the active cart: one line per pastel flavor at its fixed
  * price of the day plus the drink at the combo's price, each tagged with the
@@ -14,6 +306,7 @@
  * @param {string[]} flavorIds One pastelito product id per pastel in the combo
  */
 function addComboToCart(comboId, flavorIds) {
+    if (cartOperationLocked()) return;
     const combo = Combos && Combos.COMBOS.find(c => c.id === comboId);
     if (!combo) return;
     const drink = Combos.findDrink(combo, products);
@@ -33,6 +326,10 @@ function addComboToCart(comboId, flavorIds) {
     const lines = pasteles.map(p => ({ product: p, price: bsToUsd(Combos.comboPastelBsPrice(p, undefined, combo), bcvRate) || saleUsdPrice(p, bcvRate) }));
     lines.push({ product: drink, price: bsToUsd(combo.drinkBs, bcvRate) });
 
+    const quantities = new Map();
+    lines.forEach(({ product }) => quantities.set(product, (quantities.get(product) || 0) + 1));
+    if ([...quantities].some(([product, quantity]) => !canReserveForOpenSale(product, quantity))) return;
+
     lines.forEach(({ product, price }) => {
         const key = `${product.id}|${combo.id}`;
         const cartItem = currentCart.find(item => cartKeyOf(item) === key);
@@ -47,13 +344,13 @@ function addComboToCart(comboId, flavorIds) {
                 combo: combo.id
             });
         }
-        const before = product.stock;
-        product.stock = product.stock - 1;
-        recordStockMovement(product, product.stock - before, 'sale');
+        const before = availableOpenSaleStock(product);
+        product.stock = before - 1;
+        queueOpenSaleMovement(product, product.stock - before, 'sale');
         warnIfOversold(product);
     });
     window.StorageManager.saveProducts(products);
-    localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
+    commitOpenSaleChanges();
 
     window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
     window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
@@ -69,6 +366,7 @@ window.addComboToCart = addComboToCart;
  * @param {string} productId Pastelito product id
  */
 function addStaffMealToCart(productId) {
+    if (cartOperationLocked()) return;
     const product = products.find(p => p.id === productId);
     if (!product || !Combos) return;
     const bs = Combos.staffBsPrice(product);
@@ -82,6 +380,7 @@ function addStaffMealToCart(productId) {
     }
 
     triggerHaptic(15);
+    if (!canReserveForOpenSale(product, 1)) return;
     const key = `${product.id}|personal`;
     const cartItem = currentCart.find(item => cartKeyOf(item) === key);
     if (cartItem) {
@@ -95,12 +394,12 @@ function addStaffMealToCart(productId) {
             combo: 'personal'
         });
     }
-    const before = product.stock;
-    product.stock = product.stock - 1;
-    recordStockMovement(product, product.stock - before, 'sale');
+    const before = availableOpenSaleStock(product);
+    product.stock = before - 1;
+    queueOpenSaleMovement(product, product.stock - before, 'sale');
     warnIfOversold(product);
     window.StorageManager.saveProducts(products);
-    localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
+    commitOpenSaleChanges();
 
     window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
     window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
@@ -116,6 +415,7 @@ window.addStaffMealToCart = addStaffMealToCart;
  * @param {number} usd Monto en dólares; 0 lo quita
  */
 function setCartDelivery(usd) {
+    if (cartOperationLocked()) return;
     if (!Combos) return;
     const D = Combos.DELIVERY;
     const amount = Math.round((parseFloat(usd) || 0) * 100) / 100;
@@ -132,7 +432,7 @@ function setCartDelivery(usd) {
         currentCart.push({ productId: D.productId, name: D.name, price: amount, quantity: 1, combo: 'delivery' });
     }
     triggerHaptic(15);
-    localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
+    saveOpenSales();
     window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
     window.UIManager.showToast(amount > 0
         ? `🛵 Delivery $${amount.toFixed(2)} agregado (fuera de IVA).`
@@ -149,6 +449,7 @@ window.setCartDelivery = setCartDelivery;
  * @param {{name: string, unitUsd: number, qty: number, costBs?: number}} extra
  */
 function addCartExtra({ name, unitUsd, qty, costBs = 0 }) {
+    if (cartOperationLocked()) return false;
     if (!Combos) return false;
     const E = Combos.EXTRA;
     const cleanName = Combos.cleanExtraName(name);
@@ -181,7 +482,7 @@ function addCartExtra({ name, unitUsd, qty, costBs = 0 }) {
         });
     }
     triggerHaptic(15);
-    localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
+    saveOpenSales();
     window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
     window.UIManager.showToast(`🛍️ ${quantity} × ${cleanName} agregado a la cuenta.`, "fa-solid fa-bag-shopping");
     return true;
@@ -205,10 +506,12 @@ function warnIfOversold(product) {
  * @param {MouseEvent} event Click event to extract coordinates
  */
 function adjustStock(id, amount, event) {
+    if (cartOperationLocked()) return;
     const product = products.find(p => p.id === id);
     if (!product) return;
 
     if (amount === -1) {
+        if (!canReserveForOpenSale(product, 1)) return;
         // Adding 1 to cart / selling. An empty (or negative) vitrina no longer
         // blocks the sale: the count on screen can lag the shelf, and refusing
         // a real sale is worse than a negative number to fix with a recount.
@@ -231,13 +534,12 @@ function adjustStock(id, amount, event) {
                 quantity: 1
             });
         }
-        localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
-
-        const originalStock = product.stock;
-        product.stock = product.stock - 1;
+        const originalStock = availableOpenSaleStock(product);
+        product.stock = originalStock - 1;
         window.StorageManager.saveProducts(products);
 
-        recordStockMovement(product, product.stock - originalStock, 'sale');
+        queueOpenSaleMovement(product, product.stock - originalStock, 'sale');
+        commitOpenSaleChanges();
         warnIfOversold(product);
 
         // Audio warning if stock falls under threshold
@@ -279,26 +581,27 @@ function adjustStock(id, amount, event) {
  * @param {number} newQty Target quantity to purchase (from manual input)
  */
 function handleCartQtyChange(id, newQty) {
+    if (cartOperationLocked()) return;
     const product = products.find(p => p.id === id);
     if (!product) return;
 
     const cartItem = currentCart.find(item => item.productId === id && !item.combo);
     const q_old = cartItem ? cartItem.quantity : 0;
     
-    if (newQty < 0 || isNaN(newQty)) {
-        newQty = 0;
-    }
+    newQty = Number(newQty);
+    if (!Number.isSafeInteger(newQty) || newQty < 0) return;
 
     const diff = newQty - q_old;
     if (diff === 0) return; // No change
+    if (diff > 0 && !canReserveForOpenSale(product, diff)) return;
 
     triggerHaptic(15);
 
-    const originalStock = product.stock;
-    product.stock = product.stock - diff;
+    const originalStock = availableOpenSaleStock(product);
+    product.stock = originalStock - diff;
     window.StorageManager.saveProducts(products);
 
-    recordStockMovement(product, product.stock - originalStock, diff > 0 ? 'sale' : 'sale_return');
+    queueOpenSaleMovement(product, product.stock - originalStock, diff > 0 ? 'sale' : 'sale_return');
     if (diff > 0) warnIfOversold(product);
 
     // Update cart items array
@@ -319,7 +622,7 @@ function handleCartQtyChange(id, newQty) {
             });
         }
     }
-    localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
+    commitOpenSaleChanges();
 
     // Audio warning if stock falls under threshold
     if (product.stock <= product.min && originalStock > product.min) {
@@ -339,6 +642,7 @@ function handleCartQtyChange(id, newQty) {
  * Increment cart item quantity (taking from vitrina stock)
  */
 function handleAddToCart(productId) {
+    if (cartOperationLocked()) return;
     // The quick-access bar hands over the product itself.
     if (productId && typeof productId === 'object') productId = productId.id;
     // Producto extra: "+" suma uno a esa línea (no hay vitrina que descontar).
@@ -347,7 +651,7 @@ function handleAddToCart(productId) {
         if (!line || line.quantity >= Combos.EXTRA.maxQty) return;
         triggerHaptic(15);
         line.quantity++;
-        localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
+        saveOpenSales();
         window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
         return;
     }
@@ -358,6 +662,7 @@ function handleAddToCart(productId) {
 
     triggerHaptic(15);
 
+    if (!canReserveForOpenSale(product, 1)) return;
     const cartItem = currentCart.find(item => item.productId === productId && !item.combo);
     if (cartItem) {
         cartItem.quantity++;
@@ -369,13 +674,12 @@ function handleAddToCart(productId) {
             quantity: 1
         });
     }
-    localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
-
-    const beforeAdd = product.stock;
-    product.stock = product.stock - 1;
+    const beforeAdd = availableOpenSaleStock(product);
+    product.stock = beforeAdd - 1;
     window.StorageManager.saveProducts(products);
 
-    recordStockMovement(product, product.stock - beforeAdd, 'sale');
+    queueOpenSaleMovement(product, product.stock - beforeAdd, 'sale');
+    commitOpenSaleChanges();
     warnIfOversold(product);
 
     window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
@@ -386,6 +690,7 @@ function handleAddToCart(productId) {
  * Decrement cart item quantity (returning to vitrina stock)
  */
 function handleRemoveFromCart(cartKey) {
+    if (cartOperationLocked()) return;
     const cartItemIndex = currentCart.findIndex(item => cartKeyOf(item) === cartKey);
     if (cartItemIndex === -1) return;
 
@@ -395,64 +700,99 @@ function handleRemoveFromCart(cartKey) {
     const product = products.find(p => p.id === cartItem.productId);
 
     if (product) {
-        const beforeRemove = product.stock;
-        product.stock = product.stock >= product.max ? product.stock + 1 : Math.min(product.max, product.stock + 1);
+        const beforeRemove = availableOpenSaleStock(product);
+        product.stock = beforeRemove + 1;
         window.StorageManager.saveProducts(products);
-        recordStockMovement(product, product.stock - beforeRemove, 'sale_return');
+        queueOpenSaleMovement(product, product.stock - beforeRemove, 'sale_return');
     }
 
     cartItem.quantity--;
     if (cartItem.quantity <= 0) {
         currentCart.splice(cartItemIndex, 1);
     }
-    localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
+    commitOpenSaleChanges();
 
     window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
     window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
 }
 
 /**
+ * Cierra una pestaña de corrección sin tocar la cuenta original: solo devuelve
+ * (o vuelve a descontar) la diferencia entre lo que hay en la pestaña y lo que
+ * tenía la cuenta, porque esa cuenta ya descontó su stock al venderse.
+ * @param {object} sale Pestaña con editingTimestamp/editingSales
+ */
+function discardOpenSaleCorrection(sale) {
+    const original = new Map();
+    (sale.editingSales || []).forEach(s => original.set(s.productId, (original.get(s.productId) || 0) + 1));
+    const now = new Map();
+    sale.items.forEach(i => now.set(i.productId, (now.get(i.productId) || 0) + i.quantity));
+    const ids = new Set([...original.keys(), ...now.keys()]);
+    ids.forEach(id => {
+        const product = products.find(p => p.id === id);
+        if (!product) return; // delivery, extras: no hay vitrina
+        const back = (now.get(id) || 0) - (original.get(id) || 0);
+        if (!back) return;
+        product.stock = availableOpenSaleStock(product) + back;
+        queueOpenSaleMovement(product, back, back > 0 ? 'sale_return' : 'sale');
+    });
+    window.StorageManager.saveProducts(products);
+    finishOpenSale();
+    void flushOpenSaleMovements();
+    repaintOpenSale();
+    window.UIManager.showToast('Cambios descartados. La cuenta quedó como estaba.', 'fa-solid fa-rotate-left');
+}
+
+/**
  * Empty the current cart, returning all items back to vitrina stock
  */
 async function handleClearCart() {
-    if (currentCart.length === 0) return;
-
-    triggerHaptic(20);
-    if (confirm("¿Estás seguro de que quieres vaciar la cuenta del cliente? Todos los productos se devolverán a la vitrina.")) {
+    if (cartOperationLocked()) return;
+    const sale = activeOpenSale();
+    if (!sale) return;
+    // En una pestaña de corrección, "Descartar cambios" deja la cuenta original
+    // como estaba (no la anula). Solo si su factura ya se anuló al abrir la
+    // corrección no puede quedar igual, y se ofrece anularla completa.
+    if (sale.editingTimestamp && !sale.invoiceVoided) {
+        if (!confirm('¿Descartar los cambios de "' + openSaleLabel(sale) + '"?\n\nLa cuenta queda como estaba antes de modificarla (NO se anula) y lo que agregaste o quitaste vuelve a la vitrina.')) return;
+        discardOpenSaleCorrection(sale);
+        return;
+    }
+    const question = sale.editingTimestamp
+        ? '¿ANULAR la cuenta "' + openSaleLabel(sale) + '"?\n\nSu factura ya se anuló al abrir la corrección, así que no puede quedar como estaba. Aceptar anula la cuenta completa y sus productos vuelven a la vitrina.\n\nSi solo quieres corregirla, pulsa Cancelar y cóbrala de nuevo.'
+        : '¿Cancelar la cuenta "' + openSaleLabel(sale) + '"? Sus productos volverán a la vitrina. Las demás cuentas no se modificarán.';
+    if (!confirm(question)) return;
+    openSaleBusy = true;
+    try {
+        // La corrección de una cuenta ya registrada debe confirmar su anulación
+        // antes de liberar stock, para no devolverlo si falla la conexión.
+        if (sale.editingTimestamp && window.SupabaseManager.isConfigured()) {
+            if (!await window.SupabaseManager.voidSalesByTimestamp(sale.editingTimestamp, 'Cuenta vaciada durante edición')) {
+                window.UIManager.showToast('No se confirmó la anulación. La cuenta sigue abierta; vuelve a intentarlo.', 'fa-solid fa-triangle-exclamation');
+                return;
+            }
+        }
+        if (sale.editingTimestamp) {
+            salesLog = salesLog.filter(s => s.timestamp !== sale.editingTimestamp);
+            window.StorageManager.saveSalesLog(salesLog);
+        }
         currentCart.forEach(cartItem => {
             const product = products.find(p => p.id === cartItem.productId);
             if (product) {
-                const beforeClear = product.stock;
-                product.stock = product.stock >= product.max ? product.stock + cartItem.quantity : Math.min(product.max, product.stock + cartItem.quantity);
-                recordStockMovement(product, product.stock - beforeClear, 'sale_return');
+                product.stock = availableOpenSaleStock(product) + cartItem.quantity;
+                queueOpenSaleMovement(product, cartItem.quantity, 'sale_return');
             }
         });
-
-        // Delete old sales from Supabase if we were editing an existing account.
-        // Same timestamp-keyed delete as handleCheckoutCart -- a stale uuid list
-        // could otherwise leave the account undeleted while the screen clears
-        // locally, so it silently reappears in Cuentas Activas on the next sync.
-        const editingSalesStr = sessionStorage.getItem('casa_lucenzo_editing_sales');
-        const editingTimestampForClear = sessionStorage.getItem('casa_lucenzo_editing_timestamp');
-        if (editingSalesStr && editingTimestampForClear) {
-            if (window.SupabaseManager.isConfigured()) {
-                const voided = await window.SupabaseManager.voidSalesByTimestamp(editingTimestampForClear, "Cuenta vaciada durante edición");
-                if (!voided) {
-                    window.UIManager.showToast("⚠️ No se pudo confirmar el vaciado por falta de conexión. La cuenta podría reaparecer -- revisala en Cuentas Activas.", "fa-solid fa-triangle-exclamation");
-                }
-            }
-            sessionStorage.removeItem('casa_lucenzo_editing_sales');
-            sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
-        }
-        sessionStorage.removeItem('casa_lucenzo_editing_client_name');
-
-        currentCart = [];
-        localStorage.removeItem('casa_lucenzo_current_cart');
         window.StorageManager.saveProducts(products);
-
-        window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
-        window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
-        window.UIManager.showToast("🧹 Cuenta del cliente vaciada.", "fa-solid fa-trash-can");
+        finishOpenSale();
+        void flushOpenSaleMovements();
+        repaintOpenSale();
+        window.UIManager.renderCashRegister(salesLog, expenses);
+        window.UIManager.renderSalesHistory(salesLog, handleUndoSale, handleEditSale);
+        window.UIManager.renderClientesView(salesLog, handleUndoSale, handleEditSale, markTransactionAsPaid, products);
+        window.UIManager.showToast('Cuenta cancelada.', 'fa-solid fa-trash-can');
+    } finally {
+        openSaleBusy = false;
     }
 }
 
@@ -472,9 +812,11 @@ function handleQuickCheckout() {
 }
 
 async function handleCheckoutCart(opts) {
-    if (currentCart.length === 0) return;
+    if (currentCart.length === 0 || openSaleBusy || (typeof closeDayAndResetLogs === 'function' && closeDayAndResetLogs._inProgress)) return;
+    const draft = activeOpenSale();
+    if (!draft || !saveOpenSales()) return;
     // Cuando es el listener de un botón llega el evento del clic, no opciones.
-    const quick = !!(opts && opts.quick === true) && !sessionStorage.getItem('casa_lucenzo_editing_timestamp');
+    const quick = !!(opts && opts.quick === true) && !draft.editingTimestamp;
 
     // A double-tap on "Cobrar" (or a stray duplicate click while the previous
     // checkout is still awaiting Supabase) used to run this whole function
@@ -492,8 +834,8 @@ async function handleCheckoutCart(opts) {
     try {
 
     triggerHaptic(15);
-    const defaultName = sessionStorage.getItem('casa_lucenzo_editing_client_name') || "";
-    const cameFromClientes = !!defaultName;
+    const defaultName = draft.clientName || '';
+    const cameFromClientes = draft.fromClients;
     // Nombre y cédula en una sola ventana, con buscador de clientes que ya
     // vinieron (js/clientes-frecuentes.js).
     // Al modificar una cuenta el nombre viene como "Nombre - V-123": la cédula va en su casilla.
@@ -505,13 +847,18 @@ async function handleCheckoutCart(opts) {
     );
     if (clientData === null) return; // Cancelled
 
-    const rawName = (clientData.name || '').trim() || `Cliente #${salesLog.length + 1}`;
+    const rawName = (clientData.name || '').trim() || openSaleLabel(draft);
     const rawRif = (clientData.rif || '').trim();
     const clientName = rawRif ? `${rawName} - ${rawRif}` : rawName;
+    draft.clientName = clientName;
+    if (!saveOpenSales()) return;
     
-    const editingTimestamp = sessionStorage.getItem('casa_lucenzo_editing_timestamp');
-    const editingSalesStr = sessionStorage.getItem('casa_lucenzo_editing_sales');
-    const timestamp = editingTimestamp || new Date().toISOString();
+    const editingTimestamp = draft.editingTimestamp;
+    const editingSales = draft.editingSales;
+    let timestamp = editingTimestamp || new Date().toISOString();
+    while (!editingTimestamp && salesLog.some(s => s.timestamp === timestamp)) {
+        timestamp = new Date(Date.parse(timestamp) + 1).toISOString();
+    }
 
     // Create sales log items for each cart product (as open active account)
     const newSales = [];
@@ -532,10 +879,14 @@ async function handleCheckoutCart(opts) {
         }
     });
 
-    const correcting = !!(editingSalesStr && editingTimestamp);
+    if (editingTimestamp && !editingSales?.length) {
+        window.UIManager.showToast('Faltan los datos originales de la cuenta; no se registró otra venta.', 'fa-solid fa-triangle-exclamation');
+        return;
+    }
+    const correcting = !!editingTimestamp;
     if (correcting) {
         if (window.SupabaseManager.isConfigured()) {
-            const old = JSON.parse(editingSalesStr);
+            const old = editingSales;
             const { remaining } = await window.SupabaseManager.flushPendingSales();
             if (remaining || !(await window.SupabaseManager.corregirCuenta(editingTimestamp, old, newSales))) {
                 window.UIManager.showToast('Corrección sin confirmar. Actualiza la cuenta antes de reintentar.', 'fa-solid fa-triangle-exclamation');
@@ -543,16 +894,17 @@ async function handleCheckoutCart(opts) {
             }
         }
         salesLog = salesLog.filter(s => s.timestamp !== editingTimestamp);
-        sessionStorage.removeItem('casa_lucenzo_editing_sales');
-        sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
     }
-    sessionStorage.removeItem('casa_lucenzo_editing_client_name');
     salesLog.push(...newSales);
     window.StorageManager.saveSalesLog(salesLog);
     logActivity("Registro Venta", `Venta de ${newSales.length} ítems por $${newSales.reduce((s,x)=>s+x.price, 0).toFixed(2)}. Cliente: ${clientName || 'Sin Nombre'}`);
 
-    currentCart = [];
-    localStorage.removeItem('casa_lucenzo_current_cart');
+    // Registrar la venta en la cola persistente antes de retirar el borrador.
+    const saveWrite = !correcting && window.SupabaseManager.isConfigured()
+        ? window.SupabaseManager.insertSales(newSales)
+        : Promise.resolve(true);
+
+    finishOpenSale();
 
     // Refresh UI views
     window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
@@ -569,18 +921,6 @@ async function handleCheckoutCart(opts) {
     if (cameFromClientes) {
         window.UIManager.switchView('clientes');
     }
-
-    // Save AFTER painting: the account is already in salesLog (and in
-    // localStorage), so Cuentas Activas shows it right away instead of
-    // waiting on the local-DB (or network) write first -- that wait is what
-    // made new accounts "arrive late" on the till. Still awaited inside the
-    // try so the double-tap guard stays up until the write lands.
-    // insertSales anota las ventas en la cola de pendientes antes de
-    // escribirlas en Supabase; si falla la red quedan en este equipo y se
-    // reintentan solas (flushPendingSales). Maneja sus propios errores.
-    const saveWrite = !correcting && window.SupabaseManager.isConfigured()
-        ? window.SupabaseManager.insertSales(newSales)
-        : Promise.resolve(true);
 
     // Modo simple: directo a "Seleccionar método de pago" de esta cuenta
     // (el mismo de Cuentas Activas → Registrar Pago). Velocidad (2026-12-09):
@@ -603,4 +943,14 @@ async function handleCheckoutCart(opts) {
     } finally {
         handleCheckoutCart._inProgress = false;
     }
+}
+
+
+if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', () => {
+        restoreOpenSales();
+        window.addEventListener('online', () => { void flushOpenSaleMovements(); });
+        // Reintentos solo si quedan reservas/devoluciones pendientes.
+        setInterval(() => { void flushOpenSaleMovements(); }, 15000);
+    });
 }

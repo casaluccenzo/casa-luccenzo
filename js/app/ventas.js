@@ -23,7 +23,7 @@ async function canChangeInvoicedAccount(timestamp, action) {
         // (cobrada sin conexión), basta con sacarla de la cola.
         if (pending) {
             PendingInvoices.remove(timestamp);
-            return true;
+            return 'voided'; // la factura en cola ya no saldrá
         }
         const isPaid = salesLog.some(s => s.timestamp === timestamp && /\(Pagado/.test(s.name));
         if (isPaid) {
@@ -35,7 +35,7 @@ async function canChangeInvoicedAccount(timestamp, action) {
     const invoice = await window.SupabaseManager.fetchInvoiceForSale(timestamp);
     if (!invoice || invoice.status === 'anulada') {
         PendingInvoices.remove(timestamp);
-        return true;
+        return pending ? 'voided' : true; // si estaba en cola, ya no saldrá
     }
     const num = window.InvoiceRenderer ? window.InvoiceRenderer.pad5(invoice.number) : invoice.number;
     if (!confirm(`Esta cuenta tiene la Factura N° ${num}.\n\nPara ${action}la, esa factura queda ANULADA (se guarda con su número, que no se vuelve a usar)${action === 'modificar' ? ' y al cobrar de nuevo sale otra factura con el siguiente número' : ''}.\n\nSi el cliente solo pide algo más, mejor cancele y use "El cliente pide más" en la factura.\n\n¿Anular la Factura N° ${num} y continuar?`)) {
@@ -50,7 +50,8 @@ async function canChangeInvoicedAccount(timestamp, action) {
     PendingInvoices.remove(timestamp);
     logActivity("Anulación Factura", `Factura N° ${num} anulada (${reason.toLowerCase()}) - cuenta del horario ${new Date(timestamp).toLocaleTimeString()}`);
     window.UIManager.showToast(`🚫 Factura N° ${num} anulada.`, "fa-solid fa-ban");
-    return true;
+    // Verdadero igual que antes, pero avisa que la factura sí se anuló.
+    return 'voided';
 }
 
 /**
@@ -199,25 +200,7 @@ async function retryPendingInvoices() {
  * Clientes, donde se le emite su propia factura.
  */
 function startExtraInvoiceAccount(clientLabel) {
-    if (currentCart.length > 0 && !confirm("Ya tienes productos en la cuenta activa. ¿Deseas vaciarla para empezar la cuenta adicional?")) {
-        return;
-    }
-    if (currentCart.length > 0) {
-        currentCart.forEach(cartItem => {
-            const product = products.find(p => p.id === cartItem.productId);
-            if (product) {
-                const before = product.stock;
-                product.stock = product.stock >= product.max ? product.stock + cartItem.quantity : Math.min(product.max, product.stock + cartItem.quantity);
-                recordStockMovement(product, product.stock - before, 'sale_return');
-            }
-        });
-        window.StorageManager.saveProducts(products);
-    }
-    currentCart = [];
-    localStorage.removeItem('casa_lucenzo_current_cart');
-    sessionStorage.removeItem('casa_lucenzo_editing_sales');
-    sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
-    sessionStorage.setItem('casa_lucenzo_editing_client_name', clientLabel || 'Cliente');
+    if (!startOpenSale(clientLabel || 'Cliente', true)) return;
 
     window.UIManager.switchView('local');
     window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
@@ -230,6 +213,10 @@ function startExtraInvoiceAccount(clientLabel) {
  * @param {string} timestamp Sales log entry transaction timestamp
  */
 async function handleUndoSale(timestamp) {
+    if (typeof openSales !== 'undefined' && openSales.some(s => s.editingTimestamp === timestamp)) {
+        window.UIManager.showToast('La cuenta se está modificando. Termina o cancela su pestaña primero.', 'fa-solid fa-triangle-exclamation');
+        return;
+    }
     const matchingSales = salesLog.filter(s => s.timestamp === timestamp);
     if (matchingSales.length === 0) return;
     if (matchingSales.some(s => s.productId === 'abono')) {
@@ -333,6 +320,13 @@ window.handleAutocorrectSales = handleAutocorrectSales;
  * @param {string} timestamp Sales log entry transaction timestamp
  */
 async function handleEditSale(timestamp) {
+    if (cartOperationLocked()) return;
+    const existingDraft = openSales.find(s => s.editingTimestamp === timestamp);
+    if (existingDraft) {
+        switchOpenSale(existingDraft.id);
+        window.UIManager.switchView('local');
+        return;
+    }
     const matchingSales = salesLog.filter(s => s.timestamp === timestamp);
     if (matchingSales.length === 0) return;
     if (matchingSales.some(s => s.productId === 'abono')) {
@@ -350,84 +344,91 @@ async function handleEditSale(timestamp) {
         }
     }
 
-    if (currentCart.length > 0) {
-        if (!confirm("Ya tienes productos en la cuenta activa. ¿Deseas vaciarla para cargar esta cuenta del historial?")) {
-            return;
+    if (!saveOpenSales()) return;
+    // Evitar cambios de pestaña mientras se verifica una factura vigente.
+    openSaleBusy = true;
+    try {
+        const invoiceCheck = await canChangeInvoicedAccount(timestamp, 'modificar');
+        if (!invoiceCheck) return;
+
+        triggerHaptic(15);
+
+        if (wasPaid) {
+            logActivity("Corrección de Venta Cerrada", `Cuenta del horario ${new Date(timestamp).toLocaleTimeString()} reabierta para corrección (monto original: $${matchingSales.reduce((s, x) => s + x.price, 0).toFixed(2)}). Vuelve a estar pendiente de pago.`);
         }
-    }
 
-    // Último paso antes de tocar la cuenta: si tiene factura, se anula aquí.
-    if (!(await canChangeInvoicedAccount(timestamp, 'modificar'))) return;
-
-    triggerHaptic(15);
-
-    if (wasPaid) {
-        logActivity("Corrección de Venta Cerrada", `Cuenta del horario ${new Date(timestamp).toLocaleTimeString()} reabierta para corrección (monto original: $${matchingSales.reduce((s, x) => s + x.price, 0).toFixed(2)}). Vuelve a estar pendiente de pago.`);
-    }
-
-    // 1. Group matching sales by product_id to reconstruct the cart
-    const cartReconstructed = [];
-    matchingSales.forEach(sale => {
-        const cleanName = sale.name.replace(/\s*\[.*\](\s*\(Pagado(?: - .*?)?\))?$/, '');
-        // "Pollo · Combo Clásico" comes back as a combo line, not a loose one.
-        const comboMatch = Combos && cleanName.match(/ · (Combo .+)$/);
-        const comboDef = comboMatch && Combos.COMBOS.find(c => c.name === comboMatch[1]);
-        const isExtra = !!(Combos && Combos.isExtraSale(sale));
-        const existing = cartReconstructed.find(item => item.productId === sale.productId && item.name === cleanName
-            && (!isExtra || (Math.abs(item.price - (sale.price || 0)) < 1e-6 && (item.costBs || 0) === (parseFloat(sale.cost_at_sale ?? sale.cost) || 0))));
-        if (existing) {
-            existing.quantity++;
-        } else {
-            const line = {
-                productId: sale.productId,
-                name: cleanName,
-                price: sale.price || 0,
-                quantity: 1
-            };
-            if (comboDef) line.combo = comboDef.id;
-            else if (Combos && Combos.isStaffSale(cleanName)) line.combo = 'personal';
-            else if (Combos && Combos.isDeliverySale(sale)) line.combo = 'delivery';
-            else if (isExtra) {
-                line.combo = `extra-${cartReconstructed.length}`;
-                line.costBs = parseFloat(sale.cost_at_sale ?? sale.cost) || 0;
+        // 1. Group matching sales by product_id to reconstruct the cart
+        const cartReconstructed = [];
+        matchingSales.forEach(sale => {
+            const cleanName = sale.name.replace(/\s*\[.*\](\s*\(Pagado(?: - .*?)?\))?$/, '');
+            // "Pollo · Combo Clásico" comes back as a combo line, not a loose one.
+            const comboMatch = Combos && cleanName.match(/ · (Combo .+)$/);
+            const comboDef = comboMatch && Combos.COMBOS.find(c => c.name === comboMatch[1]);
+            const isExtra = !!(Combos && Combos.isExtraSale(sale));
+            const existing = cartReconstructed.find(item => item.productId === sale.productId && item.name === cleanName
+                && (!isExtra || (Math.abs(item.price - (sale.price || 0)) < 1e-6 && (item.costBs || 0) === (parseFloat(sale.cost_at_sale ?? sale.cost) || 0))));
+            if (existing) {
+                existing.quantity++;
+            } else {
+                const line = {
+                    productId: sale.productId,
+                    name: cleanName,
+                    price: sale.price || 0,
+                    quantity: 1
+                };
+                if (comboDef) line.combo = comboDef.id;
+                else if (Combos && Combos.isStaffSale(cleanName)) line.combo = 'personal';
+                else if (Combos && Combos.isDeliverySale(sale)) line.combo = 'delivery';
+                else if (isExtra) {
+                    line.combo = `extra-${cartReconstructed.length}`;
+                    line.costBs = parseFloat(sale.cost_at_sale ?? sale.cost) || 0;
+                }
+                cartReconstructed.push(line);
             }
-            cartReconstructed.push(line);
+        });
+
+        // Extract client name
+        let clientName;
+        const firstSale = matchingSales[0];
+        const match = firstSale.name.match(/^(.*)\s+\[(.*)\](\s*\(Pagado(?: - .*?)?\))?$/);
+        if (match) {
+            clientName = match[2];
+        } else {
+            clientName = firstSale.productId === 'abono' ? 'Abono Deuda' : 'Cliente';
         }
-    });
 
-    // Extract client name
-    let clientName;
-    const firstSale = matchingSales[0];
-    const match = firstSale.name.match(/^(.*)\s+\[(.*)\](\s*\(Pagado(?: - .*?)?\))?$/);
-    if (match) {
-        clientName = match[2];
-    } else {
-        clientName = firstSale.productId === 'abono' ? 'Abono Deuda' : 'Cliente';
+        // Abrir una corrección en su propia pestaña sin vaciar los otros pedidos.
+        const drafted = newOpenSale(clientName, true);
+        drafted.items = cartReconstructed;
+        drafted.editingTimestamp = timestamp;
+        drafted.editingSales = matchingSales;
+        drafted.invoiceVoided = invoiceCheck === 'voided';
+        const previous = activeOpenSale();
+        if (previous && !previous.items.length && !previous.clientName && !previous.editingTimestamp) {
+            openSales = openSales.filter(s => s.id !== previous.id);
+        }
+        openSales.push(drafted);
+        selectOpenSale(drafted);
+        saveOpenSales();
+
+        // La venta original queda registrada hasta confirmar su modificación.
+        // Así no se pierde de los informes si se recarga o se cambia de pestaña.
+
+        // 4. Switch to local view and update UI
+        window.UIManager.switchView('local');
+        window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
+        window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
+        window.UIManager.renderCashRegister(salesLog, expenses);
+        window.UIManager.renderSalesHistory(salesLog, handleUndoSale, handleEditSale);
+
+        if (currentRole === 'admin') {
+            window.UIManager.renderStats(salesLog, expenses);
+        }
+
+        window.UIManager.showToast(`✏️ Cuenta de "${clientName}" cargada para modificar.`, "fa-solid fa-pen-to-square");
+    } finally {
+        openSaleBusy = false;
     }
-
-    // 2. Set active cart in memory and localStorage
-    currentCart = cartReconstructed;
-    localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
-    sessionStorage.setItem('casa_lucenzo_editing_client_name', clientName);
-    sessionStorage.setItem('casa_lucenzo_editing_timestamp', timestamp);
-    sessionStorage.setItem('casa_lucenzo_editing_sales', JSON.stringify(matchingSales));
-
-    // 3. Remove old sales locally to avoid double counting in active cart
-    salesLog = salesLog.filter(s => s.timestamp !== timestamp);
-    window.StorageManager.saveSalesLog(salesLog);
-
-    // 4. Switch to local view and update UI
-    window.UIManager.switchView('local');
-    window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
-    window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
-    window.UIManager.renderCashRegister(salesLog, expenses);
-    window.UIManager.renderSalesHistory(salesLog, handleUndoSale, handleEditSale);
-
-    if (currentRole === 'admin') {
-        window.UIManager.renderStats(salesLog, expenses);
-    }
-
-    window.UIManager.showToast(`✏️ Cuenta de "${clientName}" cargada para modificar.`, "fa-solid fa-pen-to-square");
 }
 
 /**
@@ -457,6 +458,10 @@ function applyInFlightSaleRenames(list) {
 }
 
 async function markTransactionAsPaid(timestamp, paymentMethod, updatedName = null, updatedRif = null) {
+    if (typeof openSales !== 'undefined' && openSales.some(s => s.editingTimestamp === timestamp)) {
+        window.UIManager.showToast('Termina la modificación de la cuenta antes de cobrarla.', 'fa-solid fa-triangle-exclamation');
+        return;
+    }
     const matchingSales = salesLog.filter(s => s.timestamp === timestamp);
     if (matchingSales.length === 0) return;
     if (matchingSales.some(s => s.productId === 'abono')) {

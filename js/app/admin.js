@@ -473,6 +473,10 @@ function initAdminDashboardListeners() {
     }
 
     // Live price calculation in Bs.
+    for (const id of ['new-price', 'new-cost', 'edit-prod-cost']) {
+        document.getElementById(id)?.addEventListener('input', () => previewProductMargin(id.startsWith('new') ? 'new' : 'edit-prod'));
+    }
+    previewProductMargin('new');
     const editPriceInput = document.getElementById('edit-prod-price');
     if (editPriceInput) {
         editPriceInput.addEventListener('input', updateEditPriceBsPreview);

@@ -3522,13 +3522,13 @@ body.modo-simple #combos-bar {
     }
 }
 
-/* Cuentas activas dentro de la columna de la cuenta (modo simple, pantallas
-   anchas). Solo aparece cuando hay cuentas abiertas y entra deslizándose;
+/* Cuentas activas al costado de la caja (tablet y computadora, en los dos
+   modos). Solo aparece cuando hay cuentas abiertas y entra deslizándose;
    sin cuentas no ocupa espacio. En celular sigue en Clientes → Cuentas. */
 .local-cuentas-col { display: none; }
 
-@media (min-width: 1024px) {
-    body.modo-simple .local-cuentas-col.has-cuentas {
+@media (min-width: 768px) {
+    .local-cuentas-col.has-cuentas {
         display: flex;
         flex-direction: column;
         gap: 0.6rem;

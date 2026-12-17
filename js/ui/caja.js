@@ -171,9 +171,8 @@ function renderSimpleGrid(products, adjustStock, listContainer) {
 }
 
 /**
- * Panel "Cuentas activas" al costado de la caja (solo se ve en pantallas
- * anchas con el modo simple; en celular o tablet sigue en Clientes →
- * Cuentas). Lo llama renderClientesView con las cuentas sin pagar.
+ * Panel "Cuentas activas" al costado de la caja (tablet y computadora, en
+ * los dos modos; en celular sigue en Clientes → Cuentas). Lo llama renderClientesView con las cuentas sin pagar.
  */
 function renderLocalCuentasActivas(activeGroups, onOpen) {
     const list = document.getElementById('local-cuentas-list');

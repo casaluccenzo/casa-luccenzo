@@ -48,6 +48,7 @@ const SCRIPTS = [
   'ui/estadisticas.js',
   'ui/reportes-pdf.js',
   'ui/costos-usuarios.js',
+  'ui/centro-control.js',
   'ui/ui-manager.js',
   'wifi.js',
   'app/estado.js',

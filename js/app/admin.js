@@ -56,6 +56,7 @@ function initAdminDashboardListeners() {
     const tabSummaryBtn = document.getElementById('admin-tab-btn-summary');
     const tabAnalyticsBtn = document.getElementById('admin-tab-btn-analytics');
     const tabProductsBtn = document.getElementById('admin-tab-btn-products');
+    const tabSystemHealthBtn = document.getElementById('admin-tab-btn-system-health');
     const tabDevicesBtn = document.getElementById('admin-tab-btn-devices');
     const tabLogsBtn = document.getElementById('admin-tab-btn-logs');
     const tabCostsBtn = document.getElementById('admin-tab-btn-costs');
@@ -68,6 +69,7 @@ function initAdminDashboardListeners() {
     const panelSummary = document.getElementById('admin-panel-summary');
     const panelAnalytics = document.getElementById('admin-panel-analytics');
     const panelProducts = document.getElementById('admin-panel-products');
+    const panelSystemHealth = document.getElementById('admin-panel-system-health');
     const panelDevices = document.getElementById('admin-panel-devices');
     const panelLogs = document.getElementById('admin-panel-logs');
     const panelCosts = document.getElementById('admin-panel-costs');
@@ -79,8 +81,8 @@ function initAdminDashboardListeners() {
 
     if (!tabSummaryBtn) return; // Not loaded yet
 
-    const allTabBtns = [tabSummaryBtn, tabAnalyticsBtn, tabProductsBtn, tabDevicesBtn, tabLogsBtn, tabCostsBtn, tabExpensesBtn, tabPnlBtn, tabRentBtn, tabAgentBtn, tabPreferencesBtn].filter(Boolean);
-    const allPanels = [panelSummary, panelAnalytics, panelProducts, panelDevices, panelLogs, panelCosts, panelExpenses, panelPnl, panelRent, panelAgent, panelPreferences].filter(Boolean);
+    const allTabBtns = [tabSummaryBtn, tabAnalyticsBtn, tabProductsBtn, tabSystemHealthBtn, tabDevicesBtn, tabLogsBtn, tabCostsBtn, tabExpensesBtn, tabPnlBtn, tabRentBtn, tabAgentBtn, tabPreferencesBtn].filter(Boolean);
+    const allPanels = [panelSummary, panelAnalytics, panelProducts, panelSystemHealth, panelDevices, panelLogs, panelCosts, panelExpenses, panelPnl, panelRent, panelAgent, panelPreferences].filter(Boolean);
 
     // Mobile-only off-canvas drawer for the sidebar (desktop/tablet keep it
     // permanently visible -- these elements are simply display:none there).
@@ -189,6 +191,21 @@ function initAdminDashboardListeners() {
         activateTab(tabProductsBtn, panelProducts);
         window.UIManager.renderSettingsProducts(products, editProductPrompt, deleteProduct);
     });
+
+    if (tabSystemHealthBtn && panelSystemHealth) {
+        tabSystemHealthBtn.addEventListener('click', () => {
+            activateTab(tabSystemHealthBtn, panelSystemHealth);
+            loadAndRenderSystemControl();
+        });
+    }
+
+    const btnRefreshSystemControl = document.getElementById('btn-refresh-system-control');
+    if (btnRefreshSystemControl) {
+        btnRefreshSystemControl.addEventListener('click', () => {
+            triggerHaptic(10);
+            loadAndRenderSystemControl();
+        });
+    }
 
     tabDevicesBtn.addEventListener('click', () => {
         activateTab(tabDevicesBtn, panelDevices);
@@ -867,6 +884,91 @@ function appendAgentTyping() {
     chatMessages.scrollTop = chatMessages.scrollHeight;
     return msgDiv;
 }
+async function loadAndRenderSystemControl() {
+    const root = document.getElementById('admin-system-control-root');
+    if (!root || !window.UIManager || typeof window.UIManager.renderSystemControlPanel !== 'function') return;
+
+    const askAgentCallback = (promptText) => {
+        const tabAgentBtn = document.getElementById('admin-tab-btn-agent');
+        const input = document.getElementById('agent-chat-input');
+        const form = document.getElementById('agent-chat-form');
+        if (tabAgentBtn) tabAgentBtn.click();
+        if (input && promptText) {
+            input.value = promptText;
+            if (form) {
+                if (typeof form.requestSubmit === 'function') form.requestSubmit();
+                else form.dispatchEvent(new CustomEvent('submit', { cancelable: true, bubbles: true }));
+            }
+        }
+    };
+
+    window.UIManager.renderSystemControlLoading(root);
+
+    let data = null;
+    try {
+        let token = null;
+        if (window.SupabaseManager && typeof window.SupabaseManager.getSession === 'function') {
+            const session = await window.SupabaseManager.getSession();
+            token = session?.access_token || null;
+        }
+        if (token) {
+            const resp = await fetch('/api/system-status', {
+                method: 'GET',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (resp.ok) {
+                data = await resp.json();
+            }
+        }
+    } catch (e) {
+        console.warn('Centro de Control: usando datos locales:', e.message);
+    }
+
+    if (!data) {
+        const visibleProducts = (products || []).filter(p => !p.hidden);
+        const neg = visibleProducts
+            .filter(p => Number(p.stock) < 0)
+            .sort((a, b) => Number(a.stock) - Number(b.stock))
+            .map(p => ({
+                id: p.id,
+                name: p.name,
+                category: p.category || 'general',
+                stock: Number(p.stock),
+                hasCost: (Number(p.cost) > 0) || (Number(p.cost_usd) > 0)
+            }));
+        const zeroCostCount = visibleProducts.filter(p => !(Number(p.cost) > 0) && !(Number(p.cost_usd) > 0)).length;
+        const todaySalesUsd = (salesLog || []).reduce((sum, s) => sum + (Number(s.price) || 0), 0);
+
+        const appVer = '__APP_VERSION__';
+        data = {
+            ok: true,
+            localFallback: true,
+            version: appVer === '__APP_' + 'VERSION__' ? 'local' : appVer,
+            checkedAt: new Date().toISOString(),
+            supabase: {
+                ok: window.SupabaseManager && window.SupabaseManager.isConfigured(),
+                configured: window.SupabaseManager && window.SupabaseManager.isConfigured(),
+                latencyMs: 0,
+                todaySalesCount: (salesLog || []).length,
+                todaySalesUsd: Math.round(todaySalesUsd * 100) / 100,
+                todayInvoicesCount: 0,
+                priceAlertsCount: 0,
+                negativeStockCount: neg.length,
+                negativeStock: neg,
+                zeroCostCount,
+                pendingKitchenCount: 0,
+                pendingKitchen: []
+            },
+            vercel: { ok: true, env: 'local', region: 'local', branch: 'main', commitSha: null },
+            github: { ok: false, repo: 'casaluccenzo/casa-luccenzo', branch: 'main', latestSha: null, inSync: null },
+            telegram: { ok: false, configured: false, username: '@CasaLucenzo_Bot' },
+            flags: {}
+        };
+    }
+
+    window.UIManager.renderSystemControlPanel(root, data, { onAskAgent: askAgentCallback });
+}
+
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         handleUserLogin,

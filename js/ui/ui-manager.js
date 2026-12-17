@@ -63,6 +63,8 @@ window.UIManager = {
     exportPnlToPDF,
     renderCostCalculator,
     renderCostFinancialResults,
-    renderUsersManagement
+    renderUsersManagement,
+    renderSystemControlPanel,
+    renderSystemControlLoading
 };
 

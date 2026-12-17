@@ -105,6 +105,7 @@
     <script src="/js/ui/estadisticas.js?v=__APP_VERSION__"></script>
     <script src="/js/ui/reportes-pdf.js?v=__APP_VERSION__"></script>
     <script src="/js/ui/costos-usuarios.js?v=__APP_VERSION__"></script>
+    <script src="/js/ui/centro-control.js?v=__APP_VERSION__"></script>
     <script src="/js/ui/ui-manager.js?v=__APP_VERSION__"></script>
     <script src="/js/wifi.js?v=__APP_VERSION__"></script>
     <!-- Lógica de la app (antes js/app.js), en orden: comparten ámbito global -->
@@ -755,6 +756,10 @@
                         <span>Rentabilidad</span>
                     </button>
                     <div class="admin-sidebar-section-label">Sistema</div>
+                    <button id="admin-tab-btn-system-health" class="admin-tab-btn">
+                        <i class="fa-solid fa-heart-pulse"></i>
+                        <span>Centro de Control</span>
+                    </button>
                     <button id="admin-tab-btn-devices" class="admin-tab-btn">
                         <i class="fa-solid fa-network-wired"></i>
                         <span>Dispositivos</span>
@@ -1377,6 +1382,23 @@ Puedo ayudarte a revisar ventas, verificar stock, agregar gastos o modificar pre
                                 </button>
                             </form>
                         </div>
+                    </div>
+                </div>
+
+                <!-- PANEL 5.6: CENTRO DE CONTROL DEL SISTEMA (SOLO ADMIN) -->
+                <div id="admin-panel-system-health" class="admin-panel">
+                    <div class="admin-panel-header">
+                        <h3 class="panel-title" style="display: flex; align-items: center; gap: 0.45rem;">
+                            <i class="fa-solid fa-heart-pulse" style="color: var(--color-gold);"></i> Centro de Control
+                        </h3>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <button id="btn-refresh-system-control" class="btn-action-small" style="font-size: 10px; padding: 3px 9px;">
+                                <i class="fa-solid fa-rotate"></i> Actualizar ahora
+                            </button>
+                        </div>
+                    </div>
+                    <div class="admin-panel-body">
+                        <div id="admin-system-control-root"></div>
                     </div>
                 </div>
 

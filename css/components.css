@@ -3786,8 +3786,8 @@ body.modo-simple #combos-bar {
     to { stroke-dashoffset: -36; }
 }
 @keyframes ccFloatHub {
-    0%, 100% { transform: translate(310px, 92px); }
-    50% { transform: translate(310px, 88px); }
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
 }
 @keyframes ccSpin {
     to { transform: rotate(360deg); }
@@ -3908,31 +3908,39 @@ body.modo-simple #combos-bar {
     background: var(--v-0-0-0-25, rgba(0, 0, 0, 0.22));
     padding: 0.4rem;
 }
-.cc-topo-svg { width: 100%; min-width: 560px; height: auto; display: block; user-select: none; }
+.cc-topo-svg { width: 100%; min-width: 640px; height: auto; display: block; user-select: none; }
 .cc-flow-path { fill: none; stroke-width: 2; stroke-dasharray: 6 6; animation: ccDashFlow 1.5s linear infinite; }
 .cc-flow-path.slow { animation-duration: 2.4s; }
-.cc-flow-gold { stroke: var(--color-gold); opacity: 0.75; }
-.cc-flow-green { stroke: var(--color-success); opacity: 0.8; }
-.cc-flow-muted { stroke: var(--color-text-muted); opacity: 0.45; }
+.cc-flow-gold { stroke: var(--color-gold); opacity: 0.78; }
+.cc-flow-green { stroke: var(--color-success); opacity: 0.82; }
+.cc-flow-sky { stroke: #38bdf8; opacity: 0.78; }
+.cc-flow-muted { stroke: var(--color-text-muted); opacity: 0.42; }
 .cc-packet-gold { fill: var(--color-gold); }
 .cc-packet-green { fill: var(--color-success); }
+.cc-packet-sky { fill: #38bdf8; }
 
 .cc-svg-node { cursor: pointer; }
-.cc-svg-node.hub { animation: ccFloatHub 3.4s ease-in-out infinite; }
+.cc-svg-node.hub .cc-svg-node-inner { animation: ccFloatHub 3.4s ease-in-out infinite; }
 .cc-svg-box {
-    fill: var(--color-card-navy);
-    stroke: var(--color-border-soft-strong);
+    fill: url(#ccNodeBg);
+    stroke: rgba(148, 163, 184, 0.28);
     stroke-width: 1.5;
-    transition: stroke 0.2s ease, stroke-width 0.2s ease;
+    transition: stroke 0.2s ease, stroke-width 0.2s ease, filter 0.2s ease;
+}
+.cc-svg-box.hub-box {
+    fill: url(#ccHubBg);
+    stroke: rgba(201, 162, 74, 0.7);
+    stroke-width: 2;
 }
 .cc-svg-node:hover .cc-svg-box, .cc-svg-node.active .cc-svg-box {
     stroke: var(--color-gold);
     stroke-width: 2.4;
+    filter: drop-shadow(0 0 10px rgba(201, 162, 74, 0.22));
 }
 .cc-svg-dot-ok { fill: var(--color-success); }
 .cc-svg-dot-warn { fill: var(--color-warning); }
-.cc-svg-title { fill: var(--color-white); font-size: 13px; font-weight: 800; }
-.cc-svg-metric { fill: var(--color-text-muted); font-size: 11.5px; font-family: ui-monospace, SFMono-Regular, monospace; }
+.cc-svg-title { fill: var(--color-white); font-size: 13.5px; font-weight: 800; letter-spacing: 0.01em; }
+.cc-svg-metric { fill: var(--color-text-muted); font-size: 11px; font-family: ui-monospace, SFMono-Regular, monospace; }
 
 .cc-node-pills { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .cc-pill {
@@ -4059,7 +4067,7 @@ body.modo-simple #combos-bar {
     .cc-inspector-grid, .cc-ai-actions { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .cc-fade-in, .cc-pulse-dot span, .cc-flow-path, .cc-svg-node.hub, .cc-spinner, .cc-fs-orb { animation: none !important; }
+    .cc-fade-in, .cc-pulse-dot span, .cc-flow-path, .cc-svg-node.hub .cc-svg-node-inner, .cc-spinner, .cc-fs-orb { animation: none !important; }
 }
 
 /* ============================================================================

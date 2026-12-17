@@ -267,8 +267,36 @@ function updateConnectionStatus(status) {
  * @param {Function} onAddStock Callback when clicked "Comprar" to add stock
  */
 function renderIngredientsPantry(ingredients, onAddStock) {
-    const pantry = document.getElementById('kitchen-pantry-card');
-    if (pantry) {
-        pantry.remove();
+    const kitchen = document.getElementById('view-cocina');
+    if (!kitchen) return;
+    const old = document.getElementById('kitchen-pantry-card');
+    const pantry = document.createElement('details');
+    pantry.id = 'kitchen-pantry-card';
+    pantry.open = Boolean(old?.open);
+    old?.remove();
+    if (!ingredients?.length || !['admin', 'cocina'].includes(currentRole)) return;
+    pantry.style.cssText = 'margin:12px 0;padding:12px 16px;border-radius:12px;background:#142a44;color:#f6f1e4';
+    const summary = document.createElement('summary');
+    summary.style.cssText = 'cursor:pointer;font-weight:700;padding:6px 0';
+    const pending = ingredients.filter(i => i.count_pending).length;
+    summary.textContent = 'Insumos de cocina' + (pending ? ' · ' + pending + ' sin contar' : '');
+    pantry.appendChild(summary);
+    for (const ing of ingredients) {
+        const line = document.createElement('div');
+        line.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #38516b;flex-wrap:wrap';
+        const label = document.createElement('span');
+        label.textContent = ing.name + ' · ' + (ing.count_pending ? 'Sin contar' : Number(ing.stock).toLocaleString('es-VE', { maximumFractionDigits: 4 }) + ' ' + ing.unit);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = ing.count_pending ? 'Registrar peso' : 'Agregar';
+        button.style.cssText = 'background:#ffdc86;color:#13273f;border:0;border-radius:8px;padding:10px;font-weight:700';
+        button.onclick = async () => {
+            button.disabled = true;
+            try { await onAddStock(ing.id, Boolean(ing.count_pending)); }
+            finally { button.disabled = false; }
+        };
+        line.append(label, button);
+        pantry.appendChild(line);
     }
+    kitchen.appendChild(pantry);
 }

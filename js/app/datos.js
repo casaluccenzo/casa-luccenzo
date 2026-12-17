@@ -895,6 +895,7 @@ async function handleRealtimeDbUpdate(tableName, payload) {
                 id: newRow.id,
                 name: newRow.name,
                 stock: parseFloat(newRow.stock) || 0,
+                count_pending: newRow.count_pending === true,
                 unit: newRow.unit
             };
             if (idx !== -1) {

@@ -262,12 +262,28 @@ async function handleRechazarPedido(id) {
  * Prompt to add stock to kitchen ingredient alacena
  * @param {string} id Ingredient identifier
  */
-async function addIngredientStock(id) {
+async function addIngredientStock(id, firstCount = false) {
     const ing = ingredients.find(i => i.id === id);
     if (!ing) return;
+    if (Boolean(ing.count_pending) !== firstCount) return sinConfirmar();
+    if (firstCount) {
+        const value = prompt('Peso real disponible de ' + ing.name + ' en kg. Escribe 0 solo si verificaste que no queda.', '');
+        if (value === null) return;
+        const kg = cantidadLocal(value, 4);
+        if (!Number.isFinite(kg) || kg >= 1000000) return alert('Peso inválido.');
+        if (!confirm('¿Confirmas el primer conteo de ' + ing.name + ' por ' + kg + ' kg?')) return;
+        const saved = await window.SupabaseManager.operacionCaja('cl_first_ingredient_count', { p_id: id, p_weight: kg });
+        if (saved == null) return sinConfirmar();
+        ing.stock = Number(saved);
+        ing.count_pending = false;
+        window.StorageManager.saveIngredients(ingredients);
+        window.UIManager.renderIngredientsPantry(ingredients, addIngredientStock);
+        window.UIManager.showToast('Conteo inicial guardado para ' + ing.name + '.', 'fa-solid fa-circle-check');
+        return;
+    }
 
     triggerHaptic(15);
-    const promptAmount = prompt(`¿Cuántos ${ing.unit} de "${ing.name}" deseas agregar?`, "5.0");
+    const promptAmount = prompt(`¿Cuántos ${ing.unit} de "${ing.name}" deseas agregar?`, "");
     if (promptAmount === null) return;
     const amountVal = cantidadLocal(promptAmount, 4);
     if (isNaN(amountVal) || amountVal <= 0) {

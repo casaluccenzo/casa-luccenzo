@@ -561,14 +561,17 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                 <button class="btn-cart-submit" id="btn-cart-quick">
                     <i class="fa-solid fa-hand-holding-dollar text-lg"></i> COBRAR
                 </button>
-                <button class="btn-cart-secondary" id="btn-cart-checkout" style="grid-column: 1 / -1;">
-                    <i class="fa-solid fa-user-clock"></i> Abrir cuenta (paga después)
+                <button class="btn-cart-secondary btn-cart-nueva-venta" id="btn-cart-checkout" style="grid-column: 1 / -1;" title="Guarda esta cuenta en Cuentas activas (al lado) y deja la caja libre para otro cliente">
+                    <i class="fa-solid fa-plus"></i> Nueva venta (esta cuenta queda abierta)
                 </button>
                 <button class="btn-cart-secondary" id="btn-cart-more" style="grid-column: 1 / -1;">
                     <i class="fa-solid ${_cartMasOpciones ? 'fa-chevron-up' : 'fa-ellipsis'}"></i> ${_cartMasOpciones ? 'Menos opciones' : 'Más opciones (delivery, extra, ticket)'}
                 </button>` : `
                 <button class="btn-cart-submit" id="btn-cart-checkout">
                     <i class="fa-solid fa-hand-holding-dollar text-lg"></i> COBRAR / REGISTRAR VENTA
+                </button>
+                <button class="btn-cart-secondary btn-cart-nueva-venta" id="btn-cart-nueva-venta" style="grid-column: 1 / -1;" title="Guarda esta cuenta en Cuentas activas (al lado) y deja la caja libre para otro cliente">
+                    <i class="fa-solid fa-plus"></i> Nueva venta (esta cuenta queda abierta)
                 </button>`}
                 <button class="btn-cart-secondary danger-outline" id="btn-cart-clear">
                     <i class="fa-solid fa-trash-can"></i> Vaciar
@@ -607,6 +610,10 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
     });
 
     document.getElementById('btn-cart-checkout').addEventListener('click', onCheckout);
+    // "Nueva venta": registra esta cuenta como Cuenta activa (pide el nombre en
+    // la ventanita) y deja la caja vacía para el siguiente cliente.
+    const nuevaBtn = document.getElementById('btn-cart-nueva-venta');
+    if (nuevaBtn) nuevaBtn.addEventListener('click', () => onCheckout());
     const quickBtn = document.getElementById('btn-cart-quick');
     if (quickBtn) quickBtn.addEventListener('click', () => quickCheckout(onCheckout));
     const moreBtn = document.getElementById('btn-cart-more');

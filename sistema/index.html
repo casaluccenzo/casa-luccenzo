@@ -443,8 +443,16 @@
                             <div hidden>
                                 <label class="form-label" for="debt-existing">Ya existe este nombre</label>
                                 <select id="debt-existing" class="form-input" required disabled style="width:100%"></select>
-                                <small>Si es otra persona, añade un apellido o alias al nombre.</small>
+                                <small>Comprueba el saldo y el código antes de elegir. Si es otra persona, crea una ficha separada.</small>
                             </div>
+                            <details id="credit-profile">
+                                <summary style="cursor:pointer">Datos del cliente (opcionales)</summary>
+                                <label class="form-label" for="credit-document">Cédula o RIF con letra</label>
+                                <input id="credit-document" autocomplete="off" maxlength="20" placeholder="Ej. V-12345678" class="form-input">
+                                <label class="form-label" for="credit-phone">Teléfono</label>
+                                <input id="credit-phone" autocomplete="off" type="tel" maxlength="24" class="form-input">
+                                <small>El documento permite recuperar una ficha archivada. Sin documento se creará una nueva.</small>
+                            </details>
                             <div class="form-field">
                                 <label class="form-label">Monto del Crédito ($)</label>
                                 <input type="number" id="debt-amount" step="0.01" required placeholder="Ej: 3.00" class="form-input">

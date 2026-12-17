@@ -27,6 +27,12 @@ function matchingDebts(name, list) {
     return target ? list.filter(d => key(d.clientName) === target) : [];
 }
 
+function toggleCreditProfile() {
+    const choice = document.getElementById('debt-existing').value;
+    const profile = document.getElementById('credit-profile');
+    if (profile) profile.hidden = Boolean(choice && choice !== '__new');
+}
+
 function refreshDebtChoices() {
     const field = document.getElementById('debt-client-name');
     const select = document.getElementById('debt-existing');
@@ -36,8 +42,10 @@ function refreshDebtChoices() {
         const note = debt.description ? ' · ' + debt.description.slice(0, 60) : '';
         select.add(new window.Option(debt.clientName + ' · $' + debt.amount.toFixed(2) + note + ' · ' + debt.uuid.slice(-6), debt.uuid));
     }
+    if (matches.length) select.add(new window.Option('Otra persona · crear ficha separada', '__new'));
     select.parentElement.hidden = !matches.length;
     select.disabled = !matches.length;
+    toggleCreditProfile();
 }
 
 async function addDebt(e) {
@@ -58,7 +66,7 @@ async function addDebt(e) {
     const select = document.getElementById('debt-existing');
     const matches = matchingDebts(name, debts);
     const previo = matches.find(d => d.uuid === select.value);
-    if (!previo && (matches.length || select.value)) {
+    if (!previo && select.value !== '__new' && (matches.length || select.value)) {
         refreshDebtChoices();
         window.UIManager.showToast('Revisa la cuenta del cliente antes de guardar.', 'fa-solid fa-triangle-exclamation');
         return;
@@ -99,7 +107,19 @@ async function addDebt(e) {
     addDebt.guardando = true;
     try {
         if (window.SupabaseManager.isConfigured()) {
-            const saved = await window.SupabaseManager.upsertDebt(targetDebtObj, previo);
+            const profile = previo ? null : {
+                document: document.getElementById('credit-document').value.trim().toUpperCase().replace(/[ .-]/g, ''),
+                phone: document.getElementById('credit-phone').value.trim().replace(/[ ()-]/g, '')
+            };
+            if (profile?.document && !/^[VEJPGC][0-9]{5,12}$/.test(profile.document)) {
+                return window.UIManager.showToast('Revisa la letra y el número de la cédula o RIF.');
+            }
+            if (profile?.phone && !/^\+?[0-9]{7,15}$/.test(profile.phone)) {
+                return window.UIManager.showToast('Revisa el teléfono del cliente.');
+            }
+            const saved = await window.SupabaseManager.upsertDebt(targetDebtObj, previo, profile);
+            if (saved === 'duplicate') return window.UIManager.showToast('Ya existe una cuenta para este documento. Actualiza y selecciona la cuenta activa.');
+            if (saved === 'conflict') return window.UIManager.showToast('El documento ya tiene otros datos. Revisa el nombre y el teléfono.');
             if (!saved) return sinConfirmar();
         }
         debts = debts.filter(d => d.uuid !== targetDebtObj.uuid);

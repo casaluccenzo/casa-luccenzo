@@ -83,6 +83,34 @@ function renderDebts(debts, onRecordPayment, onDeletePaid) {
             </div>
         `;
 
+        const identity = document.createElement('div');
+        identity.style.cssText = 'font-size:0.8rem;margin-top:6px';
+        identity.textContent = 'Cuenta · ' + debt.uuid.slice(-6);
+        if (debt.customer_id) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.style.cssText = 'margin-left:10px;padding:6px;border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer';
+            button.textContent = 'Ver ficha';
+            const contact = document.createElement('div');
+            button.onclick = async () => {
+                if (contact.textContent) {
+                    contact.textContent = '';
+                    button.textContent = 'Ver ficha';
+                    return;
+                }
+                button.disabled = true;
+                try {
+                    const info = await window.SupabaseManager.fetchCreditProfile(debt.customer_id);
+                    if (!info) throw Error();
+                    contact.textContent = [info.document, info.phone].filter(Boolean).join(' · ') || 'Sin datos adicionales';
+                    button.textContent = 'Ocultar ficha';
+                } catch {
+                    window.UIManager.showToast('No se pudo consultar la ficha.');
+                } finally { button.disabled = false; }
+            };
+            identity.append(button, contact);
+        }
+        card.querySelector('.client-name').after(identity);
         if (isDebtor) {
             card.querySelector('.btn-pay').addEventListener('click', () => {
                 onRecordPayment(debt.uuid);

@@ -710,7 +710,13 @@ async function deleteExpenses(uuids) {
     }
 }
 
-async function upsertDebt(debt, previo) {
+async function fetchCreditProfile(id) {
+    if (!client || !id) return null;
+    const { data, error } = await client.from('customers').select('document,phone').eq('id', id).single();
+    return error ? null : data;
+}
+
+async function upsertDebt(debt, previo, profile) {
     // Plan B, Task 8: debts.amount is the ORIGINAL debt, never the computed
     // balance -- always persist originalAmount (mapDebtRow's raw stored
     // value) when the caller has it. Falls back to .amount for a brand new
@@ -726,10 +732,20 @@ async function upsertDebt(debt, previo) {
         timestamp: debt.timestamp
     };
     try {
-        const query = previo
-            ? client.from('debts').update(payload).eq('uuid', debt.uuid)
-                .eq('amount', previo.originalAmount ?? previo.amount).is('archived_at', null)
-            : client.from('debts').insert(payload);
+        if (!previo) {
+            const result = await client.rpc('cl_open_credit', {
+                p_id: debt.uuid, p_name: debt.clientName, p_amount: amountToStore,
+                p_note: debt.description, p_stamp: debt.timestamp,
+                p_document: profile?.document || null, p_phone: profile?.phone || null
+            });
+            if (result.error?.code === '23505') return 'duplicate';
+            if (result.error?.code === 'P0001') return 'conflict';
+            if (result.error || !result.data) return false;
+            debt.customer_id = result.data;
+            return true;
+        }
+        const query = client.from('debts').update(payload).eq('uuid', debt.uuid)
+            .eq('amount', previo.originalAmount ?? previo.amount).is('archived_at', null);
         const { data, error } = await query.select('uuid').single();
         return !error && data?.uuid === debt.uuid;
     } catch (e) {
@@ -2082,6 +2098,7 @@ window.SupabaseManager = {
     deleteExpense,
     deleteExpenses,
     upsertDebt,
+    fetchCreditProfile,
     deleteDebt,
     insertDebtPayment,
     upsertReplenishment,

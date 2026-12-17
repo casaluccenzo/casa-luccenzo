@@ -99,6 +99,16 @@ function mockReqRes(method = 'GET', headers = {}) {
         for (const secret of ['SUPER_SECRET_SERVICE_KEY_123', 'SUPER_SECRET_TG_TOKEN', 'SUPER_SECRET_WEBHOOK', 'SUPER_SECRET_GEMINI_KEY', 'SUPER_SECRET_CRON']) {
             assert.ok(!serialized.includes(secret), `Secret leaked in response: ${secret}`);
         }
+
+        // Regresión: SupabaseManager expone getCurrentSession (no getSession)
+        const fs = require('node:fs');
+        const path = require('node:path');
+        for (const rel of ['js/app/admin.js', 'js/centro-control-page.js']) {
+            const src = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
+            assert.ok(!src.includes('SupabaseManager.getSession'), `${rel} no debe llamar a SupabaseManager.getSession (usar getCurrentSession)`);
+            assert.ok(src.includes('SupabaseManager.getCurrentSession'), `${rel} debe usar SupabaseManager.getCurrentSession`);
+        }
+
         console.log('system-status.test.js: OK');
     } finally {
         process.env = prevEnv;

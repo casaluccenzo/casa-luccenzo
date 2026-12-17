@@ -177,7 +177,12 @@ async function checkTelegramStatus() {
     const me = meRes.ok && meRes.data?.ok ? meRes.data.result : null;
     const wh = whRes.ok && whRes.data?.ok ? whRes.data.result : null;
     const webhookUrl = wh?.url || '';
-    const webhookOk = Boolean(webhookUrl) && !wh?.last_error_message;
+    const pendingUpdates = wh?.pending_update_count ?? 0;
+    const lastErrDate = Number(wh?.last_error_date || 0);
+    const recentError = Boolean(wh?.last_error_message) && (
+        pendingUpdates > 0 || (lastErrDate > 0 && (Math.floor(Date.now() / 1000) - lastErrDate) < 900)
+    );
+    const webhookOk = Boolean(webhookUrl) && !recentError;
 
     return {
         ok: Boolean(me) && webhookOk && enabled,
@@ -189,8 +194,9 @@ async function checkTelegramStatus() {
         botName: me?.first_name || null,
         webhookUrl: webhookUrl || null,
         webhookOk,
-        pendingUpdates: wh?.pending_update_count ?? 0,
-        lastError: wh?.last_error_message || null
+        pendingUpdates,
+        lastError: recentError ? wh.last_error_message : null,
+        lastHistoricalError: !recentError && wh?.last_error_message ? wh.last_error_message : null
     };
 }
 

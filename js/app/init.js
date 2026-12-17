@@ -619,6 +619,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 14. Bind debts form
     document.getElementById('add-debt-form').addEventListener('submit', addDebt);
     document.getElementById('debt-client-name').addEventListener('input', refreshDebtChoices);
+    document.getElementById('debt-existing').addEventListener('change', toggleCreditProfile);
 
     // 15. Bind Day Close triggers
     document.getElementById('btn-cierre-dia-open').addEventListener('click', openDayCloseModal);

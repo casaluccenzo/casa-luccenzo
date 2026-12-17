@@ -52,6 +52,30 @@ vm.runInContext(fs.readFileSync(__dirname + '/../js/app/fiados-pedidos.js', 'utf
         assert.equal(saved[0].amount, 5);
         assert.equal(saved[0].originalAmount, 7);
         assert.equal(fixture.debts.find(d => d.uuid === 'a').amount, 3);
+        fields['credit-document'] = { value: 'v-1234567' };
+        fields['credit-phone'] = { value: '0412 000 0000' };
+        fields['debt-existing'].value = '__new';
+        fixture.crypto = { randomUUID: () => 'nueva' };
+        let contact;
+        fixture.window.SupabaseManager.upsertDebt = async (debt, old, profile) => {
+            assert.equal(old, undefined);
+            contact = profile;
+            return 'duplicate';
+        };
+        await fixture.addDebt({ preventDefault() {} });
+        assert.equal(contact.document, 'V1234567');
+        assert.equal(contact.phone, '04120000000');
+        assert.equal(fixture.debts.length, 2);
+        fixture.window.SupabaseManager.upsertDebt = async debt => {
+            debt.customer_id = 'ficha';
+            return true;
+        };
+        await fixture.addDebt({ preventDefault() {} });
+        assert.equal(fixture.debts.length, 3);
+        const created = fixture.debts.find(d => d.uuid === 'nueva');
+        assert.equal(created.customer_id, 'ficha');
+        assert.equal(created.amount, 2);
+        assert.ok(!JSON.stringify(created).includes('04120000000'));
     }
     assert.equal(ctx.cantidadLocal('1.125', 4), 1.125);
     for (const v of ['2,5x', '3,2.1', '1.005', '1e2', '']) assert.ok(Number.isNaN(ctx.cantidadLocal(v)));

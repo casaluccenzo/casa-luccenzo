@@ -440,6 +440,11 @@
                                 <label class="form-label">Nombre del Cliente</label>
                                 <input type="text" id="debt-client-name" required placeholder="Ej: Juan Pérez" class="form-input">
                             </div>
+                            <div hidden>
+                                <label class="form-label" for="debt-existing">Ya existe este nombre</label>
+                                <select id="debt-existing" class="form-input" required disabled style="width:100%"></select>
+                                <small>Si es otra persona, añade un apellido o alias al nombre.</small>
+                            </div>
                             <div class="form-field">
                                 <label class="form-label">Monto del Crédito ($)</label>
                                 <input type="number" id="debt-amount" step="0.01" required placeholder="Ej: 3.00" class="form-input">

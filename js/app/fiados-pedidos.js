@@ -21,6 +21,25 @@ function sinConfirmar() {
     window.UIManager.showToast('Operación sin confirmar. Actualiza los datos antes de reintentar.', 'fa-solid fa-triangle-exclamation');
 }
 
+function matchingDebts(name, list) {
+    const key = value => value.trim().replace(/\s+/g, ' ').normalize('NFC').toLowerCase();
+    const target = key(name);
+    return target ? list.filter(d => key(d.clientName) === target) : [];
+}
+
+function refreshDebtChoices() {
+    const field = document.getElementById('debt-client-name');
+    const select = document.getElementById('debt-existing');
+    const matches = matchingDebts(field.value, debts);
+    select.replaceChildren(new window.Option('Elige la cuenta para sumar el crédito', ''));
+    for (const debt of matches) {
+        const note = debt.description ? ' · ' + debt.description.slice(0, 60) : '';
+        select.add(new window.Option(debt.clientName + ' · $' + debt.amount.toFixed(2) + note + ' · ' + debt.uuid.slice(-6), debt.uuid));
+    }
+    select.parentElement.hidden = !matches.length;
+    select.disabled = !matches.length;
+}
+
 async function addDebt(e) {
     e.preventDefault();
 
@@ -28,7 +47,7 @@ async function addDebt(e) {
     const amountInput = document.getElementById('debt-amount');
     const descInput = document.getElementById('debt-desc');
 
-    const name = nameInput.value.trim();
+    let name = nameInput.value.trim().replace(/\s+/g, ' ');
     const amount = cantidadLocal(amountInput.value);
     const description = descInput.value.trim();
 
@@ -36,7 +55,15 @@ async function addDebt(e) {
 
     triggerHaptic(15);
 
-    const previo = debts.find(d => d.clientName.toLowerCase() === name.toLowerCase());
+    const select = document.getElementById('debt-existing');
+    const matches = matchingDebts(name, debts);
+    const previo = matches.find(d => d.uuid === select.value);
+    if (!previo && (matches.length || select.value)) {
+        refreshDebtChoices();
+        window.UIManager.showToast('Revisa la cuenta del cliente antes de guardar.', 'fa-solid fa-triangle-exclamation');
+        return;
+    }
+    if (previo) name = previo.clientName;
     const existingClient = previo && { ...previo };
     let targetDebtObj;
 
@@ -85,6 +112,7 @@ async function addDebt(e) {
     window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
 
     document.getElementById('add-debt-form').reset();
+    refreshDebtChoices();
     window.UIManager.showToast(`📝 Cuenta de "${name}" actualizada.`, "fa-solid fa-book");
 }
 

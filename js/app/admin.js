@@ -907,8 +907,8 @@ async function loadAndRenderSystemControl() {
     let data = null;
     try {
         let token = null;
-        if (window.SupabaseManager && typeof window.SupabaseManager.getSession === 'function') {
-            const session = await window.SupabaseManager.getSession();
+        if (window.SupabaseManager && typeof window.SupabaseManager.getCurrentSession === 'function') {
+            const session = await window.SupabaseManager.getCurrentSession();
             token = session?.access_token || null;
         }
         if (token) {

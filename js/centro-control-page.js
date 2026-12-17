@@ -131,12 +131,20 @@
     }
 
     async function getActiveAccessToken() {
-        if (!window.SupabaseManager || typeof window.SupabaseManager.getSession !== 'function') {
-            return null;
-        }
+        if (!window.SupabaseManager) return null;
         try {
-            const session = await window.SupabaseManager.getSession();
-            return session?.access_token || null;
+            if (typeof window.SupabaseManager.getCurrentSession === 'function') {
+                const session = await window.SupabaseManager.getCurrentSession();
+                if (session?.access_token) return session.access_token;
+            }
+            if (typeof window.SupabaseManager.getClient === 'function') {
+                const client = window.SupabaseManager.getClient();
+                if (client?.auth?.getSession) {
+                    const { data } = await client.auth.getSession();
+                    return data?.session?.access_token || null;
+                }
+            }
+            return null;
         } catch (e) {
             return null;
         }
@@ -251,7 +259,7 @@
 
         try {
             const isTestMode = window.location.search.includes('test=true');
-            const token = await getActiveAccessToken();
+            const token = opts.token || await getActiveAccessToken();
 
             if (!token) {
                 if (isTestMode) {
@@ -373,10 +381,13 @@
                 showAuth('Supabase no está disponible en este entorno.');
                 return;
             }
-            if (loginSubmitBtn) loginSubmitBtn.disabled = true;
+            if (loginSubmitBtn) {
+                loginSubmitBtn.disabled = true;
+                loginSubmitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verificando…';
+            }
             if (authErrorEl) authErrorEl.classList.add('hidden');
             try {
-                const { profile, error } = await window.SupabaseManager.signInUser(
+                const { session, profile, error } = await window.SupabaseManager.signInUser(
                     usernameInput ? usernameInput.value : '',
                     passwordInput ? passwordInput.value : ''
                 );
@@ -390,9 +401,12 @@
                     return;
                 }
                 if (passwordInput) passwordInput.value = '';
-                await loadStatus({ silent: false });
+                await loadStatus({ silent: false, token: session?.access_token || null });
             } finally {
-                if (loginSubmitBtn) loginSubmitBtn.disabled = false;
+                if (loginSubmitBtn) {
+                    loginSubmitBtn.disabled = false;
+                    loginSubmitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Entrar al Centro de Control';
+                }
             }
         });
     }

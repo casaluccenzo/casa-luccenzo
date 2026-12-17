@@ -174,7 +174,16 @@
             });
             const json = await resp.json().catch(() => ({}));
             if (!resp.ok) {
-                pendingBubble.innerHTML = `No se pudo consultar a Gemini (${resp.status}): ${safeEscape(json.error || 'error del servidor')}`;
+                let errMsg = json.error || 'error del servidor';
+                if (typeof errMsg === 'string' && errMsg.trim().startsWith('{')) {
+                    try {
+                        const nested = JSON.parse(errMsg);
+                        errMsg = nested?.error?.message || errMsg;
+                    } catch (e) {}
+                }
+                pendingBubble.innerHTML = resp.status === 503
+                    ? '⏳ Gemini tiene un pico temporal de demanda. Intenta de nuevo en unos segundos.'
+                    : `No se pudo consultar a Gemini (${resp.status}): ${safeEscape(errMsg)}`;
                 return;
             }
             pendingBubble.innerHTML = formatAiText(json.text || 'Sin respuesta del asistente.');

@@ -1431,6 +1431,49 @@ input:checked + .slider:before {
     background-color: rgba(201, 162, 74, 0.1);
 }
 
+/* Ventas simultáneas: misma paleta de la caja, selección visible sin depender del color. */
+.open-sales-bar {
+    margin: .75rem 0 1rem;
+    padding: .65rem .75rem;
+    border: 1px solid rgba(201, 162, 74, .35);
+    border-radius: var(--radius-lg);
+    background: var(--color-bg-navy);
+}
+.open-sales-head, .open-sales-actions {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+.open-sales-head { justify-content: space-between; margin-bottom: .55rem; }
+.open-sales-head > strong { color: var(--color-gold); }
+.open-sales-count { margin-left: .2rem; font-size: .85em; }
+.open-sales-sync { color: var(--color-gold); font-size: .78rem; }
+.open-sales-actions button, .open-sale-tab {
+    border: 1px solid rgba(201, 162, 74, .45);
+    background: rgba(201, 162, 74, .06);
+    color: inherit;
+    border-radius: 8px;
+    cursor: pointer;
+    padding: .4rem .65rem;
+    min-height: 40px;
+    font: inherit;
+}
+.open-sales-actions #btn-open-sale-new {
+    background: var(--color-gold);
+    color: var(--color-bg-navy);
+    font-weight: 800;
+}
+.open-sales-actions button:disabled { opacity: .4; cursor: default; }
+.open-sales-tabs { display: flex; gap: .45rem; overflow-x: auto; padding: 3px 2px 5px; }
+.open-sale-tab { flex: 0 0 auto; min-width: 125px; max-width: 220px; text-align: left; display: grid; gap: .15rem; }
+.open-sale-tab strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-sale-tab span { font-size: .83rem; }
+.open-sale-tab small { font-size: .72rem; color: var(--color-text-muted); }
+.open-sale-tab.is-active { border: 2px solid var(--color-gold); background: rgba(201, 162, 74, .16); }
+.open-sale-tab.is-active strong, .open-sale-tab.is-active small { color: var(--color-gold); }
+.open-sales-bar button:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+
 /* ================= ACTIVE CART STYLES (CUENTA DEL CLIENTE) ================= */
 .active-cart-card {
     background: linear-gradient(135deg, #021a35 0%, #000c1a 100%);

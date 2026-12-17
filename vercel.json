@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "feature/ventas-simultaneas": false } },
   "buildCommand": "node scripts/build.js",
   "outputDirectory": "www",
   "functions": {

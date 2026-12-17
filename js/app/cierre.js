@@ -210,6 +210,7 @@ async function openTenderReview() {
 }
 
 function openDayCloseModal() {
+    if (typeof warnPendingOpenSales === 'function' && warnPendingOpenSales()) return;
     triggerHaptic(15);
     const todayLabel = new Date().toLocaleDateString();
     const currentRate = window.bcvRate || bcvRate;
@@ -769,6 +770,12 @@ async function showDayReportShareCard(fecha, turno = null) {
  * Clear daily sales and expenses logs locally and sync to Supabase, and refill vitrina stock to max for tomorrow
  */
 async function closeDayAndResetLogs() {
+    if (typeof warnPendingOpenSales === 'function' && warnPendingOpenSales()) return false;
+    if (typeof cartOperationLocked === 'function' && cartOperationLocked()) return false;
+    if (typeof groupSalesByClientAccounts === 'function') {
+        const unpaid = groupSalesByClientAccounts(salesLog).filter(group => !group.isPaid);
+        if (unpaid.length && !confirm('Hay ' + unpaid.length + ' cuenta(s) registrada(s) sin cobro: ' + unpaid.slice(0, 4).map(group => group.clientName).join(', ') + '. ¿Deseas cerrar la jornada de todas formas?')) return false;
+    }
     // The day close zeroes the register and the vitrina. Running it twice --
     // a double-tap on "confirmar", or two admins closing at once -- files a
     // second close, re-zeroes stock and fires a second WhatsApp report. Same
@@ -780,6 +787,10 @@ async function closeDayAndResetLogs() {
     closeDayAndResetLogs._inProgress = true;
 
     try {
+        if (typeof flushOpenSaleMovements === 'function' && await flushOpenSaleMovements()) {
+            window.UIManager.showToast('Hay movimientos de inventario pendientes. Recupera la conexión antes del cierre.', 'fa-solid fa-triangle-exclamation');
+            return false;
+        }
         // Ventas hechas sin conexión que aún no llegan al servidor: si se
         // cierra antes de subirlas, quedan fuera del informe del día.
         if (window.SupabaseManager.isConfigured()) {

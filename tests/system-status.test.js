@@ -109,6 +109,31 @@ function mockReqRes(method = 'GET', headers = {}) {
             assert.ok(src.includes('SupabaseManager.getCurrentSession'), `${rel} debe usar SupabaseManager.getCurrentSession`);
         }
 
+        // Regresión: api/gemini.js cambia automáticamente de modelo cuando uno responde 503
+        const geminiHandler = require('../api/gemini');
+        const geminiCalls = [];
+        global.fetch = async (url) => {
+            const u = String(url);
+            if (u.includes('/auth/v1/user')) return { ok: true, status: 200, json: async () => ({ id: 'uid-admin' }) };
+            if (u.includes('/rest/v1/profiles')) return { ok: true, status: 200, json: async () => ([{ role: 'admin' }]) };
+            if (u.includes('generativelanguage.googleapis.com')) {
+                geminiCalls.push(u);
+                if (geminiCalls.length === 1) {
+                    return { ok: false, status: 503, text: async () => '{"error":{"code":503,"status":"UNAVAILABLE"}}' };
+                }
+                return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Sí, te leo perfecto.' }] } }] }) };
+            }
+            return { ok: false, status: 404, text: async () => '' };
+        };
+        const rGem = {
+            req: { method: 'POST', headers: { authorization: 'Bearer tok-admin' }, body: { prompt: 'me lees ?' } },
+            res: mockReqRes('POST').res
+        };
+        await geminiHandler(rGem.req, rGem.res);
+        assert.strictEqual(rGem.res.getStatus(), 200, 'api/gemini debe recuperar ante 503 usando modelo de respaldo');
+        assert.strictEqual(geminiCalls.length, 2, 'Debe haber intentado un segundo modelo tras el 503');
+        assert.strictEqual(rGem.res.getBody().text, 'Sí, te leo perfecto.');
+
         console.log('system-status.test.js: OK');
     } finally {
         process.env = prevEnv;

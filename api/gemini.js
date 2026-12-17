@@ -30,6 +30,26 @@ async function getAuthenticatedAdmin(req) {
     }
 }
 
+const GEMINI_FALLBACK_MODELS = [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
+    'gemini-2.0-flash',
+    'gemini-flash-latest'
+];
+
+const RETRYABLE_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
+
+function extractFriendlyGeminiError(status, rawText) {
+    if (status === 503 || status === 429) {
+        return 'Los servidores de Gemini están con alta demanda en este momento. Intenta de nuevo en unos segundos.';
+    }
+    try {
+        const parsed = JSON.parse(rawText);
+        if (parsed?.error?.message) return parsed.error.message;
+    } catch (e) {}
+    return rawText || `Error de Gemini (${status})`;
+}
+
 module.exports = async (req, res) => {
     if (req.method !== 'POST') {
         return res.status(405).json({ error: 'Method not allowed' });
@@ -47,29 +67,40 @@ module.exports = async (req, res) => {
 
     try {
         const { query, prompt } = req.body || {};
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${apiKey}`;
-
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                contents: [
-                    {
-                        role: "user",
-                        parts: [{ text: prompt || query }]
-                    }
-                ]
-            })
+        const payload = JSON.stringify({
+            contents: [
+                {
+                    role: 'user',
+                    parts: [{ text: prompt || query || '' }]
+                }
+            ]
         });
 
-        if (!response.ok) {
-            const errData = await response.text();
-            return res.status(response.status).json({ error: errData });
+        let lastStatus = 503;
+        let lastErrText = '';
+
+        for (const model of GEMINI_FALLBACK_MODELS) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: payload
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                return res.status(200).json({ text: text || '', model });
+            }
+
+            lastStatus = response.status;
+            lastErrText = await response.text();
+            if (!RETRYABLE_STATUSES.has(response.status)) {
+                break;
+            }
         }
 
-        const data = await response.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        return res.status(200).json({ text: text || '' });
+        return res.status(lastStatus).json({ error: extractFriendlyGeminiError(lastStatus, lastErrText) });
     } catch (e) {
         return res.status(500).json({ error: e.message });
     }

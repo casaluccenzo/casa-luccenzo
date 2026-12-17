@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Centro de Control en Vivo — Casa Lucenzo</title>
+    <link rel="icon" type="image/png" href="/img/logo-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://xttpaqokeyywjaajvjyu.supabase.co" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/variables.css?v=__APP_VERSION__">
+    <link rel="stylesheet" href="/css/components.css?v=__APP_VERSION__">
+    <script src="/js/server-clock.js?v=__APP_VERSION__"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+</head>
+<body class="cc-fs-body">
+    <div class="cc-fs-ambient" aria-hidden="true">
+        <span class="cc-fs-orb cc-fs-orb-gold"></span>
+        <span class="cc-fs-orb cc-fs-orb-green"></span>
+        <span class="cc-fs-grid-bg"></span>
+    </div>
+
+    <header class="cc-fs-topbar">
+        <div class="cc-fs-brand">
+            <img src="/img/logo-192.png" alt="Casa Lucenzo" class="cc-fs-logo">
+            <div>
+                <h1 class="cc-fs-title">Centro de Control</h1>
+                <div class="cc-fs-subtitle">Casa Lucenzo · Monitoreo en vivo (Solo Admin)</div>
+            </div>
+        </div>
+
+        <div class="cc-fs-actions">
+            <button type="button" id="cc-fs-auto-btn" class="cc-fs-btn active" title="Activar o pausar actualización automática cada 60 segundos">
+                <i class="fa-solid fa-bolt"></i>
+                <span id="cc-fs-auto-label">Auto 60s</span>
+            </button>
+            <button type="button" id="cc-fs-refresh-btn" class="cc-fs-btn" title="Actualizar métricas ahora">
+                <i class="fa-solid fa-rotate"></i>
+                <span>Actualizar</span>
+            </button>
+            <button type="button" id="cc-fs-ai-toggle" class="cc-fs-btn gold" title="Abrir chat con Asistencia IA">
+                <i class="fa-solid fa-robot"></i>
+                <span>Asistente IA</span>
+            </button>
+            <button type="button" id="cc-fs-fullscreen-btn" class="cc-fs-btn" title="Alternar pantalla completa">
+                <i class="fa-solid fa-expand"></i>
+                <span class="cc-fs-hide-sm">Pantalla completa</span>
+            </button>
+            <a href="/sistema/" class="cc-fs-btn" title="Volver al sistema POS">
+                <i class="fa-solid fa-arrow-left"></i>
+                <span class="cc-fs-hide-sm">POS</span>
+            </a>
+            <button type="button" id="cc-fs-logout-btn" class="cc-fs-btn danger hidden" title="Cerrar sesión">
+                <i class="fa-solid fa-right-from-bracket"></i>
+            </button>
+        </div>
+
+        <div class="cc-fs-progress-track" aria-hidden="true">
+            <div id="cc-fs-progress-bar" class="cc-fs-progress-bar"></div>
+        </div>
+    </header>
+
+    <main class="cc-fs-main">
+        <!-- Pantalla de acceso solo para Administrador -->
+        <section id="cc-fs-auth-view" class="cc-fs-auth-wrap hidden">
+            <div class="cc-fs-auth-card">
+                <div class="cc-fs-auth-icon"><i class="fa-solid fa-shield-halved"></i></div>
+                <h2>Acceso exclusivo de Administrador</h2>
+                <p>Inicia sesión con tu cuenta de administrador de Casa Lucenzo para ver el estado en vivo de Supabase, Vercel, GitHub, Telegram y la Asistencia IA.</p>
+                <form id="cc-fs-login-form" class="cc-fs-auth-form">
+                    <label>
+                        <span>Usuario o correo</span>
+                        <input type="text" id="cc-fs-username" autocomplete="username" placeholder="admin" required>
+                    </label>
+                    <label>
+                        <span>Contraseña</span>
+                        <input type="password" id="cc-fs-password" autocomplete="current-password" placeholder="••••••••" required>
+                    </label>
+                    <div id="cc-fs-auth-error" class="cc-fs-auth-error hidden"></div>
+                    <button type="submit" id="cc-fs-login-submit" class="cc-fs-submit-btn">
+                        <i class="fa-solid fa-right-to-bracket"></i> Entrar al Centro de Control
+                    </button>
+                </form>
+                <a href="/sistema/" class="cc-fs-auth-back">← Volver al inicio de sesión del POS</a>
+            </div>
+        </section>
+
+        <!-- Dashboard en vivo en pantalla completa -->
+        <section id="cc-fs-dashboard-view" class="cc-fs-dashboard-wrap">
+            <div id="cc-fs-root"></div>
+        </section>
+    </main>
+
+    <!-- Panel deslizable de Asistencia IA en vivo -->
+    <aside id="cc-fs-ai-drawer" class="cc-fs-drawer" aria-hidden="true">
+        <div class="cc-fs-drawer-head">
+            <div class="cc-fs-drawer-title">
+                <i class="fa-solid fa-robot"></i>
+                <div>
+                    <strong>Asistencia IA en Vivo</strong>
+                    <span>Gemini + telemetría real del sistema</span>
+                </div>
+            </div>
+            <button type="button" id="cc-fs-ai-close" class="cc-fs-icon-btn" aria-label="Cerrar asistente">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div id="cc-fs-ai-messages" class="cc-fs-drawer-messages">
+            <div class="cc-fs-msg bot">
+                <div class="cc-fs-msg-bubble">
+                    Hola Gustavo. Tengo a la vista el estado actual de <strong>Supabase, Vercel, GitHub y @CasaLucenzo_Bot</strong>. Pregúntame lo que necesites o toca cualquier botón de diagnóstico en el panel.
+                </div>
+            </div>
+        </div>
+
+        <div class="cc-fs-drawer-footer">
+            <a href="https://antigravity.google.com" target="_blank" rel="noopener" class="cc-fs-agy-link">
+                <i class="fa-solid fa-satellite-dish"></i> Abrir Antigravity Remote Control
+            </a>
+            <form id="cc-fs-ai-form" class="cc-fs-ai-form">
+                <input type="text" id="cc-fs-ai-input" placeholder="Pregunta sobre ventas, stock, Vercel o Supabase…" autocomplete="off" required>
+                <button type="submit" id="cc-fs-ai-send" aria-label="Enviar consulta">
+                    <i class="fa-solid fa-paper-plane"></i>
+                </button>
+            </form>
+        </div>
+    </aside>
+    <div id="cc-fs-drawer-backdrop" class="cc-fs-backdrop" aria-hidden="true"></div>
+
+    <script src="/js/storage.js?v=__APP_VERSION__"></script>
+    <script src="/js/supabase.js?v=__APP_VERSION__"></script>
+    <script src="/js/ui/shared.js?v=__APP_VERSION__"></script>
+    <script src="/js/ui/centro-control.js?v=__APP_VERSION__"></script>
+    <script src="/js/centro-control-page.js?v=__APP_VERSION__"></script>
+</body>
+</html>

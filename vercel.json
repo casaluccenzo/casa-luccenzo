@@ -13,6 +13,10 @@
     { "source": "/personal", "destination": "/sistema/", "permanent": false },
     { "source": "/personal/", "destination": "/sistema/", "permanent": false }
   ],
+  "rewrites": [
+    { "source": "/centro-control", "destination": "/sistema/centro-control.html" },
+    { "source": "/centro-control/", "destination": "/sistema/centro-control.html" }
+  ],
   "crons": [
     {
       "path": "/api/keepalive",
@@ -59,6 +63,14 @@
     },
     {
       "source": "/sistema/index.html",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/sistema/centro-control.html",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/centro-control",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {

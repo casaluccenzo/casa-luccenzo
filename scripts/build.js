@@ -112,7 +112,7 @@ if (brand) {
                     .filter(f => f.endsWith('.js') && !f.split(path.sep).includes('vendor'))
                     .map(f => path.join('js', f))
                 : [];
-            const textFiles = ['index.html', 'pedido.html', 'qr-mesa.html', path.join('sistema', 'index.html'), ...jsFiles];
+            const textFiles = ['index.html', 'pedido.html', 'qr-mesa.html', path.join('sistema', 'index.html'), path.join('sistema', 'centro-control.html'), ...jsFiles];
             for (const rel of textFiles) {
                 const p = path.join(destDir, rel);
                 if (!fs.existsSync(p)) continue;

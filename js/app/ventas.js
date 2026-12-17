@@ -23,7 +23,7 @@ async function canChangeInvoicedAccount(timestamp, action) {
         // (cobrada sin conexión), basta con sacarla de la cola.
         if (pending) {
             PendingInvoices.remove(timestamp);
-            return true;
+            return 'voided'; // la factura en cola ya no saldrá
         }
         const isPaid = salesLog.some(s => s.timestamp === timestamp && /\(Pagado/.test(s.name));
         if (isPaid) {
@@ -35,7 +35,7 @@ async function canChangeInvoicedAccount(timestamp, action) {
     const invoice = await window.SupabaseManager.fetchInvoiceForSale(timestamp);
     if (!invoice || invoice.status === 'anulada') {
         PendingInvoices.remove(timestamp);
-        return true;
+        return pending ? 'voided' : true; // si estaba en cola, ya no saldrá
     }
     const num = window.InvoiceRenderer ? window.InvoiceRenderer.pad5(invoice.number) : invoice.number;
     if (!confirm(`Esta cuenta tiene la Factura N° ${num}.\n\nPara ${action}la, esa factura queda ANULADA (se guarda con su número, que no se vuelve a usar)${action === 'modificar' ? ' y al cobrar de nuevo sale otra factura con el siguiente número' : ''}.\n\nSi el cliente solo pide algo más, mejor cancele y use "El cliente pide más" en la factura.\n\n¿Anular la Factura N° ${num} y continuar?`)) {
@@ -50,7 +50,8 @@ async function canChangeInvoicedAccount(timestamp, action) {
     PendingInvoices.remove(timestamp);
     logActivity("Anulación Factura", `Factura N° ${num} anulada (${reason.toLowerCase()}) - cuenta del horario ${new Date(timestamp).toLocaleTimeString()}`);
     window.UIManager.showToast(`🚫 Factura N° ${num} anulada.`, "fa-solid fa-ban");
-    return true;
+    // Verdadero igual que antes, pero avisa que la factura sí se anuló.
+    return 'voided';
 }
 
 /**
@@ -347,7 +348,8 @@ async function handleEditSale(timestamp) {
     // Evitar cambios de pestaña mientras se verifica una factura vigente.
     openSaleBusy = true;
     try {
-        if (!(await canChangeInvoicedAccount(timestamp, 'modificar'))) return;
+        const invoiceCheck = await canChangeInvoicedAccount(timestamp, 'modificar');
+        if (!invoiceCheck) return;
 
         triggerHaptic(15);
 
@@ -400,6 +402,7 @@ async function handleEditSale(timestamp) {
         drafted.items = cartReconstructed;
         drafted.editingTimestamp = timestamp;
         drafted.editingSales = matchingSales;
+        drafted.invoiceVoided = invoiceCheck === 'voided';
         const previous = activeOpenSale();
         if (previous && !previous.items.length && !previous.clientName && !previous.editingTimestamp) {
             openSales = openSales.filter(s => s.id !== previous.id);

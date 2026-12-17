@@ -1449,6 +1449,7 @@ input:checked + .slider:before {
 .open-sales-head > strong { color: var(--color-gold); }
 .open-sales-count { margin-left: .2rem; font-size: .85em; }
 .open-sales-sync { color: var(--color-gold); font-size: .78rem; }
+.open-sales-local { color: var(--color-text-muted, #94a3b8); font-size: .72rem; }
 .open-sales-actions button, .open-sale-tab {
     border: 1px solid rgba(201, 162, 74, .45);
     background: rgba(201, 162, 74, .06);

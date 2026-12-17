@@ -787,8 +787,8 @@ async function closeDayAndResetLogs() {
     closeDayAndResetLogs._inProgress = true;
 
     try {
-        if (typeof flushOpenSaleMovements === 'function' && await flushOpenSaleMovements()) {
-            window.UIManager.showToast('Hay movimientos de inventario pendientes. Recupera la conexión antes del cierre.', 'fa-solid fa-triangle-exclamation');
+        if (typeof flushOpenSaleMovements === 'function' && await flushOpenSaleMovements()
+            && !resolvePendingOpenSaleMovementsForClose()) {
             return false;
         }
         // Ventas hechas sin conexión que aún no llegan al servidor: si se

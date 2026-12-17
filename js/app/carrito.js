@@ -169,20 +169,52 @@ function commitOpenSaleChanges() {
 
 // Reutiliza el cliente Supabase autenticado del POS, sin cambiar credenciales
 // o permisos. La resolución de conflictos ignora duplicados (append-only).
+// Devuelve 'ok', 'offline' (sin red: se reintenta igual) o 'rejected' (el
+// servidor respondió con un error: cuenta como intento fallido).
 async function sendOpenSaleMovement(api, move) {
     const db = api.getClient?.();
-    if (!db) return false;
+    if (!db) return 'offline';
     try {
         const { error } = await db.from('stock_movements').upsert({
             id: move.id, product_id: move.productId, delta: move.delta, type: move.type,
             source_uuid: move.sourceUuid, device_id: move.deviceId, created_at: move.createdAt
         }, { onConflict: 'id', ignoreDuplicates: true });
         if (error) throw error;
-        return true;
+        return 'ok';
     } catch (error) {
         console.warn('Movimiento pendiente de inventario; se reintentará', error);
-        return false;
+        const message = String(error?.message || error || '');
+        const isNetwork = navigator.onLine === false || /fetch|network|timeout|abort/i.test(message);
+        move.lastError = message.slice(0, 160) || 'Error desconocido';
+        if (isNetwork) return 'offline';
+        move.attempts = (move.attempts || 0) + 1;
+        return 'rejected';
     }
+}
+
+// Un movimiento que el servidor rechaza siempre (producto borrado, permiso,
+// dato inválido) no puede trabar la cola ni el cierre: tras estos intentos se
+// aparta a un registro local, se anota en la actividad y la cola sigue.
+const OPEN_SALE_MOVEMENT_MAX_REJECTIONS = 5;
+const OPEN_SALE_DISCARDED_KEY = 'casa_lucenzo_open_sales_discarded_movements';
+
+function setAsideOpenSaleMovements(moves, reason) {
+    if (!moves.length) return;
+    try {
+        const prev = JSON.parse(localStorage.getItem(OPEN_SALE_DISCARDED_KEY) || '[]');
+        const kept = (Array.isArray(prev) ? prev : []).concat(moves.map(m => ({ ...m, discardedAt: new Date().toISOString(), reason })));
+        localStorage.setItem(OPEN_SALE_DISCARDED_KEY, JSON.stringify(kept.slice(-200)));
+    } catch (e) { console.error('No se pudo guardar el registro de movimientos apartados', e); }
+    const ids = new Set(moves.map(m => m.id));
+    pendingOpenSaleMovements = pendingOpenSaleMovements.filter(m => !ids.has(m.id));
+    const detail = moves.map(m => {
+        const p = typeof products !== 'undefined' && products.find(x => x.id === m.productId);
+        return (p ? p.name : m.productId) + ' ' + (m.delta > 0 ? '+' : '') + m.delta;
+    }).join(', ');
+    if (typeof logActivity === 'function') {
+        logActivity('Inventario sin sincronizar', moves.length + ' movimiento(s) de stock apartados (' + reason + '): ' + detail + '. Revisa esa vitrina.');
+    }
+    saveOpenSales();
 }
 
 async function flushOpenSaleMovements() {
@@ -192,11 +224,19 @@ async function flushOpenSaleMovements() {
         return pendingOpenSaleMovements.length;
     }
     openSaleMovementFlush = (async () => {
-        while (pendingOpenSaleMovements.length) {
-            const move = pendingOpenSaleMovements[0];
-            if (!await sendOpenSaleMovement(api, move)) break;
-            pendingOpenSaleMovements.shift();
+        // Se recorre toda la cola: un movimiento fallido ya no frena a los demás.
+        for (const move of [...pendingOpenSaleMovements]) {
+            const result = await sendOpenSaleMovement(api, move);
+            if (result === 'offline') break;
+            if (result === 'ok') {
+                pendingOpenSaleMovements = pendingOpenSaleMovements.filter(m => m.id !== move.id);
+            }
             if (!saveOpenSales()) break;
+        }
+        const poisoned = pendingOpenSaleMovements.filter(m => (m.attempts || 0) >= OPEN_SALE_MOVEMENT_MAX_REJECTIONS);
+        if (poisoned.length) {
+            setAsideOpenSaleMovements(poisoned, 'el servidor los rechazó ' + OPEN_SALE_MOVEMENT_MAX_REJECTIONS + ' veces: ' + (poisoned[0].lastError || ''));
+            window.UIManager.showToast('Hay ' + poisoned.length + ' movimiento(s) de stock que el servidor no aceptó. Se apartaron para no trabar la caja; revisa esa vitrina.', 'fa-solid fa-triangle-exclamation', 8000);
         }
         return pendingOpenSaleMovements.length;
     })();
@@ -206,6 +246,25 @@ async function flushOpenSaleMovements() {
         openSaleMovementFlush = null;
         if (typeof renderOpenSalesBar === 'function') renderOpenSalesBar();
     }
+}
+
+/**
+ * Salida manual para el cierre: si quedan movimientos sin enviar (sin
+ * internet o servidor caído), se pregunta si cerrar igual. Si se acepta, se
+ * apartan al registro local y se anotan en la actividad.
+ * @returns {boolean} true si se puede seguir con el cierre
+ */
+function resolvePendingOpenSaleMovementsForClose() {
+    const pending = pendingOpenSaleMovements.length;
+    if (!pending) return true;
+    const lastError = pendingOpenSaleMovements.find(m => m.lastError)?.lastError;
+    const ok = confirm('Hay ' + pending + ' movimiento(s) de inventario que no llegaron al servidor'
+        + (lastError ? ' (último error: ' + lastError + ')' : ' (sin conexión)') + '.\n\n'
+        + 'Si cierras igual, se apartan y el stock de esos productos puede quedar desfasado en las otras cajas: revísalo con "Cargar pasteles".\n\n'
+        + '¿Cerrar la jornada de todas formas?');
+    if (!ok) return false;
+    setAsideOpenSaleMovements([...pendingOpenSaleMovements], 'cierre de jornada sin poder enviarlos');
+    return true;
 }
 
 // Solo las cuentas con productos o correcciones pendientes impiden cerrar.
@@ -658,13 +717,51 @@ function handleRemoveFromCart(cartKey) {
 }
 
 /**
+ * Cierra una pestaña de corrección sin tocar la cuenta original: solo devuelve
+ * (o vuelve a descontar) la diferencia entre lo que hay en la pestaña y lo que
+ * tenía la cuenta, porque esa cuenta ya descontó su stock al venderse.
+ * @param {object} sale Pestaña con editingTimestamp/editingSales
+ */
+function discardOpenSaleCorrection(sale) {
+    const original = new Map();
+    (sale.editingSales || []).forEach(s => original.set(s.productId, (original.get(s.productId) || 0) + 1));
+    const now = new Map();
+    sale.items.forEach(i => now.set(i.productId, (now.get(i.productId) || 0) + i.quantity));
+    const ids = new Set([...original.keys(), ...now.keys()]);
+    ids.forEach(id => {
+        const product = products.find(p => p.id === id);
+        if (!product) return; // delivery, extras: no hay vitrina
+        const back = (now.get(id) || 0) - (original.get(id) || 0);
+        if (!back) return;
+        product.stock = availableOpenSaleStock(product) + back;
+        queueOpenSaleMovement(product, back, back > 0 ? 'sale_return' : 'sale');
+    });
+    window.StorageManager.saveProducts(products);
+    finishOpenSale();
+    void flushOpenSaleMovements();
+    repaintOpenSale();
+    window.UIManager.showToast('Cambios descartados. La cuenta quedó como estaba.', 'fa-solid fa-rotate-left');
+}
+
+/**
  * Empty the current cart, returning all items back to vitrina stock
  */
 async function handleClearCart() {
     if (cartOperationLocked()) return;
     const sale = activeOpenSale();
     if (!sale) return;
-    if (!confirm('¿Cancelar la cuenta "' + openSaleLabel(sale) + '"? Sus productos volverán a la vitrina. Las demás cuentas no se modificarán.')) return;
+    // En una pestaña de corrección, "Descartar cambios" deja la cuenta original
+    // como estaba (no la anula). Solo si su factura ya se anuló al abrir la
+    // corrección no puede quedar igual, y se ofrece anularla completa.
+    if (sale.editingTimestamp && !sale.invoiceVoided) {
+        if (!confirm('¿Descartar los cambios de "' + openSaleLabel(sale) + '"?\n\nLa cuenta queda como estaba antes de modificarla (NO se anula) y lo que agregaste o quitaste vuelve a la vitrina.')) return;
+        discardOpenSaleCorrection(sale);
+        return;
+    }
+    const question = sale.editingTimestamp
+        ? '¿ANULAR la cuenta "' + openSaleLabel(sale) + '"?\n\nSu factura ya se anuló al abrir la corrección, así que no puede quedar como estaba. Aceptar anula la cuenta completa y sus productos vuelven a la vitrina.\n\nSi solo quieres corregirla, pulsa Cancelar y cóbrala de nuevo.'
+        : '¿Cancelar la cuenta "' + openSaleLabel(sale) + '"? Sus productos volverán a la vitrina. Las demás cuentas no se modificarán.';
+    if (!confirm(question)) return;
     openSaleBusy = true;
     try {
         // La corrección de una cuenta ya registrada debe confirmar su anulación

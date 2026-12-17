@@ -121,6 +121,8 @@ function setup(local = storage(), session = storage(), opts = {}) {
     assert.equal(oldLocal.getItem('casa_lucenzo_current_cart'), null);
     assert.equal(old.movements.length, 0);
     old.ctx.window.SupabaseManager.voidSalesByTimestamp = async () => false;
+    // Con la factura ya anulada, la única salida sin cobrar es anular la cuenta.
+    old.run('activeOpenSale().invoiceVoided = true');
     await old.run('handleClearCart()');
     assert.equal(old.run('currentCart[0].quantity'), 2, 'anulación fallida conserva la cuenta y el stock');
     assert.equal(old.movements.length, 0);
@@ -160,5 +162,69 @@ function setup(local = storage(), session = storage(), opts = {}) {
     assert.equal(requests[1].id, moveId);
     assert.equal(requests[2].delta, 1);
     assert.equal(setup(restored.local).run('pendingOpenSaleMovements.length'), 0);
+
+    // Descartar cambios de una corrección: la cuenta original queda intacta
+    // (no se anula) y solo vuelve a la vitrina la diferencia agregada.
+    const edit = setup(storage(), storage(), { remote: true });
+    let voided = 0;
+    edit.ctx.window.SupabaseManager.voidSalesByTimestamp = async () => { voided++; return true; };
+    edit.run(`
+        salesLog = [
+            { timestamp: '2026-12-17T11:00:00Z', productId: 'queso', name: 'Queso [Luis] (Pagado - Efectivo)', price: 2 },
+            { timestamp: '2026-12-17T11:00:00Z', productId: 'queso', name: 'Queso [Luis] (Pagado - Efectivo)', price: 2 }
+        ];
+        products[1].stock = 3;
+        const fix = newOpenSale('Luis', true);
+        fix.items = [{ productId: 'queso', name: 'Queso', price: 2, quantity: 2 }];
+        fix.editingTimestamp = '2026-12-17T11:00:00Z';
+        fix.editingSales = salesLog.slice();
+        openSales.push(fix); selectOpenSale(fix);
+        handleAddToCart('queso');
+    `);
+    assert.equal(edit.run('products[1].stock'), 2);
+    let asked = '';
+    edit.ctx.confirm = q => { asked = q; return true; };
+    await edit.run('handleClearCart()');
+    assert.match(asked, /NO se anula/);
+    assert.equal(voided, 0, 'descartar cambios no anula la cuenta original');
+    assert.equal(edit.run('salesLog.length'), 2, 'la cuenta original sigue en el historial');
+    assert.equal(edit.run('products[1].stock'), 3, 'solo vuelve la unidad agregada en la corrección');
+    assert.equal(edit.movements.at(-1).delta, 1);
+    assert.equal(edit.movements.at(-1).type, 'sale_return');
+    assert.equal(edit.run('openSales.some(s => s.editingTimestamp)'), false);
+
+    // Un movimiento que el servidor rechaza siempre no traba la cola: los demás
+    // se envían y, tras varios rechazos, se aparta y queda anotado.
+    const poison = setup(storage(), storage(), { remote: true });
+    const sent = [];
+    poison.ctx.window.SupabaseManager.getClient = () => ({ from: () => ({ upsert: async move => {
+        if (move.product_id === 'pollo') return { error: { code: '23503', message: 'violates foreign key constraint' } };
+        sent.push(move.id); return { error: null };
+    } }) });
+    poison.run('handleAddToCart("pollo"); handleAddToCart("queso")');
+    await poison.run('flushOpenSaleMovements()'); // el envío que ya estaba en curso
+    assert.equal(await poison.run('flushOpenSaleMovements()'), 1, 'el queso sale aunque el pollo falle');
+    assert.equal(sent.length, 1);
+    for (let i = 0; i < 2; i++) await poison.run('flushOpenSaleMovements()');
+    assert.equal(poison.run('pendingOpenSaleMovements.length'), 1);
+    assert.equal(await poison.run('flushOpenSaleMovements()'), 0, 'al quinto rechazo se aparta');
+    const apartados = JSON.parse(poison.local.getItem('casa_lucenzo_open_sales_discarded_movements'));
+    assert.equal(apartados.length, 1);
+    assert.equal(apartados[0].productId, 'pollo');
+    assert.ok(poison.toasts.some(t => /no aceptó/.test(t)));
+
+    // Sin internet los movimientos NO se apartan solos (se reintentan), pero el
+    // cierre ofrece una salida manual con confirmación.
+    const stuck = setup(storage(), storage(), { remote: true });
+    stuck.ctx.window.SupabaseManager.getClient = () => ({ from: () => ({ upsert: async () => { throw new TypeError('Failed to fetch'); } }) });
+    stuck.run('handleAddToCart("pollo")');
+    for (let i = 0; i < 8; i++) await stuck.run('flushOpenSaleMovements()');
+    assert.equal(stuck.run('pendingOpenSaleMovements.length'), 1, 'un corte de red no descarta nada');
+    stuck.ctx.confirm = () => false;
+    assert.equal(stuck.run('resolvePendingOpenSaleMovementsForClose()'), false);
+    assert.equal(stuck.run('pendingOpenSaleMovements.length'), 1);
+    stuck.ctx.confirm = () => true;
+    assert.equal(stuck.run('resolvePendingOpenSaleMovementsForClose()'), true);
+    assert.equal(stuck.run('pendingOpenSaleMovements.length'), 0);
     console.log('open-sales.test.js OK');
 })().catch(error => { console.error(error); process.exit(1); });

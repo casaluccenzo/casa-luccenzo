@@ -102,6 +102,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     costInsumos = window.StorageManager.loadCostInsumos();
     
+    // Cuentas que quedaron abiertas en la v1.0.103 (pestañas): vuelven al
+    // carrito único. Ver rescueV103OpenSales en js/app/carrito.js.
+    const v103Rescue = rescueV103OpenSales();
+    if (v103Rescue && v103Rescue.cancelled.length) {
+        setTimeout(() => alert('Se volvió a la caja de antes (una sola cuenta a la vez).\n\n'
+            + (v103Rescue.kept ? 'La cuenta "' + v103Rescue.kept + '" sigue en la caja.\n\n' : '')
+            + 'Estas cuentas en preparación se cancelaron y sus productos volvieron a la vitrina. Vuelve a cargarlas si hace falta:\n- '
+            + v103Rescue.cancelled.join('\n- ')), 1500);
+    }
+    setTimeout(() => { void flushV103PendingMoves(); }, 8000);
+    window.addEventListener('online', () => { void flushV103PendingMoves(); });
+
     // Load active cart if stored
     const savedCart = localStorage.getItem('casa_lucenzo_current_cart');
     if (savedCart) {

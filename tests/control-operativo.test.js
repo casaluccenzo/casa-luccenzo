@@ -21,6 +21,30 @@ const ctx = vm.createContext({
 });
 vm.runInContext(fs.readFileSync(__dirname + '/../js/app/fiados-pedidos.js', 'utf8'), ctx);
 (async () => {
+    {
+        const ing = { id: 'molida', name: 'Molida', stock: 0, count_pending: true };
+        const pantry = vm.createContext({
+            ingredients: [ing], prompt: () => '0', confirm: () => true,
+            window: {
+                SupabaseManager: { operacionCaja: async () => null },
+                StorageManager: { saveIngredients() {} },
+                UIManager: { showToast() {}, renderIngredientsPantry() {} }
+            }
+        });
+        vm.runInContext(fs.readFileSync(__dirname + '/../js/app/fiados-pedidos.js', 'utf8'), pantry);
+        await pantry.addIngredientStock('molida', true);
+        assert.equal(ing.count_pending, true);
+        pantry.window.SupabaseManager.operacionCaja = async (fn, args) => {
+            assert.equal(fn, 'cl_first_ingredient_count');
+            return args.p_weight;
+        };
+        await pantry.addIngredientStock('molida', true);
+        assert.equal(ing.count_pending, false);
+        assert.equal(ing.stock, 0);
+        pantry.prompt = () => '5';
+        await pantry.addIngredientStock('molida', true);
+        assert.equal(ing.stock, 0);
+    }
     assert.equal(ctx.cantidadLocal('2,50'), 2.5);
     const similar = [{ clientName: 'José Díaz', uuid: 'a' }, { clientName: 'JOSÉ DÍAZ', uuid: 'b' }];
     assert.equal(ctx.matchingDebts(' José   Díaz ', similar).length, 2);

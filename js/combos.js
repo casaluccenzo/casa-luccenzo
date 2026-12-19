@@ -3,7 +3,7 @@
 // Lo usan la caja (sistema/index.html) y el menú web (index.html, pedido.html),
 // así que no depende de nada más. La promo solo aplica a productos que ya
 // tienen precio fijo en Bs (products.price_bs, que pone Gustavo a mano).
-(function (root) {
+(function (/** @type {any} */ root) {
     // Martes y miércoles el pastel cuesta Bs 2.000, pero SOLO dentro de un
     // combo. El pastel suelto se cobra siempre a su precio fijo (Bs 2.200).
     const PROMO = { category: 'pastelitos', days: [2, 3], priceBs: 2000, label: 'martes y miércoles' };

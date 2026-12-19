@@ -1,3 +1,4 @@
+// @ts-check
 // Fiados (cuentas por cobrar), pedidos en línea y stock de insumos.
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -24,14 +25,14 @@ function matchingDebts(name, list) {
 }
 
 function toggleCreditProfile() {
-    const choice = document.getElementById('debt-existing').value;
+    const choice = /** @type {HTMLSelectElement} */ (document.getElementById('debt-existing')).value;
     const profile = document.getElementById('credit-profile');
     if (profile) profile.hidden = Boolean(choice && choice !== '__new');
 }
 
 function refreshDebtChoices() {
-    const field = document.getElementById('debt-client-name');
-    const select = document.getElementById('debt-existing');
+    const field = /** @type {HTMLInputElement} */ (document.getElementById('debt-client-name'));
+    const select = /** @type {HTMLSelectElement} */ (document.getElementById('debt-existing'));
     const matches = matchingDebts(field.value, debts);
     select.replaceChildren(new window.Option('Elige la cuenta para sumar el crédito', ''));
     for (const debt of matches) {
@@ -44,12 +45,13 @@ function refreshDebtChoices() {
     toggleCreditProfile();
 }
 
+let _addDebtSaving = false;
 async function addDebt(e) {
     e.preventDefault();
 
-    const nameInput = document.getElementById('debt-client-name');
-    const amountInput = document.getElementById('debt-amount');
-    const descInput = document.getElementById('debt-desc');
+    const nameInput = /** @type {HTMLInputElement} */ (document.getElementById('debt-client-name'));
+    const amountInput = /** @type {HTMLInputElement} */ (document.getElementById('debt-amount'));
+    const descInput = /** @type {HTMLInputElement} */ (document.getElementById('debt-desc'));
 
     let name = nameInput.value.trim().replace(/\s+/g, ' ');
     const amount = cantidadLocal(amountInput.value);
@@ -59,7 +61,7 @@ async function addDebt(e) {
 
     triggerHaptic(15);
 
-    const select = document.getElementById('debt-existing');
+    const select = /** @type {HTMLSelectElement} */ (document.getElementById('debt-existing'));
     const matches = matchingDebts(name, debts);
     const previo = matches.find(d => d.uuid === select.value);
     if (!previo && select.value !== '__new' && (matches.length || select.value)) {
@@ -99,13 +101,13 @@ async function addDebt(e) {
         targetDebtObj = newDebt;
     }
 
-    if (addDebt.guardando) return;
-    addDebt.guardando = true;
+    if (_addDebtSaving) return;
+    _addDebtSaving = true;
     try {
         if (window.SupabaseManager.isConfigured()) {
             const profile = previo ? null : {
-                document: document.getElementById('credit-document').value.trim().toUpperCase().replace(/[ .-]/g, ''),
-                phone: document.getElementById('credit-phone').value.trim().replace(/[ ()-]/g, '')
+                document: /** @type {HTMLInputElement} */ (document.getElementById('credit-document')).value.trim().toUpperCase().replace(/[ .-]/g, ''),
+                phone: /** @type {HTMLInputElement} */ (document.getElementById('credit-phone')).value.trim().replace(/[ ()-]/g, '')
             };
             if (profile?.document && !/^[VEJPGC][0-9]{5,12}$/.test(profile.document)) {
                 return window.UIManager.showToast('Revisa la letra y el número de la cédula o RIF.');
@@ -122,12 +124,12 @@ async function addDebt(e) {
         debts.push(targetDebtObj);
         window.StorageManager.saveDebts(debts);
     } finally {
-        addDebt.guardando = false;
+        _addDebtSaving = false;
     }
 
     window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
 
-    document.getElementById('add-debt-form').reset();
+    /** @type {HTMLFormElement} */ (document.getElementById('add-debt-form')).reset();
     refreshDebtChoices();
     window.UIManager.showToast(`📝 Cuenta de "${name}" actualizada.`, "fa-solid fa-book");
 }

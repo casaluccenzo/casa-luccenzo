@@ -67,11 +67,17 @@ interface Window {
     handleQuickCheckout?: () => any;
     handleEditSale?: (...args: any[]) => any;
     startExtraInvoiceAccount?: (label: string) => any;
+    handleCleanOfflineCache?: () => Promise<void>;
+    handlePINInput?: (pin: string) => Promise<boolean>;
 }
 
-declare let currentRole: string | null;
-declare let currentCart: any[];
 declare function waitPendingSaleWrite(ts: any): Promise<any>;
+declare function groupSalesByPaymentMethod(sales: any[]): any;
+declare function deleteExpense(...args: any[]): any;
+declare function loadAndRenderAdminStats(...args: any[]): any;
+declare function logActivity(action: string, details?: string): any;
+declare function requireOnline(label?: string): boolean;
+declare function requireSupervisor(label?: string): Promise<boolean>;
 declare function escapeHtml(str: any): string;
 declare function showToast(msg: string, icon?: string, duration?: number): void;
 declare function showPosReceiptModal(opts: any): void;

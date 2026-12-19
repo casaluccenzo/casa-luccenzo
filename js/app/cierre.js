@@ -1,3 +1,4 @@
+// @ts-check
 // Cierre de turno/jornada, reporte por WhatsApp e historial de reportes PDF.
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -36,7 +37,7 @@ let closeReviewRun = 0;
 async function checkCloseInvoices(finalCheck) {
     const run = ++closeReviewRun;
     const box = document.getElementById('close-invoice-review');
-    const ack = document.getElementById('close-invoice-ack');
+    const ack = /** @type {HTMLInputElement} */ (document.getElementById('close-invoice-ack'));
     const message = document.getElementById('close-invoice-message');
     const label = ack.parentElement;
     if (!finalCheck) {
@@ -250,7 +251,7 @@ window.refreshClientesView = () => window.UIManager.renderClientesView(salesLog,
 function setDayCloseModalShift(shift) {
     closeReviewRun++;
     document.getElementById('close-invoice-review').hidden = true;
-    document.getElementById('close-invoice-ack').checked = false;
+    /** @type {HTMLInputElement} */ (document.getElementById('close-invoice-ack')).checked = false;
     const title = document.querySelector('#day-close-modal .modal-header h3');
     const confirmBtn = document.getElementById('btn-cierre-dia-confirm');
     const info = shift ? SHIFT_INFO[shift] : null;
@@ -585,7 +586,7 @@ async function openReportHistoryModal() {
     body.querySelectorAll('.btn-report-pdf').forEach(btn => {
         btn.addEventListener('click', (e) => {
             triggerHaptic(15);
-            openDayReportPdf(e.currentTarget.dataset.date);
+            openDayReportPdf(/** @type {HTMLElement} */ (e.currentTarget).dataset.date);
         });
     });
 
@@ -593,13 +594,13 @@ async function openReportHistoryModal() {
         btn.addEventListener('click', (e) => {
             triggerHaptic(15);
             if (!requireOnline('Ver el corte de turno')) return;
-            openDayReportPdf(e.currentTarget.dataset.date, 'manana');
+            openDayReportPdf(/** @type {HTMLElement} */ (e.currentTarget).dataset.date, 'manana');
         });
     });
 
-    body.querySelectorAll('.btn-report-pdf-regen').forEach(btn => {
+    body.querySelectorAll('.btn-report-pdf-regen').forEach(/** @param {any} btn */ btn => {
         btn.addEventListener('click', async (e) => {
-            const dateStr = e.currentTarget.dataset.date;
+            const dateStr = /** @type {HTMLElement} */ (e.currentTarget).dataset.date;
             triggerHaptic(15);
             if (!requireOnline('Generar el PDF del día')) return;
             btn.disabled = true;
@@ -613,7 +614,7 @@ async function openReportHistoryModal() {
     // Bind view buttons
     body.querySelectorAll('.btn-report-view').forEach(btn => {
         btn.addEventListener('click', async (e) => {
-            const dateStr = e.currentTarget.dataset.date;
+            const dateStr = /** @type {HTMLElement} */ (e.currentTarget).dataset.date;
             const formattedDate = formatReportDateStr(dateStr);
             triggerHaptic(15);
             if (!requireOnline('Ver el reporte de un día anterior')) return;
@@ -636,7 +637,7 @@ async function openReportHistoryModal() {
     // Bind WhatsApp buttons
     body.querySelectorAll('.btn-report-whatsapp').forEach(btn => {
         btn.addEventListener('click', async (e) => {
-            const dateStr = e.currentTarget.dataset.date;
+            const dateStr = /** @type {HTMLElement} */ (e.currentTarget).dataset.date;
             const formattedDate = formatReportDateStr(dateStr);
             triggerHaptic(15);
             if (!requireOnline('Enviar el reporte por WhatsApp')) return;
@@ -823,16 +824,17 @@ async function showDayReportShareCard(fecha, turno = null) {
 /**
  * Clear daily sales and expenses logs locally and sync to Supabase, and refill vitrina stock to max for tomorrow
  */
+let _closeDayInProgress = false;
 async function closeDayAndResetLogs() {
     // The day close zeroes the register and the vitrina. Running it twice --
     // a double-tap on "confirmar", or two admins closing at once -- files a
     // second close, re-zeroes stock and fires a second WhatsApp report. Same
     // re-entrancy guard as handleCheckoutCart, on a heavier operation.
-    if (closeDayAndResetLogs._inProgress) {
+    if (_closeDayInProgress) {
         window.UIManager.showToast("⏳ El cierre ya se está procesando, esperá un momento.", "fa-solid fa-hourglass-half");
         return;
     }
-    closeDayAndResetLogs._inProgress = true;
+    _closeDayInProgress = true;
 
     try {
         // Ventas hechas sin conexión que aún no llegan al servidor: si se
@@ -859,6 +861,7 @@ async function closeDayAndResetLogs() {
             ? await window.SupabaseManager.cerrarCaja(myDeviceId, review)
             : new Date().toISOString();
         if (!nowStr) {
+            /** @type {Error & { closeNotSaved?: boolean }} */
             const err = new Error('Cierre sin confirmar');
             err.closeNotSaved = true;
             throw err;
@@ -932,6 +935,6 @@ async function closeDayAndResetLogs() {
         window.UIManager.showToast(msg, "fa-solid fa-circle-xmark", 10000);
         return false;
     } finally {
-        closeDayAndResetLogs._inProgress = false;
+        _closeDayInProgress = false;
     }
 }

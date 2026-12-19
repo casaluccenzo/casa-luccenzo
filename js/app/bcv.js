@@ -1,3 +1,4 @@
+// @ts-check
 // Tasa BCV: configuración, cabecera y consulta automática.
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -28,9 +29,9 @@ function saveAndSyncBcvConfig() {
  * without a day close, so the BCV rate stopped tracking today's dollar).
  */
 function updateBcvHeaderDisplay() {
-    const el = document.getElementById('header-bcv-rate-input');
+    const el = /** @type {HTMLInputElement | null} */ (document.getElementById('header-bcv-rate-input'));
     if (!el) return;
-    el.value = bcvRate;
+    el.value = String(bcvRate);
 
     const ageHours = bcvLastFetchTime ? (Date.now() - new Date(bcvLastFetchTime).getTime()) / 3600000 : null;
     const isStale = ageHours === null || ageHours >= 24;
@@ -163,15 +164,15 @@ async function fetchBcvRate(force = false) {
                 saveAndSyncBcvConfig();
                 console.log(`BCV Rate updated: ${prevRate} -> ${bcvRate} Bs.`);
 
-                const bcvRateInput = document.getElementById('pref-bcv-rate');
-                const autoCheckbox = document.getElementById('pref-bcv-auto');
-                const headerBcvInput = document.getElementById('header-bcv-rate-input');
+                const bcvRateInput = /** @type {HTMLInputElement | null} */ (document.getElementById('pref-bcv-rate'));
+                const autoCheckbox = /** @type {HTMLInputElement | null} */ (document.getElementById('pref-bcv-auto'));
+                const headerBcvInput = /** @type {HTMLInputElement | null} */ (document.getElementById('header-bcv-rate-input'));
                 if (bcvRateInput) {
-                    bcvRateInput.value = bcvRate;
+                    bcvRateInput.value = String(bcvRate);
                     bcvRateInput.disabled = true;
                 }
                 if (headerBcvInput) {
-                    headerBcvInput.value = bcvRate;
+                    headerBcvInput.value = String(bcvRate);
                 }
                 if (autoCheckbox) {
                     autoCheckbox.checked = true;

@@ -1,3 +1,4 @@
+// @ts-check
 // Sesión: inicio de sesión, PIN, bloqueo por intentos, roles y dispositivos.
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -426,7 +427,7 @@ async function updateAdminDashboard() {
 
     let previousWeekTotal = null;
     try {
-        const allSales = (typeof StorageManager !== 'undefined' && StorageManager.loadSalesLog) ? StorageManager.loadSalesLog() : [];
+        const allSales = (window.StorageManager && window.StorageManager.loadSalesLog) ? window.StorageManager.loadSalesLog() : [];
         const today = new Date();
         const lastWeek = new Date(today);
         lastWeek.setDate(today.getDate() - 7);

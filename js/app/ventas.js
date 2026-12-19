@@ -1,3 +1,4 @@
+// @ts-check
 // Facturación automática, facturas pendientes y edición/anulación de ventas.
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -181,15 +182,16 @@ async function autoIssueInvoice(timestamp, { quiet = false } = {}) {
 }
 
 /** Reintenta las facturas que quedaron en cola, una por una (en orden de cobro). */
+let _retryInvoicesRunning = false;
 async function retryPendingInvoices() {
-    if (retryPendingInvoices._running || !navigator.onLine) return;
-    retryPendingInvoices._running = true;
+    if (_retryInvoicesRunning || !navigator.onLine) return;
+    _retryInvoicesRunning = true;
     try {
         for (const ts of PendingInvoices.list()) {
             await autoIssueInvoice(ts, { quiet: true });
         }
     } finally {
-        retryPendingInvoices._running = false;
+        _retryInvoicesRunning = false;
     }
 }
 

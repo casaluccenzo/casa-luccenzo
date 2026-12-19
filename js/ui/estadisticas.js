@@ -204,6 +204,7 @@ const SALE_PRICE_ALERT_REASONS = {
     consumo_personal_precio: 'Consumo personal fuera del costo',
     delivery_fuera_de_rango: 'Delivery fuera de rango',
     extra_fuera_de_rango: 'Extra fuera de rango',
+    descuento_fuera_de_rango: 'Descuento fuera de rango',
     producto_desconocido: 'Producto que no existe'
 };
 
@@ -684,6 +685,50 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
             </div>
         </div>
         ${recentOrdersHtml}
+        ${(() => {
+            const ds = opts && opts.discountsSummary;
+            const dCount = ds ? Number(ds.count) || 0 : 0;
+            if (!dCount) return '';
+            const dRows = Array.isArray(ds.recent) ? ds.recent : [];
+            const dTotalUsd = Number(ds.total_usd) || 0;
+            return `
+            <details class="rent-note" style="margin-top: 0.75rem;">
+                <summary style="cursor: pointer; font-weight: 800; color: #fca5a5;">🏷️ Descuentos y cortesías del período (${dCount} · -$${dTotalUsd.toFixed(2)})</summary>
+                <div style="overflow-x: auto; margin-top: 0.5rem;">
+                    <table class="rent-table">
+                        <thead>
+                            <tr>
+                                <th style="text-align: left;">Fecha</th>
+                                <th style="text-align: left;">Tipo</th>
+                                <th style="text-align: left;">Motivo</th>
+                                <th style="text-align: left;">Autorizó</th>
+                                <th style="text-align: left;" class="hide-sm">Cliente</th>
+                                <th>Monto</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${dRows.map(d => {
+                                const when = d.sale_timestamp
+                                    ? new Date(d.sale_timestamp).toLocaleString('es-VE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Caracas' })
+                                    : '—';
+                                const tipo = d.kind === 'cortesia' ? 'Cortesía' : 'Descuento';
+                                const amtBs = Number(d.amount_bs) || 0;
+                                return `
+                                    <tr>
+                                        <td style="text-align: left; white-space: nowrap;">${escapeHtml(when)}</td>
+                                        <td style="text-align: left; font-weight: 700;">${tipo}</td>
+                                        <td style="text-align: left;">${escapeHtml(d.reason || '—')}</td>
+                                        <td style="text-align: left;">${escapeHtml(d.authorized_by || '—')}</td>
+                                        <td style="text-align: left;" class="hide-sm">${escapeHtml(d.client_name || '—')}</td>
+                                        <td style="text-align: right; color: #fca5a5; font-weight: 700;">-$${Number(d.amount_usd || 0).toFixed(2)}${amtBs > 0 ? `<br><small style="opacity:0.75;">-Bs ${Math.round(amtBs).toLocaleString('es-VE')}</small>` : ''}</td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            </details>`;
+        })()}
     `;
     const boton = container.querySelector('#resumen-gerencia-ia');
     const informe = container.querySelector('#informe-gerencia');

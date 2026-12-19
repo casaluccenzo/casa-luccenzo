@@ -40,7 +40,11 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
             const product = products.find(p => p.id === sale.productId);
             const rawCat = product ? product.category : 'otros';
 
-            if (window.Combos && window.Combos.isDeliverySale(sale)) {
+            if (window.Combos && window.Combos.isDiscountSale && window.Combos.isDiscountSale(sale)) {
+                catKey = 'descuentos';
+                catLabel = '🏷️ Descuentos y cortesías';
+                sortOrder = 88;
+            } else if (window.Combos && window.Combos.isDeliverySale(sale)) {
                 catKey = 'delivery';
                 catLabel = '🛵 Delivery (fuera de IVA)';
                 sortOrder = 85;

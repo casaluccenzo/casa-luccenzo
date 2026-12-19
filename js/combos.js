@@ -276,6 +276,26 @@
         return list.map((p, i) => [p, i]).sort((a, b) => (rank(a[0]) - rank(b[0])) || (a[1] - b[1])).map(x => x[0]);
     }
 
-    root.Combos = { PROMO, matchesName, comboPreview, IVA_EXEMPT, POS_FIRST, isIvaExemptSale, ivaExemptUsdOf, posOrder, COMBOS, STAFF, DELIVERY, EXTRA, isExtraSale, cleanExtraName, parseAmount, extraUsdOf, isDeliverySale, parseDeliveryUsd, deliveryUsdOf, caracasWeekday, isPromoDay, fixedBsPrice, comboCategory, comboProducts, comboPastelBsPrice, findDrink, comboBsToday, staffBsPrice, isStaffSale, HIDDEN, visibleCombos, isHiddenCategory, isHiddenFromSale, isHiddenOnWeb };
+    // Descuentos y cortesías registrados desde caja (migración 076).
+    const DISCOUNT = { productId: 'descuento', label: 'Descuento', maxUsd: 500 };
+
+    function isDiscountSale(sale) {
+        if (!sale || typeof sale !== 'object') return false;
+        return (sale.productId || sale.product_id) === DISCOUNT.productId;
+    }
+
+    function discountUsdOf(items) {
+        return (items || []).reduce((sum, it) => (
+            isDiscountSale(it) ? sum + Math.abs(parseFloat(it.price) || 0) * (it.quantity || 1) : sum
+        ), 0);
+    }
+
+    function formatDiscountName(kind, reason) {
+        const prefix = kind === 'cortesia' ? 'Cortesía' : 'Descuento';
+        const cleanReason = String(reason || '').replace(/[[\]]/g, '').trim().slice(0, 80);
+        return cleanReason ? `${prefix}: ${cleanReason}` : prefix;
+    }
+
+    root.Combos = { PROMO, matchesName, comboPreview, IVA_EXEMPT, POS_FIRST, isIvaExemptSale, ivaExemptUsdOf, posOrder, COMBOS, STAFF, DELIVERY, EXTRA, DISCOUNT, isDiscountSale, discountUsdOf, formatDiscountName, isExtraSale, cleanExtraName, parseAmount, extraUsdOf, isDeliverySale, parseDeliveryUsd, deliveryUsdOf, caracasWeekday, isPromoDay, fixedBsPrice, comboCategory, comboProducts, comboPastelBsPrice, findDrink, comboBsToday, staffBsPrice, isStaffSale, HIDDEN, visibleCombos, isHiddenCategory, isHiddenFromSale, isHiddenOnWeb };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.Combos;
 })(typeof window !== 'undefined' ? window : globalThis);

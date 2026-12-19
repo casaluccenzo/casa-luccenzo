@@ -521,6 +521,7 @@ async function loadAndRenderAnalytics(forceRefetch = false) {
         delete analyticsSalesCache[analyticsRangeDays];
         delete analyticsOrdersSummaryCache[analyticsRangeDays];
         delete analyticsOrdersCache[analyticsRangeDays];
+        delete analyticsDiscountsCache[analyticsRangeDays];
     }
 
     if (!hasCached || forceRefetch) {
@@ -536,23 +537,28 @@ async function loadAndRenderAnalytics(forceRefetch = false) {
         }
         if (window.SupabaseManager.isConfigured() && navigator.onLine) {
             try {
-                const [history, ordersSummary, recentOrders] = await Promise.all([
+                const [history, ordersSummary, recentOrders, discountsSummary] = await Promise.all([
                     window.SupabaseManager.fetchSalesHistory(analyticsRangeDays),
                     typeof window.SupabaseManager.fetchOrdersSummary === 'function'
                         ? window.SupabaseManager.fetchOrdersSummary(fromIso, null).catch(() => null)
                         : Promise.resolve(null),
                     typeof window.SupabaseManager.fetchOrders === 'function'
                         ? window.SupabaseManager.fetchOrders(fromIso, null, 40).catch(() => [])
-                        : Promise.resolve([])
+                        : Promise.resolve([]),
+                    typeof window.SupabaseManager.fetchDiscountsSummary === 'function'
+                        ? window.SupabaseManager.fetchDiscountsSummary(fromIso, null).catch(() => null)
+                        : Promise.resolve(null)
                 ]);
                 analyticsSalesCache[analyticsRangeDays] = history;
                 analyticsOrdersSummaryCache[analyticsRangeDays] = ordersSummary;
                 analyticsOrdersCache[analyticsRangeDays] = Array.isArray(recentOrders) ? recentOrders : [];
+                analyticsDiscountsCache[analyticsRangeDays] = discountsSummary;
             } catch (e) {
                 console.error("Failed to load sales history for analytics", e);
                 analyticsSalesCache[analyticsRangeDays] = [];
                 analyticsOrdersSummaryCache[analyticsRangeDays] = null;
                 analyticsOrdersCache[analyticsRangeDays] = [];
+                analyticsDiscountsCache[analyticsRangeDays] = null;
             }
         } else {
             // Offline / not configured: fall back to whatever is already in
@@ -564,6 +570,7 @@ async function loadAndRenderAnalytics(forceRefetch = false) {
             analyticsSalesCache[analyticsRangeDays] = salesLog;
             analyticsOrdersSummaryCache[analyticsRangeDays] = null;
             analyticsOrdersCache[analyticsRangeDays] = [];
+            analyticsDiscountsCache[analyticsRangeDays] = null;
         }
     }
 
@@ -572,7 +579,8 @@ async function loadAndRenderAnalytics(forceRefetch = false) {
     const targetLabel = analyticsPrepMode === 'tomorrow' ? 'Mañana' : 'Hoy';
     window.UIManager.renderSalesAnalytics(salesHistory, products, targetWeekday, targetLabel, {
         ordersSummary: analyticsOrdersSummaryCache[analyticsRangeDays] || null,
-        recentOrders: analyticsOrdersCache[analyticsRangeDays] || []
+        recentOrders: analyticsOrdersCache[analyticsRangeDays] || [],
+        discountsSummary: analyticsDiscountsCache[analyticsRangeDays] || null
     });
 }
 

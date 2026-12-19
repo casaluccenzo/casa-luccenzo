@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Casa Lucenzo - Inventory & Stock Domain Module
  * Extracted and enhanced for stock calculations, low-stock alerts, and UI badges.
@@ -47,7 +48,7 @@ function updateLowStockUI(products = [], ingredients = [], userRole = '') {
     const productsTabBadge = document.getElementById('products-tab-lowstock-badge');
     if (productsTabBadge) {
         if (canView && lowProducts.length > 0) {
-            productsTabBadge.textContent = lowProducts.length;
+            productsTabBadge.textContent = String(lowProducts.length);
             productsTabBadge.classList.remove('hidden');
         } else {
             productsTabBadge.classList.add('hidden');

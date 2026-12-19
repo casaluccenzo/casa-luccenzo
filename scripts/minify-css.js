@@ -1,3 +1,4 @@
+// @ts-check
 // Minificador ligero y conservador de CSS para scripts/build.js.
 // Preserva cadenas entre comillas (content, url, data URIs), calc(...) y
 // selectores descendientes con pseudo-clases (`.a :hover`).

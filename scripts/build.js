@@ -47,6 +47,7 @@ assetsToCopy.forEach(asset => {
 // dialog, ?v= cache-bust, sw.js APP_VERSION -- all via the __APP_VERSION__ token).
 const { injectVersion } = require('./inject-version');
 const { minifyCss } = require('./minify-css');
+const { minifyJs } = require('./minify-js');
 const appVersion = require('../package.json').version;
 injectVersion(destDir, appVersion);
 console.log(`🏷️  Versión ${appVersion} inyectada en www/`);
@@ -226,6 +227,37 @@ if (fs.existsSync(indexBuildFile)) {
         // branch takes over and uses the real hardcoded DSN.
         console.warn('⚠️ SENTRY_DSN not set -- leaving the placeholder so the page falls back to its hardcoded DSN.');
     }
+}
+
+// Minificar JS generado en www/ (después de inyectar versión, BRAND y env vars).
+// minifyIdentifiers: false preserva los nombres globales de scripts clásicos.
+const jsFilesToMinify = [];
+const jsBuildDir = path.join(destDir, 'js');
+if (fs.existsSync(jsBuildDir)) {
+    for (const rel of fs.readdirSync(jsBuildDir, { recursive: true })) {
+        const relStr = String(rel);
+        if (!relStr.endsWith('.js')) continue;
+        const parts = relStr.split(path.sep);
+        if (parts.includes('vendor')) continue;
+        if (path.normalize(relStr) === path.join('app', 'index.js')) continue;
+        jsFilesToMinify.push(path.join(jsBuildDir, relStr));
+    }
+}
+const swBuildFile = path.join(destDir, 'sw.js');
+if (fs.existsSync(swBuildFile)) jsFilesToMinify.push(swBuildFile);
+
+let jsBefore = 0;
+let jsAfter = 0;
+for (const filePath of jsFilesToMinify) {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const min = minifyJs(raw, path.relative(destDir, filePath));
+    jsBefore += Buffer.byteLength(raw, 'utf8');
+    jsAfter += Buffer.byteLength(min, 'utf8');
+    fs.writeFileSync(filePath, min, 'utf8');
+}
+if (jsBefore > 0) {
+    const pct = Math.round((1 - jsAfter / jsBefore) * 100);
+    console.log(`🗜️  JS minificado en www/: ${(jsBefore / 1024).toFixed(1)} KB → ${(jsAfter / 1024).toFixed(1)} KB (-${pct}%)`);
 }
 
 console.log('✨ Build completed successfully! All assets are ready in www/ folder.');

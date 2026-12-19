@@ -60,24 +60,28 @@ function isValidOrderPayload(body) {
     );
 }
 
+function escapeTelegramMarkdown(val) {
+    return String(val ?? '').replace(/([_*`[\]])/g, '\\$1');
+}
+
 function deliveryText(order) {
     if (order.delivery_method === 'retiro') return `🏠 Retiro en el local\n`;
     if (order.delivery_method !== 'delivery') return '';
-    return `🛵 Delivery: ${order.delivery_address || '(sin dirección)'}\n` +
-        (order.delivery_reference ? `📍 Ref: ${order.delivery_reference}\n` : '');
+    return `🛵 Delivery: ${order.delivery_address ? escapeTelegramMarkdown(order.delivery_address) : '(sin dirección)'}\n` +
+        (order.delivery_reference ? `📍 Ref: ${escapeTelegramMarkdown(order.delivery_reference)}\n` : '');
 }
 
 function buildNotificationText(order) {
     const itemsText = order.items
-        .map(it => `${it.qty}× ${it.name} — $${(it.qty * it.price).toFixed(2)}`)
+        .map(it => `${it.qty}× ${escapeTelegramMarkdown(it.name)} — $${(it.qty * it.price).toFixed(2)}`)
         .join('\n');
 
     return `🛍️ *Nuevo pedido online*\n\n` +
-        `👤 ${order.customer_name}\n` +
-        `📞 ${order.customer_phone}\n` +
+        `👤 ${escapeTelegramMarkdown(order.customer_name)}\n` +
+        `📞 ${escapeTelegramMarkdown(order.customer_phone)}\n` +
         deliveryText(order) + `\n` +
         `${itemsText}\n\n` +
-        `💳 ${order.payment_method}\n` +
+        `💳 ${escapeTelegramMarkdown(order.payment_method)}\n` +
         `*Total: $${order.total.toFixed(2)}*\n\n` +
         `Confirmalo o rechazalo desde el panel de Pedidos en el sistema.`;
 }

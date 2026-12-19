@@ -123,10 +123,12 @@ const postOrThrow = (url, key, table, rows) =>
 const patchOrThrow = (url, key, path, data) =>
     writeOrThrow(url, key, 'PATCH', path, data, 'return=minimal');
 
+const { secretsMatch } = require('../lib/api-auth');
+
 module.exports = async (req, res) => {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || !secretsMatch(authHeader, `Bearer ${cronSecret}`)) {
         return res.status(401).json({ error: 'Unauthorized' });
     }
 

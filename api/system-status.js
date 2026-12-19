@@ -1,6 +1,7 @@
 process.env.TZ = 'America/Caracas';
 
 const pkg = require('../package.json');
+const { verifySupabaseUser } = require('../lib/api-auth');
 const { SupabaseRest } = require('../lib/bot-shared');
 const { caracasDate, dayRangeUtc } = require('../lib/day-report');
 
@@ -25,31 +26,6 @@ async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 4000) {
     } finally {
         clearTimeout(timer);
     }
-}
-
-async function getAuthenticatedAdmin(req) {
-    const authHeader = req.headers['authorization'] || '';
-    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
-    if (!token) return null;
-
-    const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!supabaseUrl || !anonKey) return null;
-
-    const userRes = await fetchJsonWithTimeout(`${supabaseUrl}/auth/v1/user`, {
-        headers: { 'Authorization': `Bearer ${token}`, 'apikey': anonKey }
-    }, 4000);
-    if (!userRes.ok || !userRes.data?.id) return null;
-
-    const profileRes = await fetchJsonWithTimeout(
-        `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(userRes.data.id)}&select=role,active`,
-        { headers: { 'Authorization': `Bearer ${token}`, 'apikey': anonKey } },
-        4000
-    );
-    const profile = Array.isArray(profileRes.data) ? profileRes.data[0] : null;
-    if (!profileRes.ok || profile?.role !== 'admin' || profile?.active === false) return null;
-
-    return { id: userRes.data.id, email: userRes.data.email || null, role: 'admin' };
 }
 
 async function checkSupabaseStatus(supabaseUrl, serviceKey) {
@@ -215,16 +191,18 @@ function buildVercelStatus() {
 
 module.exports = async (req, res) => {
     res.setHeader('Cache-Control', 'no-store, max-age=0');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
     if (req.method === 'OPTIONS') return res.status(204).end();
     if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
-    const admin = await getAuthenticatedAdmin(req);
+    const admin = await verifySupabaseUser(req, ['admin']);
     if (!admin) {
         return res.status(401).json({ error: 'Unauthorized: solo administradores pueden ver el estado del sistema.' });
     }
 
     const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || null;
     const vercel = buildVercelStatus();
 
     const [supabase, github, telegram] = await Promise.all([

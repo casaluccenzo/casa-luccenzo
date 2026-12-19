@@ -1,3 +1,5 @@
+process.env.TZ = 'America/Caracas';
+
 const crypto = require('crypto');
 const { SupabaseRest, getTelegramAuthorizationLevel, handleIncomingMessage, sendTelegramMessage } = require('../lib/bot-shared');
 
@@ -90,7 +92,7 @@ const handler = async (req, res) => {
 
     } catch (err) {
         console.error('❌ Error processing Telegram Webhook:', err);
-        return res.status(500).json({ error: err.message });
+        return res.status(200).json({ status: 'error_handled' });
     }
 };
 

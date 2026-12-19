@@ -1,4 +1,5 @@
 const { renderRentPdf } = require('../lib/rent-report');
+const { verifySupabaseUser } = require('../lib/api-auth');
 
 /**
  * PDF de la pestaña Rentabilidad (lib/rent-report.js).
@@ -6,14 +7,17 @@ const { renderRentPdf } = require('../lib/rent-report');
  *   POST /api/rentabilidad-pdf  { label, totals, categorias, dias, repartos, ... }
  *     El teléfono manda los números que ya está mostrando (incluido el reparto
  *     guardado ahí) y el servidor devuelve el PDF. No lee ni escribe la base y no
- *     guarda nada: es solo dibujar lo que llega.
+ *     guarda nada: es solo dibujar lo que llega. Requiere sesión de administrador.
  */
 module.exports = async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     if (req.method === 'OPTIONS') return res.status(204).end();
     if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
+
+    const user = await verifySupabaseUser(req, ['admin']);
+    if (!user) return res.status(401).json({ error: 'Unauthorized: se requiere sesión de administrador.' });
 
     let body = req.body || {};
     if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }

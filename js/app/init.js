@@ -33,6 +33,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 
                 // If there's an update already waiting to be activated, trigger it!
                 if (reg.waiting) {
+                    if (refreshing) return;
+                    refreshing = true;
                     console.log('New update is waiting in background. Triggering activation.');
                     if (window.UIManager && window.UIManager.showUpdateOverlay) {
                         window.UIManager.showUpdateOverlay();
@@ -44,9 +46,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
 
-                // Check for updates automatically every 30 seconds
+                // Check for updates automatically every 30 seconds (solo visible y con red)
                 setInterval(() => {
-                    reg.update().catch(err => console.debug('Periodic SW update check deferred', err));
+                    if (document.visibilityState === 'visible' && navigator.onLine !== false) {
+                        reg.update().catch(err => console.debug('Periodic SW update check deferred', err));
+                    }
                 }, 30000);
 
                 // Also check for updates when returning to the tab
@@ -67,6 +71,8 @@ document.addEventListener('DOMContentLoaded', () => {
                         installingWorker.onstatechange = () => {
                             if (installingWorker.state === 'installed') {
                                 if (navigator.serviceWorker.controller) {
+                                    if (refreshing) return;
+                                    refreshing = true;
                                     console.log('New update installed, performing auto-reload.');
                                     if (window.UIManager && window.UIManager.updateOverlayStatusSuccess) {
                                         window.UIManager.updateOverlayStatusSuccess();
@@ -385,9 +391,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const activeRole = sessionStorage.getItem('casa_lucenzo_active_role');
     if (activeRole) {
+        try {
+            const savedUser = sessionStorage.getItem('casa_lucenzo_active_user');
+            if (savedUser) currentUser = JSON.parse(savedUser);
+        } catch (e) {
+            currentUser = null;
+        }
         applyUserRole(activeRole);
     } else {
-        lockSession();
+        lockSession({ keepAuth: true });
     }
 
     // 6. Bind navigation buttons (Dashboard, Vitrina, Clientes, Cocina, Fiados, Cambio)
@@ -658,9 +670,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const reportRate = currentReportData.rate || window.bcvRate || bcvRate;
             const shift = currentReportData.shift || null;
             let message = generateWhatsAppReport(currentReportData.sales, currentReportData.expenses, dateLabel, reportRate, products, shift);
-            // El PDF se arma unos segundos después del cierre; el enlace sirve en cuanto esté.
-            if (shift) message += `\n\n📄 PDF del turno: ${dayReportPdfUrl(caracasDateStr(), shift)}`;
-            else if (!currentReportData.isHistory) message += `\n\n📄 PDF del día: ${dayReportPdfUrl(caracasDateStr())}`;
+            // El PDF se arma unos segundos después del cierre; el enlace firmado sirve en cuanto esté.
+            if (shift) {
+                const pdfUrl = await getSignedDayReportUrl(caracasDateStr(), shift, { forShare: true });
+                message += `\n\n📄 PDF del turno: ${pdfUrl}`;
+            } else if (!currentReportData.isHistory) {
+                const pdfUrl = await getSignedDayReportUrl(caracasDateStr(), null, { forShare: true });
+                message += `\n\n📄 PDF del día: ${pdfUrl}`;
+            }
 
             // Close first, share second. Opening WhatsApp up front announced a
             // closed day before the database had agreed to it -- if the close

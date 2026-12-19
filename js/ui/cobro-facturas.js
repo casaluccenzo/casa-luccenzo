@@ -271,7 +271,7 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
         <!-- Total Header Banner -->
         <div style="background: rgba(212,175,55,0.1); border: 1px solid rgba(212,175,55,0.3); border-radius: 10px; padding: 0.75rem; margin-bottom: 1rem; text-align: center;">
             <div style="font-size: 0.8rem; color: var(--color-text-muted); text-transform: uppercase; font-weight: 700;">
-                Cliente: <strong style="color: var(--color-white);">${safeClientName}</strong> ${safeClientRif ? '('+safeClientRif+')' : ''}
+                Cliente: <strong style="color: var(--color-white);">${escapeHtml(safeClientName)}</strong> ${safeClientRif ? '('+escapeHtml(safeClientRif)+')' : ''}
             </div>
             <div style="font-size: 1.4rem; font-weight: 900; color: var(--color-gold); margin-top: 0.2rem;">
                 $${totalUSD.toFixed(2)} USD
@@ -321,7 +321,7 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
         <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem; font-size: 0.75rem;">
             <div style="margin-bottom: 0.5rem;">
                 <label style="display: block; color: var(--color-text-muted); font-weight: 700; margin-bottom: 0.2rem;">Nombre / Razón Social:</label>
-                <input type="text" id="pay-client-name-input" value="${safeClientName}" style="width: 100%; box-sizing: border-box; background: var(--v-0-0-0-4, rgba(0, 0, 0, 0.4)); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 6px 8px; color: var(--color-white); font-weight: 700; font-size: 0.8rem;">
+                <input type="text" id="pay-client-name-input" value="${escapeHtml(safeClientName)}" style="width: 100%; box-sizing: border-box; background: var(--v-0-0-0-4, rgba(0, 0, 0, 0.4)); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 6px 8px; color: var(--color-white); font-weight: 700; font-size: 0.8rem;">
             </div>
             <div>
                 <label style="display: block; color: var(--color-text-muted); font-weight: 700; margin-bottom: 0.2rem;">Cédula / RIF (Opcional):</label>
@@ -535,11 +535,11 @@ function showPosReceiptModal({
             <div style="font-size: 0.72rem; margin-bottom: 0.35rem;">
                 <div style="display: flex; justify-content: space-between;">
                     <span>RIF/C.I.:</span>
-                    <span style="font-weight: bold;">${clientRif}</span>
+                    <span style="font-weight: bold;">${escapeHtml(clientRif)}</span>
                 </div>
                 <div style="display: flex; justify-content: space-between; margin-top: 0.1rem;">
                     <span>RAZON SOCIAL:</span>
-                    <span style="font-weight: bold;">${clientName}</span>
+                    <span style="font-weight: bold;">${escapeHtml(clientName)}</span>
                 </div>
                 <div style="display: flex; justify-content: space-between; margin-top: 0.1rem;">
                     <span>DIR.:</span>
@@ -584,7 +584,7 @@ function showPosReceiptModal({
                     return `
                         <div style="margin-bottom: 0.35rem;">
                             <div style="display: flex; justify-content: space-between; font-weight: 800;">
-                                <span>${qty}x ${displayName}</span>
+                                <span>${qty}x ${escapeHtml(displayName)}</span>
                                 <span>$${itemTotalUSD.toFixed(2)}</span>
                             </div>
                             <div style="display: flex; justify-content: space-between; font-size: 0.68rem; color: #444; margin-top: 0.05rem;">
@@ -636,7 +636,7 @@ function showPosReceiptModal({
                 </div>
                 ${isAlreadyPaid ? `
                     <div style="display: flex; justify-content: space-between; font-size: 0.72rem; font-weight: bold; color: #000; border-top: 1px dashed #000; padding-top: 0.2rem; margin-top: 0.2rem;">
-                        <span>PAGO (${payMethod || 'Efectivo'}):</span>
+                        <span>PAGO (${escapeHtml(payMethod || 'Efectivo')}):</span>
                         <span id="pos-pago-value">${formatVES(totalVES)}</span>
                     </div>
                 ` : ''}
@@ -773,6 +773,7 @@ async function showInvoiceModal({ cart = [], clientName = '', clientRif = '', ti
     const inputStyle = 'width: 100%; box-sizing: border-box; background: var(--v-0-0-0-4, rgba(0, 0, 0, 0.4)); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 8px 10px; color: var(--color-white); font-weight: 700; font-size: 0.85rem;';
     const labelStyle = 'display: block; color: var(--color-text-muted); font-weight: 700; margin-bottom: 0.25rem; font-size: 0.72rem; text-transform: uppercase;';
     const isAdmin = () => !!(window.getCurrentRole && window.getCurrentRole() === 'admin');
+    let cleanupInvoiceFit = null;
 
     const showInvoice = async (inv) => {
         await loadQrLib();
@@ -951,15 +952,24 @@ async function showInvoiceModal({ cart = [], clientName = '', clientRif = '', ti
             });
         }
 
+        if (cleanupInvoiceFit) {
+            cleanupInvoiceFit();
+            cleanupInvoiceFit = null;
+        }
         const stage = panel.querySelector('.inv-paper-stage');
         const fit = window.InvoiceRenderer.mount(stage, inv, { origin });
         window.addEventListener('resize', fit);
         const observer = new window.MutationObserver(() => {
             if (!document.body.contains(overlay)) {
-                window.removeEventListener('resize', fit);
-                observer.disconnect();
+                teardown();
+                if (cleanupInvoiceFit === teardown) cleanupInvoiceFit = null;
             }
         });
+        const teardown = () => {
+            window.removeEventListener('resize', fit);
+            observer.disconnect();
+        };
+        cleanupInvoiceFit = teardown;
         observer.observe(document.body, { childList: true });
 
         const text = window.InvoiceRenderer.shareText(inv, origin);

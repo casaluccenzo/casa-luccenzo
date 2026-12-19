@@ -648,7 +648,10 @@ async function openReportHistoryModal() {
             if (report) {
                 const reportRate = report.bcvRate || report.sales?.find(s => s.bcvRate)?.bcvRate || window.bcvRate || bcvRate;
                 let message = generateWhatsAppReport(report.sales, report.expenses, formattedDate, reportRate, products);
-                if (pdfByDate.has(dateStr)) message += `\n\n📄 PDF del día: ${dayReportPdfUrl(dateStr)}`;
+                if (pdfByDate.has(dateStr)) {
+                    const pdfUrl = await getSignedDayReportUrl(dateStr, null, { forShare: true });
+                    message += `\n\n📄 PDF del día: ${pdfUrl}`;
+                }
                 const encodedMessage = encodeURIComponent(message);
                 if (waTab) {
                     waTab.location.href = `https://api.whatsapp.com/send?text=${encodedMessage}`;
@@ -669,6 +672,14 @@ async function openReportHistoryModal() {
 // La app de escritorio corre en app://: ahí la API va absoluta, a www (el dominio
 // sin www redirige con 308 y el preflight CORS no sigue redirecciones).
 const API_BASE = /^https?:$/.test(window.location.protocol) ? '' : 'https://www.casalucenzo.com';
+const signedReportSigCache = new Map();
+
+async function getReportAuthHeaders() {
+    const session = window.SupabaseManager && typeof window.SupabaseManager.getCurrentSession === 'function'
+        ? await window.SupabaseManager.getCurrentSession()
+        : null;
+    return (session && session.access_token) ? { 'Authorization': `Bearer ${session.access_token}` } : {};
+}
 
 /** "AAAA-MM-DD" del día en Caracas (UTC-4), sin importar la zona del equipo. */
 function caracasDateStr(date = new Date()) {
@@ -681,15 +692,19 @@ function caracasDateStr(date = new Date()) {
  * el cron de medianoche lo genera igual; nunca bloquea ni deshace el cierre.
  */
 async function requestDayReportPdf({ fecha, manual = false } = {}) {
+    const targetDate = fecha || caracasDateStr();
     try {
+        const headers = { 'Content-Type': 'application/json', ...(await getReportAuthHeaders()) };
         const resp = await fetch(`${API_BASE}/api/cierre-pdf`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ fecha: fecha || caracasDateStr(), manual })
+            headers,
+            body: JSON.stringify({ fecha: targetDate, manual })
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json().catch(() => null);
+        if (data && data.sig) signedReportSigCache.set(`${targetDate}|`, data.sig);
         if (manual) window.UIManager.showToast("📄 Reporte PDF del día guardado.", "fa-solid fa-file-pdf");
-        else showDayReportShareCard(fecha || caracasDateStr());
+        else showDayReportShareCard(targetDate);
         return true;
     } catch (e) {
         console.warn("No se pudo generar el PDF del día; el cron de medianoche lo reintenta.", e);
@@ -698,13 +713,50 @@ async function requestDayReportPdf({ fecha, manual = false } = {}) {
     }
 }
 
-/** Enlace fijo al PDF guardado de un día; la API lo cambia por una URL firmada al abrirlo. */
-function dayReportPdfUrl(fecha, turno = null) {
-    return `https://www.casalucenzo.com/api/cierre-pdf?fecha=${encodeURIComponent(fecha)}${turno ? `&turno=${turno}` : ''}`;
+/** Enlace fijo al PDF guardado de un día (con firma HMAC si está disponible). */
+function dayReportPdfUrl(fecha, turno = null, sig = null) {
+    const cacheKey = `${fecha}|${turno || ''}`;
+    const finalSig = sig || signedReportSigCache.get(cacheKey) || '';
+    return `https://www.casalucenzo.com/api/cierre-pdf?fecha=${encodeURIComponent(fecha)}${turno ? `&turno=${encodeURIComponent(turno)}` : ''}${finalSig ? `&sig=${encodeURIComponent(finalSig)}` : ''}`;
 }
 
-function openDayReportPdf(fecha, turno = null) {
-    window.open(`${API_BASE}/api/cierre-pdf?fecha=${encodeURIComponent(fecha)}${turno ? `&turno=${turno}` : ''}`, '_blank');
+/** Obtiene una URL firmada para compartir o abrir un reporte de día/turno. */
+async function getSignedDayReportUrl(fecha, turno = null, { forShare = false } = {}) {
+    const base = forShare ? 'https://www.casalucenzo.com' : API_BASE;
+    const cacheKey = `${fecha}|${turno || ''}`;
+    const buildUrl = (s) => `${base}/api/cierre-pdf?fecha=${encodeURIComponent(fecha)}${turno ? `&turno=${encodeURIComponent(turno)}` : ''}${s ? `&sig=${encodeURIComponent(s)}` : ''}`;
+    if (signedReportSigCache.has(cacheKey)) {
+        return buildUrl(signedReportSigCache.get(cacheKey));
+    }
+    try {
+        const resp = await fetch(`${API_BASE}/api/cierre-pdf?fecha=${encodeURIComponent(fecha)}${turno ? `&turno=${encodeURIComponent(turno)}` : ''}&sign=1`, {
+            headers: await getReportAuthHeaders()
+        });
+        if (resp.ok) {
+            const data = await resp.json().catch(() => null);
+            if (data && data.sig) {
+                signedReportSigCache.set(cacheKey, data.sig);
+                return buildUrl(data.sig);
+            }
+        }
+    } catch (e) {
+        console.warn("No se pudo firmar el enlace del PDF:", e);
+    }
+    return buildUrl('');
+}
+
+async function openDayReportPdf(fecha, turno = null) {
+    const cacheKey = `${fecha}|${turno || ''}`;
+    if (signedReportSigCache.has(cacheKey)) {
+        const sig = signedReportSigCache.get(cacheKey);
+        window.open(`${API_BASE}/api/cierre-pdf?fecha=${encodeURIComponent(fecha)}${turno ? `&turno=${encodeURIComponent(turno)}` : ''}&sig=${encodeURIComponent(sig)}`, '_blank');
+        return;
+    }
+    // Abrir la pestaña antes del await para mantenerla autorizada en Safari/iPadOS.
+    const tab = window.open('', '_blank');
+    const url = await getSignedDayReportUrl(fecha, turno, { forShare: false });
+    if (tab) tab.location.href = url;
+    else window.open(url, '_blank');
 }
 
 /**
@@ -724,7 +776,9 @@ async function shareShiftReportPdf(fecha, turno) {
 async function showDayReportShareCard(fecha, turno = null) {
     let file = null;
     try {
-        const resp = await fetch(`${API_BASE}/api/cierre-pdf?fecha=${encodeURIComponent(fecha)}${turno ? `&turno=${turno}` : ''}`);
+        const resp = await fetch(`${API_BASE}/api/cierre-pdf?fecha=${encodeURIComponent(fecha)}${turno ? `&turno=${encodeURIComponent(turno)}` : ''}`, {
+            headers: await getReportAuthHeaders()
+        });
         if (resp.ok) {
             const blob = await resp.blob();
             const fname = turno ? `corte-${turno}-${fecha}-casa-lucenzo.pdf` : `ventas-${fecha}-casa-lucenzo.pdf`;

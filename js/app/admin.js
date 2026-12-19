@@ -112,6 +112,9 @@ function initAdminDashboardListeners() {
         allPanels.forEach(p => p.classList.remove('active'));
         btn.classList.add('active');
         panel.classList.add('active');
+        if (typeof panelSystemHealth !== 'undefined' && panel !== panelSystemHealth && typeof stopSystemControlClock === 'function') {
+            stopSystemControlClock();
+        }
         closeAdminSidebarDrawer();
     }
 
@@ -770,10 +773,12 @@ function initAgentListeners() {
             actions: {
                 addExpense: (desc, amount) => {
                     const newExpense = {
-                        id: 'exp_' + Math.random().toString(36).substring(2) + Date.now().toString(36),
+                        uuid: (window.crypto && window.crypto.randomUUID)
+                            ? window.crypto.randomUUID()
+                            : ('exp_' + Math.random().toString(36).substring(2) + Date.now().toString(36)),
                         description: desc,
-                        amount: amount,
-                        date: new Date().toISOString()
+                        amount: parseFloat(amount) || 0,
+                        timestamp: new Date().toISOString()
                     };
                     expenses.push(newExpense);
                     window.StorageManager.saveExpenses(expenses);

@@ -30,7 +30,7 @@ function renderPendingDispatches(replenishments, onConfirm) {
                 </span>
             </div>
             <ul class="dispatch-list">
-                ${pending.map(p => `<li>${p.amount} ${p.unit} de <strong>${p.name}</strong></li>`).join('')}
+                ${pending.map(p => `<li>${p.amount} ${escapeHtml(p.unit)} de <strong>${escapeHtml(p.name)}</strong></li>`).join('')}
             </ul>
             <button class="btn-confirm-receipt" id="btn-confirm-receipt">
                 <i class="fa-solid fa-square-check"></i> ¡YA LLEGÓ! CONFIRMAR RECIBIDO

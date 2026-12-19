@@ -51,10 +51,12 @@ function buildMonitorMessage({ todayTotal, todayComparison, topFlavorToday, insi
  * daily read on performance without opening the system. Vercel invokes
  * this once a day via the "crons" entry in vercel.json.
  */
+const { secretsMatch } = require('../lib/api-auth');
+
 module.exports = async (req, res) => {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = req.headers['authorization'] || '';
-    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+    if (!cronSecret || !secretsMatch(authHeader, `Bearer ${cronSecret}`)) {
         return res.status(401).json({ error: 'Unauthorized' });
     }
 
@@ -88,7 +90,7 @@ module.exports = async (req, res) => {
         startDate.setHours(0, 0, 0, 0);
 
         const [sales, products] = await Promise.all([
-            db.rawGetAll(`sales?select=product_id,price,timestamp&timestamp=gte.${encodeURIComponent(startDate.toISOString())}&order=timestamp.asc`),
+            db.rawGetAll(`sales?select=product_id,price,timestamp&timestamp=gte.${encodeURIComponent(startDate.toISOString())}&voided_at=is.null&order=timestamp.asc`),
             db.rawGet('products?select=id,name,category')
         ]);
 

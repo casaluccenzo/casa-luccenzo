@@ -491,8 +491,9 @@ function renderSystemControlPanel(container, data, callbacks = {}) {
             nextNameEl.textContent = `${best.label} (${best.scheduleVe})`;
         }
 
-        if (cronsEl && !cronsEl.dataset.rendered) {
-            cronsEl.dataset.rendered = '1';
+        const nextPath = best ? best.path : '';
+        if (cronsEl && cronsEl.dataset.nextPath !== nextPath) {
+            cronsEl.dataset.nextPath = nextPath;
             cronsEl.innerHTML = crons.map(c => `
                 <div class="cc-cron-item ${best && c.path === best.path ? 'next' : ''}">
                     <span class="cc-cron-path">${escapeHtml(c.label)}</span>

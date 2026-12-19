@@ -565,7 +565,7 @@ async function loadAndRenderUsersManagement() {
                 const roleKey = (u.role || '').toLowerCase();
                 const roleLabel = roleKey === 'admin' ? 'Admin' : (roleKey === 'cocina' ? 'Cocina' : 'Ventas');
                 const displayName = u.name || u.username;
-                return `<option value="${u.id}">${displayName} (${roleLabel})</option>`;
+                return `<option value="${escapeHtml(u.id)}">${escapeHtml(displayName)} (${roleLabel})</option>`;
             }).join('');
         } else if (profilesFetchFailed) {
             // Distinguish "the fetch failed" from "there are genuinely zero
@@ -790,7 +790,14 @@ async function handleRealtimeDbUpdate(tableName, payload) {
         pnlCache = {}; // an incoming sale changes P&L numbers — force a refetch on next tab open / refresh
         scheduleRealtimeSalesRender();
         if (currentRole === 'admin') {
-            if (eventType === 'INSERT' || eventType === 'UPDATE') {
+            if (eventType === 'DELETE' || (newRow && newRow.voided_at)) {
+                const uuidToRemove = eventType === 'DELETE' ? (oldRow && oldRow.uuid) : (newRow && newRow.uuid);
+                if (uuidToRemove) {
+                    adminStatsSales = adminStatsSales.filter(s => s.uuid !== uuidToRemove);
+                } else if (oldRow && oldRow.timestamp) {
+                    adminStatsSales = adminStatsSales.filter(s => s.timestamp !== oldRow.timestamp);
+                }
+            } else if (eventType === 'INSERT' || eventType === 'UPDATE') {
                 const statFormatted = {
                     uuid: newRow.uuid,
                     productId: newRow.product_id,
@@ -798,14 +805,14 @@ async function handleRealtimeDbUpdate(tableName, payload) {
                     price: parseFloat(newRow.price) || 0,
                     timestamp: newRow.timestamp
                 };
-                const idx = adminStatsSales.findIndex(s => (s.uuid && s.uuid === statFormatted.uuid) || (s.timestamp === statFormatted.timestamp && s.productId === statFormatted.productId));
+                const idx = statFormatted.uuid
+                    ? adminStatsSales.findIndex(s => s.uuid === statFormatted.uuid)
+                    : adminStatsSales.findIndex(s => s.timestamp === statFormatted.timestamp && s.productId === statFormatted.productId);
                 if (idx !== -1) {
                     adminStatsSales[idx] = statFormatted;
                 } else {
                     adminStatsSales.push(statFormatted);
                 }
-            } else if (eventType === 'DELETE') {
-                adminStatsSales = adminStatsSales.filter(s => s.uuid !== oldRow.uuid && s.timestamp !== oldRow.timestamp);
             }
             // (admin charts repaint inside scheduleRealtimeSalesRender)
         }

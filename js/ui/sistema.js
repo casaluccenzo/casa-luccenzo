@@ -122,15 +122,17 @@ function renderActiveDevices(sessions, currentDeviceId, onDisconnect, onTrust) {
             ? '<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background-color: var(--color-success); box-shadow: 0 0 6px var(--color-success); margin-left: 0.25rem;" title="En línea"></span>'
             : '<span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background-color: var(--color-text-muted); margin-left: 0.25rem;" title="Desconectado"></span>';
 
+        const deviceName = String(sess.device_name || 'Dispositivo');
+        const safeDeviceId = escapeHtml(sess.device_id);
         html += `
             <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.625rem; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: var(--radius-sm);">
                 <div style="display: flex; align-items: center; gap: 0.5rem; min-width: 0; flex: 1;">
                     <div style="font-size: 1.15rem; color: ${isMe ? 'var(--color-gold)' : isTrusted ? '#34D399' : 'var(--color-text-muted)'};">
-                        <i class="${sess.device_name.includes('Phone') || sess.device_name.includes('iPad') ? 'fa-solid fa-mobile-screen-button' : 'fa-solid fa-desktop'}"></i>
+                        <i class="${deviceName.includes('Phone') || deviceName.includes('iPad') ? 'fa-solid fa-mobile-screen-button' : 'fa-solid fa-desktop'}"></i>
                     </div>
                     <div style="min-width: 0; flex: 1;">
                         <div style="font-size: 0.75rem; font-weight: 700; color: var(--color-white); display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem;">
-                            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 130px;">${sess.device_name}</span>
+                            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 130px;">${escapeHtml(deviceName)}</span>
                             ${statusDot} ${meBadge} ${trustBadge}
                         </div>
                         <div style="font-size: 9px; color: var(--color-text-muted);">
@@ -140,13 +142,13 @@ function renderActiveDevices(sessions, currentDeviceId, onDisconnect, onTrust) {
                 </div>
                 <div style="display: flex; gap: 0.35rem; align-items: center;">
                     <!-- Botón de Autorización (Verde) -->
-                    <button class="btn-trust-device" data-id="${sess.device_id}" data-trusted="${isTrusted}" style="width: 2rem; height: 2rem; border-radius: var(--radius-sm); border: 1px solid ${isTrusted ? 'var(--color-success)' : 'rgba(16, 185, 129, 0.3)'}; background: ${isTrusted ? 'rgba(16, 185, 129, 0.15)' : 'transparent'}; color: ${isTrusted ? '#34D399' : 'rgba(16, 185, 129, 0.7)'}; cursor: pointer; display: flex; align-items: center; justify-content: center; outline: none; transition: all 0.2s;">
+                    <button class="btn-trust-device" data-id="${safeDeviceId}" data-trusted="${isTrusted}" style="width: 2rem; height: 2rem; border-radius: var(--radius-sm); border: 1px solid ${isTrusted ? 'var(--color-success)' : 'rgba(16, 185, 129, 0.3)'}; background: ${isTrusted ? 'rgba(16, 185, 129, 0.15)' : 'transparent'}; color: ${isTrusted ? '#34D399' : 'rgba(16, 185, 129, 0.7)'}; cursor: pointer; display: flex; align-items: center; justify-content: center; outline: none; transition: all 0.2s;">
                         <i class="${isTrusted ? 'fa-solid fa-shield-halved' : 'fa-solid fa-shield'}" style="font-size: 0.75rem;"></i>
                     </button>
 
                     <!-- Botón de Expulsión (Rojo) -->
                     ${!isMe ? `
-                        <button class="btn-eject-device" data-id="${sess.device_id}" style="width: 2rem; height: 2rem; border-radius: var(--radius-sm); border: 1px solid var(--color-danger-border); background: var(--color-danger-bg); color: var(--color-danger); cursor: pointer; display: flex; align-items: center; justify-content: center; outline: none; transition: opacity 0.2s;">
+                        <button class="btn-eject-device" data-id="${safeDeviceId}" style="width: 2rem; height: 2rem; border-radius: var(--radius-sm); border: 1px solid var(--color-danger-border); background: var(--color-danger-bg); color: var(--color-danger); cursor: pointer; display: flex; align-items: center; justify-content: center; outline: none; transition: opacity 0.2s;">
                             <i class="fa-solid fa-right-from-bracket" style="font-size: 0.75rem;"></i>
                         </button>
                     ` : ''}

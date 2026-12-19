@@ -117,7 +117,7 @@ function exportDayCloseToPDF(salesLog = [], expenses = [], products = [], custom
             width: 60px;
             height: 60px;
             border-radius: 50%;
-            background-image: url('img/logo-192.png');
+            background-image: url('/img/logo-192.png');
             background-size: 108% 108%;
             background-position: center;
             background-repeat: no-repeat;
@@ -342,7 +342,7 @@ function exportDayCloseToPDF(salesLog = [], expenses = [], products = [], custom
     expenses.forEach(exp => {
         expenseRowsHtml += `
             <tr>
-                <td>${exp.description}</td>
+                <td>${typeof escapeHtml === 'function' ? escapeHtml(exp.description) : exp.description}</td>
                 <td style="color: #ef4444; font-weight: 600;">-$${exp.amount.toFixed(2)}</td>
                 <td style="color: #64748b;">Bs. ${(exp.amount * rate).toLocaleString('es-VE', { minimumFractionDigits: 2 })}</td>
             </tr>
@@ -655,7 +655,7 @@ function exportHourlyStatsToPDF(salesLog, mode = 'today') {
             width: 60px;
             height: 60px;
             border-radius: 50%;
-            background-image: url('img/logo-192.png');
+            background-image: url('/img/logo-192.png');
             background-size: 108% 108%;
             background-position: center;
             background-repeat: no-repeat;
@@ -1098,7 +1098,7 @@ function exportSalesAnalyticsToPDF(salesHistory = [], products = [], rangeLabel 
         body { font-family: 'Outfit', sans-serif; color: #0f172a; padding: 2.5rem; margin: 0; background-color: #ffffff; line-height: 1.5; }
         .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 1.5rem; margin-bottom: 2rem; }
         .logo-area { display: flex; align-items: center; gap: 1rem; }
-        .logo-circle { width: 60px; height: 60px; border-radius: 50%; background-image: url('img/logo-192.png'); background-size: 108% 108%; background-position: center; background-repeat: no-repeat; border: 2px solid #C9A24A; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .logo-circle { width: 60px; height: 60px; border-radius: 50%; background-image: url('/img/logo-192.png'); background-size: 108% 108%; background-position: center; background-repeat: no-repeat; border: 2px solid #C9A24A; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
         .logo-text h1 { font-family: 'Playfair Display', serif; font-size: 1.8rem; margin: 0; color: #0b1329; font-weight: 900; letter-spacing: -0.02em; }
         .logo-text p { font-size: 0.85rem; margin: 0; color: #64748b; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 800; }
         .report-meta { text-align: right; }

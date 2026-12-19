@@ -78,6 +78,8 @@ declare function loadAndRenderAdminStats(...args: any[]): any;
 declare function logActivity(action: string, details?: string): any;
 declare function requireOnline(label?: string): boolean;
 declare function requireSupervisor(label?: string): Promise<boolean>;
+declare function initAdminDashboardListeners(): void;
+declare function initAgentListeners(): void;
 declare function escapeHtml(str: any): string;
 declare function showToast(msg: string, icon?: string, duration?: number): void;
 declare function showPosReceiptModal(opts: any): void;

@@ -1,3 +1,4 @@
+// @ts-check
 // Panel de administración: listeners, registro de actividad y asistente (agente).
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -255,7 +256,7 @@ function initAdminDashboardListeners() {
         tabExpensesBtn.addEventListener('click', () => {
             activateTab(tabExpensesBtn, panelExpenses);
             setAdminExpenseDateDefault();
-            const mi = document.getElementById('admin-expense-filter-month');
+            const mi = /** @type {any} */ (document.getElementById('admin-expense-filter-month'));
             if (mi && !mi.value) mi.value = new Date().toISOString().slice(0, 7);
             loadAndRenderExpensesTab();
         });
@@ -269,7 +270,7 @@ function initAdminDashboardListeners() {
             b.classList.add('active');
         });
     });
-    document.querySelectorAll('#admin-expense-filter-category .segmented-btn').forEach(b => {
+    document.querySelectorAll('#admin-expense-filter-category .segmented-btn').forEach(/** @param {any} b */ b => {
         b.addEventListener('click', () => {
             document.querySelectorAll('#admin-expense-filter-category .segmented-btn').forEach(x => x.classList.remove('active'));
             b.classList.add('active');
@@ -295,7 +296,7 @@ function initAdminDashboardListeners() {
             loadPnl();
         });
     }
-    document.querySelectorAll('#pnl-mode-toggle .segmented-btn').forEach(b => {
+    document.querySelectorAll('#pnl-mode-toggle .segmented-btn').forEach(/** @param {any} b */ b => {
         b.addEventListener('click', () => {
             document.querySelectorAll('#pnl-mode-toggle .segmented-btn').forEach(x => x.classList.remove('active'));
             b.classList.add('active');
@@ -348,18 +349,18 @@ function initAdminDashboardListeners() {
     });
 
     // Form to Add New Cost Insumo
-    const formAddInsumo = document.getElementById('form-add-cost-insumo');
+    const formAddInsumo = /** @type {any} */ (document.getElementById('form-add-cost-insumo'));
     if (formAddInsumo) {
         formAddInsumo.addEventListener('submit', async (e) => {
             e.preventDefault();
             triggerHaptic(15);
-            const name = document.getElementById('cost-insumo-name').value.trim();
-            const type = document.getElementById('cost-insumo-type').value;
-            const qty = cantidadLocal(document.getElementById('cost-insumo-qty').value, 4);
-            const price = cantidadLocal(document.getElementById('cost-insumo-price').value);
+            const name = /** @type {any} */ (document.getElementById('cost-insumo-name')).value.trim();
+            const type = /** @type {any} */ (document.getElementById('cost-insumo-type')).value;
+            const qty = cantidadLocal(/** @type {any} */ (document.getElementById('cost-insumo-qty')).value, 4);
+            const price = cantidadLocal(/** @type {any} */ (document.getElementById('cost-insumo-price')).value);
 
             if (!name || !(qty > 0) || !(price > 0) || formAddInsumo.dataset.busy) return;
-            const supplier = document.getElementById('purchase-supplier').value.trim();
+            const supplier = /** @type {any} */ (document.getElementById('purchase-supplier')).value.trim();
             if (window.SupabaseManager.isConfigured()) {
                 const signature = JSON.stringify([name, supplier, type, qty, price]);
                 if (formAddInsumo.dataset.signature !== signature) {
@@ -471,9 +472,9 @@ function initAdminDashboardListeners() {
             e.preventDefault();
             triggerHaptic(20);
             
-            const newLocal = document.getElementById('pref-pin-local').value.trim();
-            const newCocina = document.getElementById('pref-pin-cocina').value.trim();
-            const newAdmin = document.getElementById('pref-pin-admin').value.trim();
+            const newLocal = /** @type {any} */ (document.getElementById('pref-pin-local')).value.trim();
+            const newCocina = /** @type {any} */ (document.getElementById('pref-pin-cocina')).value.trim();
+            const newAdmin = /** @type {any} */ (document.getElementById('pref-pin-admin')).value.trim();
 
             if (!newLocal || !newCocina || !newAdmin) {
                 window.UIManager.showToast("⚠️ Todos los PINes son obligatorios.", "fa-solid fa-triangle-exclamation");
@@ -522,7 +523,7 @@ function initAdminDashboardListeners() {
     const bindEditStepper = (btnMinusId, btnPlusId, inputId, minVal = 0) => {
         const btnMinus = document.getElementById(btnMinusId);
         const btnPlus = document.getElementById(btnPlusId);
-        const inputEl = document.getElementById(inputId);
+        const inputEl = /** @type {any} */ (document.getElementById(inputId));
         if (btnMinus && btnPlus && inputEl) {
             btnMinus.addEventListener('click', () => {
                 triggerHaptic(10);
@@ -553,11 +554,11 @@ function initAdminDashboardListeners() {
                 return;
             }
 
-            const targetSelect = document.getElementById('select-admin-target-user');
+            const targetSelect = /** @type {any} */ (document.getElementById('select-admin-target-user'));
             const targetUserId = targetSelect ? targetSelect.value : '';
             const targetUserName = targetSelect && targetSelect.options[targetSelect.selectedIndex] ? targetSelect.options[targetSelect.selectedIndex].text : 'Usuario';
             
-            const pinInput = document.getElementById('input-admin-quick-pin');
+            const pinInput = /** @type {any} */ (document.getElementById('input-admin-quick-pin'));
             const pinVal = (pinInput ? pinInput.value : '').trim();
 
             if (!targetUserId) {
@@ -592,24 +593,24 @@ function initAdminDashboardListeners() {
             e.preventDefault();
             triggerHaptic(20);
             
-            const id = document.getElementById('edit-prod-id').value;
+            const id = /** @type {any} */ (document.getElementById('edit-prod-id')).value;
             const product = products.find(p => p.id === id);
             if (!product) return;
 
-            const newName = document.getElementById('edit-prod-name').value.trim();
-            const newPrice = parseFloat(document.getElementById('edit-prod-price').value) || 0;
-            const newCost = parseFloat(document.getElementById('edit-prod-cost').value) || 0;
-            const newPriceBs = Math.round((parseFloat(document.getElementById('edit-prod-price-bs-fixed').value) || 0) * 100) / 100;
-            const newCategory = document.getElementById('edit-prod-category').value;
-            const stockVal = parseInt(document.getElementById('edit-prod-stock').value) || 0;
-            const maxValRaw = parseInt(document.getElementById('edit-prod-max').value);
+            const newName = /** @type {any} */ (document.getElementById('edit-prod-name')).value.trim();
+            const newPrice = parseFloat(/** @type {any} */ (document.getElementById('edit-prod-price')).value) || 0;
+            const newCost = parseFloat(/** @type {any} */ (document.getElementById('edit-prod-cost')).value) || 0;
+            const newPriceBs = Math.round((parseFloat(/** @type {any} */ (document.getElementById('edit-prod-price-bs-fixed')).value) || 0) * 100) / 100;
+            const newCategory = /** @type {any} */ (document.getElementById('edit-prod-category')).value;
+            const stockVal = parseInt(/** @type {any} */ (document.getElementById('edit-prod-stock')).value) || 0;
+            const maxValRaw = parseInt(/** @type {any} */ (document.getElementById('edit-prod-max')).value);
             const maxVal = isNaN(maxValRaw) ? 0 : Math.max(0, maxValRaw);
-            const minVal = parseInt(document.getElementById('edit-prod-min').value) || 0;
-            const skuEl = document.getElementById('edit-prod-sku');
+            const minVal = parseInt(/** @type {any} */ (document.getElementById('edit-prod-min')).value) || 0;
+            const skuEl = /** @type {any} */ (document.getElementById('edit-prod-sku'));
             const newSku = skuEl && skuEl.value.trim() ? skuEl.value.trim() : null;
-            const taxExemptEl = document.getElementById('edit-prod-tax-exempt');
+            const taxExemptEl = /** @type {any} */ (document.getElementById('edit-prod-tax-exempt'));
             const newTaxExempt = !!(taxExemptEl && taxExemptEl.checked);
-            const imgUrlEl = document.getElementById('edit-prod-image-url');
+            const imgUrlEl = /** @type {any} */ (document.getElementById('edit-prod-image-url'));
             const newImageUrl = imgUrlEl ? sanitizeLocalProductImageUrl(imgUrlEl.value) : (product.image_url || null);
 
             if (!newName) {
@@ -672,10 +673,10 @@ function initAdminDashboardListeners() {
     }
 
     // Foto del producto (subida a Supabase Storage product-images + preview en vivo)
-    const btnUploadPhoto = document.getElementById('btn-edit-prod-upload-photo');
-    const photoFileInput = document.getElementById('edit-prod-photo-file');
+    const btnUploadPhoto = /** @type {any} */ (document.getElementById('btn-edit-prod-upload-photo'));
+    const photoFileInput = /** @type {any} */ (document.getElementById('edit-prod-photo-file'));
     const btnClearPhoto = document.getElementById('btn-edit-prod-clear-photo');
-    const photoUrlInput = document.getElementById('edit-prod-image-url');
+    const photoUrlInput = /** @type {any} */ (document.getElementById('edit-prod-image-url'));
     if (btnUploadPhoto && photoFileInput) {
         btnUploadPhoto.addEventListener('click', () => {
             photoFileInput.value = '';
@@ -684,7 +685,7 @@ function initAdminDashboardListeners() {
         photoFileInput.addEventListener('change', async () => {
             const file = photoFileInput.files && photoFileInput.files[0];
             if (!file) return;
-            const prodId = document.getElementById('edit-prod-id')?.value || 'producto';
+            const prodId = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-prod-id'))?.value || 'producto';
             if (!window.SupabaseManager?.isConfigured?.() || !navigator.onLine) {
                 window.UIManager.showToast('⚠️ Necesitas conexión para subir fotos.', 'fa-solid fa-wifi');
                 return;
@@ -725,7 +726,7 @@ function initAdminDashboardListeners() {
     const btnEditProdHidden = document.getElementById('btn-edit-prod-hidden');
     if (btnEditProdHidden) {
         btnEditProdHidden.addEventListener('click', () => {
-            const id = document.getElementById('edit-prod-id').value;
+            const id = /** @type {any} */ (document.getElementById('edit-prod-id')).value;
             if (id) toggleProductHidden(id);
         });
     }
@@ -794,7 +795,7 @@ async function refreshActivityLogsView() {
  * whatever's currently typed in #admin-logs-search (action, details, actor).
  */
 function applyActivityLogsFilter() {
-    const searchInput = document.getElementById('admin-logs-search');
+    const searchInput = /** @type {HTMLInputElement | null} */ (document.getElementById('admin-logs-search'));
     const term = (searchInput?.value || '').trim().toLowerCase();
 
     if (!term) {
@@ -816,9 +817,9 @@ function applyActivityLogsFilter() {
  */
 function initAgentListeners() {
     const chatForm = document.getElementById('agent-chat-form');
-    const chatInput = document.getElementById('agent-chat-input');
+    const chatInput = /** @type {any} */ (document.getElementById('agent-chat-input'));
     const chatMessages = document.getElementById('agent-chat-messages');
-    const prefGeminiKey = document.getElementById('pref-gemini-key');
+    const prefGeminiKey = /** @type {any} */ (document.getElementById('pref-gemini-key'));
 
     if (prefGeminiKey && window.AgentManager) {
         prefGeminiKey.value = window.AgentManager.getGeminiApiKey();
@@ -970,8 +971,8 @@ async function loadAndRenderSystemControl() {
 
     const askAgentCallback = (promptText) => {
         const tabAgentBtn = document.getElementById('admin-tab-btn-agent');
-        const input = document.getElementById('agent-chat-input');
-        const form = document.getElementById('agent-chat-form');
+        const input = /** @type {HTMLInputElement | null} */ (document.getElementById('agent-chat-input'));
+        const form = /** @type {any} */ (document.getElementById('agent-chat-form'));
         if (tabAgentBtn) tabAgentBtn.click();
         if (input && promptText) {
             input.value = promptText;
@@ -1052,9 +1053,9 @@ async function loadAndRenderSystemControl() {
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         handleUserLogin,
-        calculateTotals: (sales, expenses) => (typeof window !== 'undefined' && window.SalesManager ? window.SalesManager.calculateTotals(sales, expenses) : require('./sales.js').calculateTotals(sales, expenses)),
-        validateStockAdjustment: (stock, delta) => (typeof window !== 'undefined' && window.InventoryManager ? window.InventoryManager.validateStockAdjustment(stock, delta) : require('./inventory.js').validateStockAdjustment(stock, delta)),
-        checkRolePermission: (role, action) => (typeof window !== 'undefined' && window.AuthManager ? window.AuthManager.checkRolePermission(role, action) : require('./auth.js').checkRolePermission(role, action)),
+        calculateTotals: (sales, expenses) => (typeof window !== 'undefined' && window.SalesManager ? window.SalesManager.calculateTotals(sales, expenses) : (/** @type {any} */ (require))('./sales.js').calculateTotals(sales, expenses)),
+        validateStockAdjustment: (stock, delta) => (typeof window !== 'undefined' && window.InventoryManager ? window.InventoryManager.validateStockAdjustment(stock, delta) : (/** @type {any} */ (require))('./inventory.js').validateStockAdjustment(stock, delta)),
+        checkRolePermission: (role, action) => (typeof window !== 'undefined' && window.AuthManager ? window.AuthManager.checkRolePermission(role, action) : (/** @type {any} */ (require))('./auth.js').checkRolePermission(role, action)),
         applyStockLoad,
         invoiceDataForAccount,
         applyStockCount,

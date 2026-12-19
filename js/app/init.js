@@ -1,3 +1,4 @@
+// @ts-check
 // Arranque al cargar la página (DOMContentLoaded) y funciones publicadas en window.
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -139,9 +140,9 @@ document.addEventListener('DOMContentLoaded', () => {
     window.bcvEurRate = bcvEurRate;
     bcvLastFetchTime = window.StorageManager.loadBcvLastFetch() || null;
     
-    const headerBcvInput = document.getElementById('header-bcv-rate-input');
-    const autoBcvCheckbox = document.getElementById('pref-bcv-auto');
-    const bcvRateInput = document.getElementById('pref-bcv-rate');
+    const headerBcvInput = /** @type {any} */ (document.getElementById('header-bcv-rate-input'));
+    const autoBcvCheckbox = /** @type {any} */ (document.getElementById('pref-bcv-auto'));
+    const bcvRateInput = /** @type {any} */ (document.getElementById('pref-bcv-rate'));
     
     if (headerBcvInput) {
         headerBcvInput.value = bcvRate;
@@ -243,8 +244,8 @@ document.addEventListener('DOMContentLoaded', () => {
         updateBcvHeaderDisplay();
     });
 
-    document.getElementById('pref-sound').checked = preferences.sound !== false;
-    document.getElementById('pref-vibrate').checked = preferences.vibration !== false;
+    /** @type {any} */ (document.getElementById('pref-sound')).checked = preferences.sound !== false;
+    /** @type {any} */ (document.getElementById('pref-vibrate')).checked = preferences.vibration !== false;
     // Left blank unless this device has a genuine override saved. These two
     // fields used to be pre-filled with the project URL and a hardcoded legacy
     // JWT anon key, which meant simply toggling Sonido or Vibración in this
@@ -252,16 +253,16 @@ document.addEventListener('DOMContentLoaded', () => {
     // saved preference over the build-injected value. One unrelated tap and the
     // device was pinned forever to a key nobody could rotate. The placeholders
     // show what the app falls back to without persisting anything.
-    const prefUrlInput = document.getElementById('pref-supabase-url');
-    const prefKeyInput = document.getElementById('pref-supabase-key');
+    const prefUrlInput = /** @type {any} */ (document.getElementById('pref-supabase-url'));
+    const prefKeyInput = /** @type {any} */ (document.getElementById('pref-supabase-key'));
     prefUrlInput.value = preferences.supabaseUrl || '';
     prefUrlInput.placeholder = 'Por defecto: el proyecto configurado en el despliegue';
     prefKeyInput.value = preferences.supabaseKey || '';
     prefKeyInput.placeholder = 'Por defecto: la llave pública del despliegue';
 
-    const pinLocalInput = document.getElementById('pref-pin-local');
-    const pinCocinaInput = document.getElementById('pref-pin-cocina');
-    const pinAdminInput = document.getElementById('pref-pin-admin');
+    const pinLocalInput = /** @type {any} */ (document.getElementById('pref-pin-local'));
+    const pinCocinaInput = /** @type {any} */ (document.getElementById('pref-pin-cocina'));
+    const pinAdminInput = /** @type {any} */ (document.getElementById('pref-pin-admin'));
     if (pinLocalInput) pinLocalInput.value = pinLocal;
     if (pinCocinaInput) pinCocinaInput.value = pinCocina;
     if (pinAdminInput) pinAdminInput.value = pinAdmin;
@@ -296,8 +297,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (loginForm) {
         loginForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const userInput = document.getElementById('login-username-input');
-            const passInput = document.getElementById('login-password-input');
+            const userInput = /** @type {any} */ (document.getElementById('login-username-input'));
+            const passInput = /** @type {any} */ (document.getElementById('login-password-input'));
             const username = userInput ? userInput.value : '';
             const password = passInput ? passInput.value : '';
             await handleUserLogin(username, password);
@@ -307,7 +308,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnTogglePass = document.getElementById('btn-toggle-password');
     if (btnTogglePass) {
         btnTogglePass.addEventListener('click', () => {
-            const passInput = document.getElementById('login-password-input');
+            const passInput = /** @type {any} */ (document.getElementById('login-password-input'));
             if (passInput) {
                 const isPass = passInput.type === 'password';
                 passInput.type = isPass ? 'text' : 'password';
@@ -320,8 +321,8 @@ document.addEventListener('DOMContentLoaded', () => {
     quickUserPills.forEach(pill => {
         pill.addEventListener('click', () => {
             const targetUser = pill.getAttribute('data-user');
-            const userInput = document.getElementById('login-username-input');
-            const passInput = document.getElementById('login-password-input');
+            const userInput = /** @type {any} */ (document.getElementById('login-username-input'));
+            const passInput = /** @type {any} */ (document.getElementById('login-password-input'));
             if (userInput) userInput.value = targetUser;
             if (passInput) passInput.focus();
             triggerHaptic(10);
@@ -348,13 +349,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            const id = document.getElementById('user-modal-id').value;
-            const name = document.getElementById('user-modal-name').value.trim();
-            const username = document.getElementById('user-modal-username').value.trim().toLowerCase();
-            const password = document.getElementById('user-modal-password').value;
-            const role = document.getElementById('user-modal-role').value;
+            const id = /** @type {any} */ (document.getElementById('user-modal-id')).value;
+            const name = /** @type {any} */ (document.getElementById('user-modal-name')).value.trim();
+            const username = /** @type {any} */ (document.getElementById('user-modal-username')).value.trim().toLowerCase();
+            const password = /** @type {any} */ (document.getElementById('user-modal-password')).value;
+            const role = /** @type {any} */ (document.getElementById('user-modal-role')).value;
 
-            const submitBtn = userForm.querySelector('button[type="submit"]');
+            const submitBtn = /** @type {HTMLButtonElement | null} */ (userForm.querySelector('button[type="submit"]'));
 
             if (id) {
                 // Editing: name/role only. Username maps to the account's real
@@ -539,7 +540,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // with what this device already has, then reconnects the realtime
         // channel and re-reads everything (same as reopening the tab), for
         // when an account taken on another device seems slow to show up.
-        const btnRefreshCuentas = document.getElementById('btn-refresh-cuentas');
+        const btnRefreshCuentas = /** @type {any} */ (document.getElementById('btn-refresh-cuentas'));
         if (btnRefreshCuentas) {
             btnRefreshCuentas.addEventListener('click', async () => {
                 if (btnRefreshCuentas.disabled) return;
@@ -582,9 +583,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Converter Calculator Logic (USD <-> VES <-> EUR BCV)
-    const calcUsd = document.getElementById('calc-usd');
-    const calcVes = document.getElementById('calc-ves');
-    const calcEur = document.getElementById('calc-eur');
+    const calcUsd = /** @type {any} */ (document.getElementById('calc-usd'));
+    const calcVes = /** @type {any} */ (document.getElementById('calc-ves'));
+    const calcEur = /** @type {any} */ (document.getElementById('calc-eur'));
     if (calcUsd && calcVes) {
         calcUsd.addEventListener('input', () => {
             const usd = parseFloat(calcUsd.value);
@@ -630,7 +631,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Buscador rápido del menú (Ctrl+K / botón de lupa)
     const quickModal = document.getElementById('quick-menu-modal');
-    const quickInput = document.getElementById('quick-menu-input');
+    const quickInput = /** @type {any} */ (document.getElementById('quick-menu-input'));
     const quickList = document.getElementById('quick-menu-list');
     const btnQuickMenu = document.getElementById('btn-quick-menu');
     let quickActiveIndex = 0;
@@ -709,7 +710,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </button>
         `).join('');
 
-        quickList.querySelectorAll('.quick-menu-item').forEach(btn => {
+        quickList.querySelectorAll('.quick-menu-item').forEach(/** @param {any} btn */ btn => {
             btn.addEventListener('click', () => {
                 const idx = Number(btn.dataset.idx);
                 selectQuickMenuEntry(quickCurrentItems[idx]);
@@ -849,7 +850,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-cierre-dia-close').addEventListener('click', closeDayCloseModal);
     document.getElementById('btn-clean-offline-cache').addEventListener('click', handleCleanOfflineCache);
     document.getElementById('btn-cierre-dia-confirm').addEventListener('click', async (ev) => {
-        const confirmBtn = ev.currentTarget;
+        const confirmBtn = /** @type {HTMLButtonElement} */ (ev.currentTarget);
         if (confirmBtn.disabled) return;
         confirmBtn.disabled = true;
         confirmBtn.style.opacity = '0.6';
@@ -967,7 +968,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-lock-user').addEventListener('click', lockSession);
 
     // 17b. Bind logo click to reload page
-    const logoContainer = document.querySelector('.logo-container');
+    const logoContainer = /** @type {any} */ (document.querySelector('.logo-container'));
     if (logoContainer) {
         logoContainer.style.cursor = 'pointer';
         logoContainer.title = 'Toca el logo para recargar la aplicación';

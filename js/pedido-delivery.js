@@ -1,3 +1,4 @@
+// @ts-check
 // Entrega y pago de los pedidos web: datos del Pago Móvil y el mensaje de
 // WhatsApp que el cliente manda con su pedido (y luego el comprobante).
 // Lo usan index.html (popup "Hacer Pedido") y pedido.html, y lo prueba

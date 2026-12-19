@@ -1,3 +1,4 @@
+// @ts-check
 process.env.TZ = 'America/Caracas';
 
 const { SupabaseRest } = require('../lib/bot-shared');
@@ -71,6 +72,7 @@ async function writeOrThrow(supabaseUrl, serviceKey, method, path, body, prefer)
         const detail = await resp.text().catch(() => '');
         const table = path.split('?')[0];
         console.error(`daily-restock: ${method} ${table} failed (HTTP ${resp.status}): ${detail}`);
+        /** @type {Error & { status?: number, detail?: string }} */
         const err = new Error(`Supabase ${method} ${table} failed (HTTP ${resp.status})`);
         err.status = resp.status;
         err.detail = detail;

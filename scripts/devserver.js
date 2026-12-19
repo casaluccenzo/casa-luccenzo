@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Local dev server for Casa Lucenzo.
  *

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Reloj corregido con la hora del servidor.
  *
@@ -46,7 +47,7 @@
     // --- Date corregido ---------------------------------------------------
     function FixedDate(...args) {
         if (!new.target) return new RealDate(realNow() + desfase).toString();
-        const d = args.length === 0 ? new RealDate(realNow() + desfase) : new RealDate(...args);
+        const d = args.length === 0 ? new RealDate(realNow() + desfase) : new (/** @type {any} */ (RealDate))(...args);
         if (new.target !== FixedDate) Object.setPrototypeOf(d, new.target.prototype);
         return d;
     }
@@ -55,7 +56,7 @@
     FixedDate.parse = RealDate.parse;
     FixedDate.UTC = RealDate.UTC;
     Object.defineProperty(FixedDate, 'name', { value: 'Date' });
-    window.Date = FixedDate;
+    window.Date = /** @type {any} */ (FixedDate);
 
     // --- Aviso en pantalla -------------------------------------------------
     function textoDesfase(ms) {

@@ -1,3 +1,4 @@
+// @ts-check
 // Caja registradora, historial de ventas, gastos, P&L y rentabilidad.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -168,7 +169,7 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
         groups[key].total += sale.price;
     });
 
-    const groupedList = Object.values(groups).sort((a, b) => parseUTCTimestamp(b.timestamp) - parseUTCTimestamp(a.timestamp));
+    const groupedList = Object.values(groups).sort((a, b) => parseUTCTimestamp(b.timestamp).getTime() - parseUTCTimestamp(a.timestamp).getTime());
 
     groupedList.forEach(group => {
         const item = document.createElement('div');
@@ -268,7 +269,7 @@ function renderExpenses(expenses, onRemove) {
 /**
  * Lista de gastos del panel admin, filtrada por mes y categoría.
  * @param {Array} expenses Filas de expenses (con category, currency, bcv_rate)
- * @param {{month:string, category:string, bcvRate:number}} filter
+ * @param {{month?:string, category?:string, bcvRate?:number}} filter
  *   month: 'YYYY-MM' | '' (todos). category: '' (todas) | clave.
  * @param {Function} onDelete uuid => void
  */
@@ -331,7 +332,7 @@ function renderAdminExpenses(expenses = [], filter = {}, onDelete) {
             <span>Total del filtro</span><span>${fmtUsd(total)}</span>
         </div>`;
 
-    container.querySelectorAll('.btn-delete-expense').forEach(btn => {
+    container.querySelectorAll('.btn-delete-expense').forEach(/** @param {any} btn */ btn => {
         btn.addEventListener('click', () => onDelete && onDelete(btn.dataset.uuid));
     });
 }
@@ -339,7 +340,7 @@ function renderAdminExpenses(expenses = [], filter = {}, onDelete) {
 /**
  * Pinta el resumen de Ganancias (cascada + gráfico diario + categorías + abonos).
  * @param {Object} pnl  Salida de AnalyticsManager.aggregatePnl
- * @param {{mode:string}} opts
+ * @param {{mode?:string}} opts
  */
 function renderPnl(pnl, opts = {}) {
     const c = document.getElementById('admin-pnl-container');
@@ -410,12 +411,12 @@ function renderPnl(pnl, opts = {}) {
 
     const gastosRow = document.getElementById('pnl-gastos-row');
     if (gastosRow) gastosRow.addEventListener('click', () => {
-        c.querySelectorAll('.pnl-gasto-detail').forEach(r => {
+        c.querySelectorAll('.pnl-gasto-detail').forEach(/** @param {any} r */ r => {
             r.style.display = r.style.display === 'none' ? 'table-row' : 'none';
         });
     });
-    c.querySelectorAll('.pnl-cat-row').forEach(row => row.addEventListener('click', () => {
-        const dd = c.querySelector(`.pnl-cat-dd[data-idx="${row.dataset.idx}"]`);
+    c.querySelectorAll('.pnl-cat-row').forEach(/** @param {any} row */ row => row.addEventListener('click', () => {
+        const dd = /** @type {HTMLElement | null} */ (c.querySelector(`.pnl-cat-dd[data-idx="${row.dataset.idx}"]`));
         if (dd) dd.style.display = dd.style.display === 'none' ? 'block' : 'none';
     }));
 }
@@ -529,8 +530,8 @@ function renderRentabilidad(r) {
 
     c.querySelectorAll('.rent-open-costs').forEach(b => b.addEventListener('click', () => openRentCosts()));
 
-    c.querySelectorAll('.rent-cat-row').forEach(row => row.addEventListener('click', () => {
-        c.querySelectorAll(`.rent-prod-row[data-parent="${row.dataset.idx}"]`).forEach(pr => {
+    c.querySelectorAll('.rent-cat-row').forEach(/** @param {any} row */ row => row.addEventListener('click', () => {
+        c.querySelectorAll(`.rent-prod-row[data-parent="${row.dataset.idx}"]`).forEach(/** @param {any} pr */ pr => {
             pr.style.display = pr.style.display === 'none' ? 'table-row' : 'none';
         });
     }));
@@ -543,7 +544,7 @@ function renderRentabilidad(r) {
  * dos, así que cambiarlo, agregar o quitar una persona afecta a ambos.
  * @param {Array<{field,titulo,baseBs,gananciaBs,gastosBs}>} blocks
  * @param {Array<{nombre,pct,pctOtros}>} shares
- * @param {{onChange:Function, onReset:Function}} handlers onChange(newShares)
+ * @param {{onChange?:Function, onReset?:Function}} handlers onChange(newShares)
  */
 function renderRentReparto(blocks, shares, handlers = {}) {
     const c = document.getElementById('admin-rent-reparto');
@@ -588,16 +589,16 @@ function renderRentReparto(blocks, shares, handlers = {}) {
       </div>`;
 
     const emit = l => handlers.onChange && handlers.onChange(l);
-    c.querySelectorAll('.rent-rep-name').forEach(inp => inp.addEventListener('change', () => {
+    c.querySelectorAll('.rent-rep-name').forEach(/** @param {any} inp */ inp => inp.addEventListener('change', () => {
         // Sin repintar el bloque: si justo después se toca la ✕ de otra fila,
         // repintar aquí borraba ese botón y el toque se perdía.
         list[Number(inp.dataset.i)].nombre = inp.value;
         if (handlers.onChange) handlers.onChange(list, { soloNombre: true });
     }));
-    c.querySelectorAll('.rent-rep-pct').forEach(inp => inp.addEventListener('change', () => {
+    c.querySelectorAll('.rent-rep-pct').forEach(/** @param {any} inp */ inp => inp.addEventListener('change', () => {
         list[Number(inp.dataset.i)][inp.dataset.field] = parseFloat(inp.value) || 0; emit(list);
     }));
-    c.querySelectorAll('.rent-rep-del').forEach(b => b.addEventListener('click', () => {
+    c.querySelectorAll('.rent-rep-del').forEach(/** @param {any} b */ b => b.addEventListener('click', () => {
         list.splice(Number(b.dataset.i), 1); emit(list);
     }));
     const add = document.getElementById('btn-rent-rep-add');
@@ -682,7 +683,7 @@ function renderRentCosts(products, onSave) {
         }).join('')}`).join('')}
       </div>`;
 
-    c.querySelectorAll('.rent-cost-cur-btn').forEach(b => b.addEventListener('click', () => {
+    c.querySelectorAll('.rent-cost-cur-btn').forEach(/** @param {any} b */ b => b.addEventListener('click', () => {
         try { localStorage.setItem(RENT_COST_CUR_KEY, b.dataset.cur); } catch (e) { /* ignore */ }
         renderRentCosts(products, onSave);
     }));
@@ -696,8 +697,8 @@ function renderRentCosts(products, onSave) {
         } else openRentCosts();
     });
 
-    c.querySelectorAll('.rent-cost-save').forEach(b => b.addEventListener('click', async () => {
-        const inp = Array.from(c.querySelectorAll(".rent-cost-input")).find(i => i.dataset.id === b.dataset.id);
+    c.querySelectorAll('.rent-cost-save').forEach(/** @param {any} b */ b => b.addEventListener('click', async () => {
+        const inp = /** @type {HTMLInputElement | undefined} */ (Array.from(c.querySelectorAll(".rent-cost-input")).find(/** @param {any} i */ i => i.dataset.id === b.dataset.id));
         if (!inp || String(inp.value).trim() === "") { inp && inp.focus(); return; } // vacío: no borra el costo
         const v = Math.round((parseFloat(inp.value) || 0) * 100) / 100;
         if (v < 0) return;
@@ -712,7 +713,7 @@ function renderRentCosts(products, onSave) {
  * días) del reparto de los pastelitos, sea cual sea el período.
  * @param {Object} f Salida de AnalyticsManager.fixedExpensesTotal
  * @param {string} estado 'idle'|'loading'|'ok'|'sin-tabla'|'error'
- * @param {{onSave:Function, onRemove:Function, onRetry:Function}} handlers
+ * @param {{onSave?:Function, onRemove?:Function, onRetry?:Function}} handlers
  */
 let rentFijoNuevo = false;
 function renderRentFijos(f, estado, handlers = {}) {
@@ -772,17 +773,17 @@ function renderRentFijos(f, estado, handlers = {}) {
         moneda: box.querySelector('.rent-fijo-moneda').value
     });
 
-    c.querySelectorAll('.rent-fijo:not(.nuevo)').forEach(box => {
+    c.querySelectorAll('.rent-fijo:not(.nuevo)').forEach(/** @param {any} box */ box => {
         const orig = items.find(x => String(x.id) === box.dataset.id);
         const save = () => {
             const d = read(box);
             if (!orig || (d.nombre.trim() === orig.nombre && d.monto === orig.monto && d.moneda === orig.moneda)) return;
-            if (!d.nombre.trim()) { box.querySelector('.rent-fijo-name').value = orig.nombre; return; }
+            if (!d.nombre.trim()) { /** @type {HTMLInputElement} */ (box.querySelector('.rent-fijo-name')).value = orig.nombre; return; }
             handlers.onSave && handlers.onSave(d);
         };
         box.querySelectorAll('input, select').forEach(el => el.addEventListener('change', save));
         box.querySelector('.rent-fijo-del').addEventListener('click', () => {
-            const del = box.querySelector('.rent-fijo-del');
+            const del = /** @type {HTMLElement} */ (box.querySelector('.rent-fijo-del'));
             if (del.dataset.confirm !== '1') {
                 // Segundo toque confirma (sin ventanas del navegador).
                 del.dataset.confirm = '1';
@@ -797,16 +798,16 @@ function renderRentFijos(f, estado, handlers = {}) {
     const add = c.querySelector('.rent-fijo-add');
     if (add) add.addEventListener('click', () => {
         rentFijoNuevo = true; rerender();
-        const n = c.querySelector('.rent-fijo.nuevo .rent-fijo-name'); if (n) n.focus();
+        const n = /** @type {HTMLElement | null} */ (c.querySelector('.rent-fijo.nuevo .rent-fijo-name')); if (n) n.focus();
     });
     const cancel = c.querySelector('.rent-fijo-cancel');
     if (cancel) cancel.addEventListener('click', () => { rentFijoNuevo = false; rerender(); });
-    const saveNew = c.querySelector('.rent-fijo-save-new');
+    const saveNew = /** @type {HTMLButtonElement | null} */ (c.querySelector('.rent-fijo-save-new'));
     if (saveNew) saveNew.addEventListener('click', async () => {
         const box = c.querySelector('.rent-fijo.nuevo');
         const d = read(box);
-        if (!d.nombre.trim()) { box.querySelector('.rent-fijo-name').focus(); return; }
-        if (!(d.monto > 0)) { box.querySelector('.rent-fijo-monto').focus(); return; }
+        if (!d.nombre.trim()) { /** @type {HTMLElement} */ (box.querySelector('.rent-fijo-name')).focus(); return; }
+        if (!(d.monto > 0)) { /** @type {HTMLElement} */ (box.querySelector('.rent-fijo-monto')).focus(); return; }
         saveNew.disabled = true;
         let ok;
         try { ok = handlers.onSave ? await handlers.onSave(d) : false; } finally { saveNew.disabled = false; }

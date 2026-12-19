@@ -1,3 +1,4 @@
+// @ts-check
 // Carrito: comida del personal, combos, delivery, extras y carrito activo.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -243,8 +244,8 @@ function openDeliveryPicker(currentUsd = 0) {
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
     overlay.querySelector('.btn-combo-close').addEventListener('click', close);
     overlay.querySelectorAll('[data-usd]').forEach(btn => btn.addEventListener('click', () => save(parseFloat(btn.getAttribute('data-usd')))));
-    const input = overlay.querySelector('.delivery-input');
-    const preview = overlay.querySelector('.delivery-preview');
+    const input = /** @type {HTMLInputElement} */ (overlay.querySelector('.delivery-input'));
+    const preview = /** @type {HTMLElement} */ (overlay.querySelector('.delivery-preview'));
     const updatePreview = () => {
         const v = window.Combos.parseDeliveryUsd(input.value);
         preview.textContent = v === null ? `Escriba solo el monto en dólares (hasta $${D.maxUsd}).` : v > 0 ? `Delivery: ${money(v)}` : '';
@@ -311,29 +312,29 @@ function openDiscountPicker(subtotalUsd = 0, currentDiscount = null) {
     let selectedKind = currentMeta && currentMeta.kind === 'cortesia' ? 'cortesia' : 'descuento';
     const close = () => overlay.remove();
     const syncKind = () => {
-        overlay.querySelectorAll('.disc-kind-btn').forEach(b => {
+        overlay.querySelectorAll('.disc-kind-btn').forEach(/** @param {any} b */ b => {
             const active = b.dataset.kind === selectedKind;
             b.style.borderColor = active ? 'var(--color-gold)' : '';
             b.style.background = active ? 'rgba(201,162,74,0.22)' : '';
         });
     };
-    const amountInput = overlay.querySelector('.disc-amount');
-    const reasonInput = overlay.querySelector('.disc-reason');
-    const authInput = overlay.querySelector('.disc-auth');
+    const amountInput = /** @type {HTMLInputElement} */ (overlay.querySelector('.disc-amount'));
+    const reasonInput = /** @type {HTMLInputElement} */ (overlay.querySelector('.disc-reason'));
+    const authInput = /** @type {HTMLInputElement} */ (overlay.querySelector('.disc-auth'));
 
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
     overlay.querySelector('.btn-combo-close').addEventListener('click', close);
     overlay.querySelector('.disc-cancel').addEventListener('click', close);
-    overlay.querySelectorAll('.disc-kind-btn').forEach(btn => btn.addEventListener('click', () => {
+    overlay.querySelectorAll('.disc-kind-btn').forEach(/** @param {any} btn */ btn => btn.addEventListener('click', () => {
         selectedKind = btn.dataset.kind;
         syncKind();
     }));
-    overlay.querySelectorAll('[data-pct]').forEach(btn => btn.addEventListener('click', () => {
+    overlay.querySelectorAll('[data-pct]').forEach(/** @param {any} btn */ btn => btn.addEventListener('click', () => {
         const pct = Number(btn.dataset.pct) || 0;
         amountInput.value = (maxUsd * pct / 100).toFixed(2);
         if (pct === 100) { selectedKind = 'cortesia'; syncKind(); }
     }));
-    overlay.querySelectorAll('.disc-reason-chip').forEach(btn => btn.addEventListener('click', () => {
+    overlay.querySelectorAll('.disc-reason-chip').forEach(/** @param {any} btn */ btn => btn.addEventListener('click', () => {
         reasonInput.value = btn.dataset.reason;
     }));
     overlay.querySelector('.disc-form').addEventListener('submit', (e) => {
@@ -412,11 +413,11 @@ function openExtraPicker() {
     overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
     overlay.querySelector('.btn-combo-close').addEventListener('click', close);
 
-    const nameIn = overlay.querySelector('.extra-name');
-    const priceIn = overlay.querySelector('.extra-price');
-    const costIn = overlay.querySelector('.extra-cost');
+    const nameIn = /** @type {HTMLInputElement} */ (overlay.querySelector('.extra-name'));
+    const priceIn = /** @type {HTMLInputElement} */ (overlay.querySelector('.extra-price'));
+    const costIn = /** @type {HTMLInputElement} */ (overlay.querySelector('.extra-cost'));
     const qtyEl = overlay.querySelector('.extra-qty');
-    const preview = overlay.querySelector('.extra-preview');
+    const preview = /** @type {HTMLElement} */ (overlay.querySelector('.extra-preview'));
     const curBtns = overlay.querySelectorAll('[data-cur]');
 
     // Lee el formulario: { name, unitUsd, unitBs, costBs } o { error }.
@@ -434,7 +435,7 @@ function openExtraPicker() {
         return { name, unitUsd, unitBs, costBs: cost };
     };
     const update = () => {
-        curBtns.forEach(b => {
+        curBtns.forEach(/** @param {any} b */ b => {
             const on = b.getAttribute('data-cur') === currency;
             b.style.background = on ? 'var(--color-gold)' : 'transparent';
             b.style.color = on ? 'var(--color-bg-navy)' : 'var(--color-white)';

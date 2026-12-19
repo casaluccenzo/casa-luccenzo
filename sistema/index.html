@@ -159,6 +159,9 @@
                             <span>Tasa Bs:</span>
                             <input type="number" id="header-bcv-rate-input" step="0.0001" style="width: 5.75rem; height: 24px; background: rgba(201, 162, 74, 0.18); border: 1.5px solid var(--color-gold); border-radius: 6px; color: var(--color-gold); font-weight: 700; font-family: var(--font-mono); text-align: center; font-size: 12px; outline: none; padding: 0 4px;" title="Toca para cambiar la tasa manualmente">
                         </div>
+                        <div id="header-eur-badge" style="display: none; align-items: center; gap: 0.25rem; background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(147, 197, 253, 0.45); border-radius: 6px; padding: 2px 7px; color: #93C5FD; font-weight: 700; font-size: 11px; font-family: var(--font-mono); height: 24px; box-sizing: border-box;" title="Tasa EUR BCV oficial">
+                            <span id="header-eur-val">€ 0.00</span>
+                        </div>
                         <div id="header-cash-badge" style="display: flex; align-items: center; gap: 0.35rem; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 6px; padding: 2px 8px; color: var(--color-success); font-weight: 700; font-size: 12px; font-family: var(--font-mono); height: 24px; box-sizing: border-box;" title="Vendido hoy">
                             <i class="fa-solid fa-cash-register" style="font-size: 11px;"></i>
                             <span id="header-cash-val">$0.00</span>
@@ -180,6 +183,10 @@
             </div>
             
             <div class="header-actions">
+                <!-- Quick command/search palette trigger (Ctrl+K) -->
+                <button id="btn-quick-menu" class="btn-lock btn-quick-menu" title="Buscador rápido (Ctrl+K)" aria-label="Buscador rápido">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </button>
                 <!-- Lock button to lock screen and change user role -->
                 <button id="btn-lock-user" class="btn-lock" title="Bloquear Pantalla / Cambiar Rol">
                     <i class="fa-solid fa-lock"></i>
@@ -579,6 +586,18 @@
                                         <span style="font-weight: 900; color: var(--color-gold);">VES</span>
                                     </label>
                                     <input type="number" id="calc-ves" step="0.01" placeholder="Ej: 7324.78" class="form-input" style="font-size: 1.125rem; font-weight: bold; height: 44px;">
+                                </div>
+
+                                <div style="text-align: center; color: #93C5FD; font-size: 1.25rem; margin: -0.25rem 0;">
+                                    <i class="fa-solid fa-repeat"></i>
+                                </div>
+
+                                <div class="form-field">
+                                    <label class="form-label" style="display: flex; justify-content: space-between;">
+                                        <span>Monto en Euros (€)</span>
+                                        <span id="calc-eur-rate-label" style="font-weight: 900; color: var(--color-gold);">EUR</span>
+                                    </label>
+                                    <input type="number" id="calc-eur" step="0.01" placeholder="Ej: 10.00" class="form-input" style="font-size: 1.125rem; font-weight: bold; height: 44px;">
                                 </div>
                             </div>
                         </div>
@@ -1884,6 +1903,18 @@ Puedo ayudarte a revisar ventas, verificar stock, agregar gastos o modificar pre
             <div class="modal-footer" style="padding: 1rem 1.5rem; display: flex; justify-content: flex-end; border-top: 1px solid rgba(255,255,255,0.08);">
                 <button type="button" id="about-close" class="btn-touch" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: white; min-height: 40px; padding: 0 1.25rem; border-radius: var(--radius-md); font-size: 0.85rem; font-weight: 700; cursor: pointer;">Cerrar</button>
             </div>
+        </div>
+    </div>
+
+    <!-- ================= BUSCADOR RÁPIDO (Ctrl+K) ================= -->
+    <div id="quick-menu-modal" class="quick-menu-overlay hidden" role="dialog" aria-modal="true" aria-label="Buscador rápido del menú">
+        <div class="quick-menu-dialog">
+            <div class="quick-menu-head">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input id="quick-menu-input" class="quick-menu-input" type="search" placeholder="Ir a una sección o buscar producto... (↑↓ Enter)" autocomplete="off">
+                <span class="quick-menu-kbd">ESC</span>
+            </div>
+            <div id="quick-menu-list" class="quick-menu-list" role="listbox"></div>
         </div>
     </div>
 

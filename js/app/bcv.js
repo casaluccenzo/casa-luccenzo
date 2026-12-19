@@ -43,6 +43,21 @@ function updateBcvHeaderDisplay() {
     } else {
         el.title = 'Toca para cambiar la tasa manualmente (Modo Administrador)';
     }
+
+    const eurBadge = document.getElementById('header-eur-badge');
+    const eurVal = document.getElementById('header-eur-val');
+    if (eurBadge && eurVal) {
+        if (bcvEurRate > 0) {
+            eurVal.textContent = `€ ${bcvEurRate.toFixed(2)}`;
+            eurBadge.style.display = 'flex';
+        } else {
+            eurBadge.style.display = 'none';
+        }
+    }
+    const calcEurLabel = document.getElementById('calc-eur-rate-label');
+    if (calcEurLabel) {
+        calcEurLabel.textContent = bcvEurRate > 0 ? `EUR · Bs ${bcvEurRate.toFixed(2)}` : 'EUR';
+    }
 }
 
 /**
@@ -65,14 +80,17 @@ async function fetchBcvRate(force = false) {
         console.log("Fetching official BCV exchange rate...");
         let rate1 = 0;
         let rate2 = 0;
+        let eur1 = 0;
+        let eur2 = 0;
 
         // Provider 1: DolarVZLA (returns official rate for next business day)
         try {
             const res1 = await fetch('https://rates.dolarvzla.com/bcv/current.json');
             if (res1.ok) {
                 const data1 = await res1.json();
-                if (data1 && data1.current && data1.current.usd) {
-                    rate1 = parseFloat(data1.current.usd);
+                if (data1 && data1.current) {
+                    if (data1.current.usd) rate1 = parseFloat(data1.current.usd);
+                    if (data1.current.eur) eur1 = parseFloat(data1.current.eur);
                 }
             }
         } catch(e1) {
@@ -90,6 +108,33 @@ async function fetchBcvRate(force = false) {
             }
         } catch(e2) {
             console.warn("DolarAPI fetch failed:", e2);
+        }
+
+        // Fallback EUR official rate only if Provider 1 did not supply it
+        if (!(eur1 > 0)) {
+            try {
+                const resEur = await fetch('https://ve.dolarapi.com/v1/euros/oficial');
+                if (resEur.ok) {
+                    const dataEur = await resEur.json();
+                    if (dataEur && (dataEur.promedio || dataEur.monto || dataEur.precio)) {
+                        eur2 = parseFloat(dataEur.promedio || dataEur.monto || dataEur.precio);
+                    }
+                }
+            } catch(eEur) {
+                console.warn("DolarAPI EUR fetch failed:", eEur);
+            }
+        }
+
+        const newEur = Math.max(eur1 || 0, eur2 || 0);
+        if (newEur > 0) {
+            const eurChanged = bcvRateChangedEnough(bcvEurRate, newEur);
+            bcvEurRate = newEur;
+            window.bcvEurRate = bcvEurRate;
+            window.StorageManager.saveBcvPreferences(bcvRate, useAutoBcv, bcvEurRate);
+            updateBcvHeaderDisplay();
+            if (eurChanged && window.UIManager && typeof window.UIManager.renderQuickConversionTable === 'function') {
+                window.UIManager.renderQuickConversionTable();
+            }
         }
 
         // Pick the newest/highest valid official published rate

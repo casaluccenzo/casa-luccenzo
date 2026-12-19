@@ -293,8 +293,10 @@ function loadAllDataFromLocalStorage() {
     
     const bcvPrefs = window.StorageManager.loadBcvPreferences();
     bcvRate = bcvPrefs.bcvRate || 732.48;
+    bcvEurRate = parseFloat(bcvPrefs.bcvEurRate) || 0;
     useAutoBcv = bcvPrefs.useAutoBcv !== false;
     window.bcvRate = bcvRate;
+    window.bcvEurRate = bcvEurRate;
     
 
 

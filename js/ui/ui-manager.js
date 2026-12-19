@@ -8,6 +8,9 @@
 window.UIManager = {
     resetHistorialToToday: () => { if (historialDay) setHistorialDay(null); },
     switchView,
+    checkViewAccess,
+    buildQuickMenuEntries,
+    filterQuickMenuEntries,
     renderSearchBar,
     renderCategoryFilterBar,
     renderPendingDispatches,

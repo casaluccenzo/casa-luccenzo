@@ -322,9 +322,16 @@ function loadBcvPreferences() {
     return { bcvRate: 732.48, useAutoBcv: true };
 }
 
-function saveBcvPreferences(rate, auto) {
+function saveBcvPreferences(rate, auto, eurRate) {
     try {
-        localStorage.setItem(BCV_PREFS_KEY, JSON.stringify({ bcvRate: parseFloat(rate) || 732.48, useAutoBcv: !!auto }));
+        const prev = loadBcvPreferences() || {};
+        const parsedEur = eurRate !== undefined ? parseFloat(eurRate) : parseFloat(prev.bcvEurRate);
+        const resolvedEur = parsedEur > 0 ? parsedEur : (parseFloat(prev.bcvEurRate) || 0);
+        localStorage.setItem(BCV_PREFS_KEY, JSON.stringify({
+            bcvRate: parseFloat(rate) || 732.48,
+            useAutoBcv: !!auto,
+            bcvEurRate: resolvedEur
+        }));
     } catch(e) {
         console.error("Failed to save BCV preferences", e);
     }

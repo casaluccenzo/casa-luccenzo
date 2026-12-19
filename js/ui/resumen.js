@@ -584,9 +584,10 @@ function renderQuickConversionTable() {
     
     container.innerHTML = '';
     const bills = [1, 2, 5, 10, 20, 50, 100];
+    const usdRate = Number(window.bcvRate) || 1;
     
     bills.forEach(usd => {
-        const ves = usd * (window.bcvRate || 1);
+        const ves = usd * usdRate;
         const row = document.createElement('div');
         row.className = 'summary-row';
         row.style.padding = '0.375rem 0';
@@ -597,4 +598,30 @@ function renderQuickConversionTable() {
         `;
         container.appendChild(row);
     });
+
+    const eurRate = Number(window.bcvEurRate) || 0;
+    if (eurRate > 0) {
+        const heading = document.createElement('div');
+        heading.style.fontSize = '10px';
+        heading.style.fontWeight = '900';
+        heading.style.color = '#93C5FD';
+        heading.style.textTransform = 'uppercase';
+        heading.style.letterSpacing = '0.05em';
+        heading.style.margin = '0.75rem 0 0.25rem';
+        heading.textContent = `Euros BCV (€ 1 = Bs. ${eurRate.toFixed(2)})`;
+        container.appendChild(heading);
+
+        [1, 5, 10, 20, 50].forEach(eur => {
+            const ves = eur * eurRate;
+            const row = document.createElement('div');
+            row.className = 'summary-row';
+            row.style.padding = '0.375rem 0';
+            row.style.borderBottom = '1px solid rgba(255,255,255,0.05)';
+            row.innerHTML = `
+                <span style="font-weight: 700; color: #DBEAFE; font-size: 0.8125rem;">€${eur.toFixed(2)} EUR</span>
+                <span style="color: #93C5FD; font-weight: 800; font-size: 0.8125rem;">Bs. ${ves.toFixed(2)} VES</span>
+            `;
+            container.appendChild(row);
+        });
+    }
 }

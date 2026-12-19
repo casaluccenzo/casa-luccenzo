@@ -4,6 +4,7 @@ const path = require('path');
 const assert = require('assert');
 const { injectVersion } = require('../scripts/inject-version');
 const { minifyCss } = require('../scripts/minify-css');
+const { minifyJs } = require('../scripts/minify-js');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iv-'));
 fs.mkdirSync(path.join(tmp, 'sistema'), { recursive: true });
@@ -50,5 +51,21 @@ assert.ok(cssMin.includes('calc(100% - 16px)'), 'minifyCss must preserve spaces 
 assert.ok(cssMin.includes('"/* no borrar */  espacios"'), 'minifyCss must preserve quoted strings');
 assert.ok(cssMin.includes("url('data:image/svg+xml;utf8,<svg></svg>')"), 'minifyCss must preserve data URI strings');
 assert.ok(cssMin.length < cssSample.length, 'minifyCss must reduce size');
+
+// Verificar que minifyJs reduce tamaño preservando identificadores globales, strings y sintaxis moderna
+const jsSample = `
+// comentario de prueba
+function renderGlobalDemo(orderItem) {
+    const label = orderItem?.name ?? 'Sin nombre';
+    const url = "https://www.casalucenzo.com/?a=1&b=2";
+    return \`\${label} -> \${url}\`;
+}
+`;
+const jsMin = minifyJs(jsSample, 'demo.js');
+assert.ok(!jsMin.includes('comentario de prueba'), 'minifyJs must strip comments');
+assert.ok(jsMin.includes('function renderGlobalDemo(orderItem)'), 'minifyJs must preserve global identifiers');
+assert.ok(jsMin.includes('https://www.casalucenzo.com/?a=1&b=2'), 'minifyJs must preserve URLs');
+assert.ok(jsMin.includes('?.') && jsMin.includes('??'), 'minifyJs must preserve modern ES2020 syntax');
+assert.ok(jsMin.length < jsSample.length, 'minifyJs must reduce size');
 
 console.log('build.test.js: OK');

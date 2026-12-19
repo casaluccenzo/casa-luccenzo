@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "lib": ["ES2022", "DOM"]
+  },
+  "include": [
+    "types/globals.d.ts",
+    "lib/api-auth.js",
+    "js/auth.js",
+    "js/inventory.js",
+    "scripts/minify-css.js",
+    "scripts/minify-js.js"
+  ]
+}

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Casa Lucenzo - Authentication & Access Role Domain Module
  * Extracted from app.js / ui.js for modular architecture.

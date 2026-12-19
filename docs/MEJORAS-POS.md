@@ -34,10 +34,10 @@ Regla: todo se prueba primero en el proyecto Supabase `casa-lucenzo-dev` antes d
 ## Mejoras de código
 
 1. **Migrar `js/app/*.js` y `js/ui/*.js` a módulos ES (`import`/`export`)** (ya fueron partidos por pantalla, falta sacarlos del ámbito global compartido).
-2. **Bundler real (Vite).** El CSS ya se minifica en `scripts/build.js`, pero JS sigue sin minificar ni hash, y supabase-js, bcryptjs y Sentry se cargan desde CDN sin `integrity` (SRI). Vite resolvería las tres cosas.
+2. **Bundler y minificación:** CSS (`scripts/minify-css.js`) y JS (`scripts/minify-js.js` con `esbuild`, preservando globales con `minifyIdentifiers: false`) ya se minifican en `scripts/build.js` (`v1.0.124`), y los CDNs de terceros ya tienen SRI SHA-384 (`v1.0.115`). Pendiente futuro: hash por contenido y migración gradual a Vite.
 3. **Reforzar validación de ventas en el servidor** (hoy la migración `050_sale_price_checks.sql` registra alertas sin bloquear ventas; evaluar cobertura adicional).
 4. **Componentes gradualmente** (Vue 3, como PosVen, o React), empezando por la pantalla de caja, una vez hechos 1 y 2.
-5. **TypeScript o JSDoc con `// @ts-check`** para detectar errores de tipos antes de publicar.
+5. **TypeScript o JSDoc con `// @ts-check`:** iniciado en `v1.0.124` (`jsconfig.json`, `npm run typecheck` y paso en CI cubriendo `lib/api-auth.js`, `js/auth.js`, `js/inventory.js`, `scripts/minify-css.js` y `scripts/minify-js.js`). Se puede extender gradualmente al resto de módulos.
 6. **Separar caja y panel de administración** (avance parcial: `/centro-control` ya es vista independiente; falta separar el resto del panel admin de `sistema/index.html`).
 7. **Repositorio público:** valorar pasarlo a privado (`tools/` ya fue eliminado). La anon key es pública por diseño, pero el esquema y la lógica de negocio quedan a la vista de cualquiera.
 

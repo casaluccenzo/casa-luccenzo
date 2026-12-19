@@ -28,7 +28,7 @@ Regla: todo se prueba primero en el proyecto Supabase `casa-lucenzo-dev` antes d
 5. **Ficha de producto:** ocultar/publicar y margen visible ya están implementados (`v1.0.101`); faltan SKU o código de barras, foto, impuesto (exento/IVA) por ítem y categorías como tabla.
 6. **Descuentos/promociones** con registro propio (quién, cuánto, cuándo).
 7. **Catálogo digital público** desde los productos publicados, conectado a `pedido.html` y WhatsApp.
-8. Detalles: tasa EUR además de USD, buscador de menú (Ctrl+K), aviso claro cuando el rol no tiene acceso.
+8. ~~Detalles: tasa EUR además de USD, buscador de menú (Ctrl+K), aviso claro cuando el rol no tiene acceso.~~ — Implementado en `v1.0.119` (tasa EUR BCV oficial en cabecera/conversor/tabla rápida, paleta rápida `Ctrl+K` con salto a vistas/pestañas y productos, y `checkViewAccess` con avisos claros por rol).
 9. ~~`expenses` y `replenishments` vacías~~ — ya están activamente integradas (P&L/Rentabilidad, `fixed_expenses`, `insumo_purchases`, despachos con receta y mermas).
 
 ## Mejoras de código

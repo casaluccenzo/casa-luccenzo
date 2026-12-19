@@ -222,3 +222,148 @@ function renderCategoryFilterBar(activeCategory, onCategoryChange, products) {
         container.appendChild(btn);
     });
 }
+
+function normalizeQuickText(str) {
+    return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
+/**
+ * Determina si un rol tiene permiso para abrir una vista o pestaña de admin.
+ * Devuelve { allowed, reason } con explicación clara en español.
+ */
+function checkViewAccess(role, target) {
+    if (role === 'admin') return { allowed: true, reason: '' };
+    const t = String(target || '');
+    if (t === 'admin-dashboard' || t.startsWith('admin-tab-')) {
+        return {
+            allowed: false,
+            reason: 'Solo el perfil Administrador tiene acceso al Panel de Control y Configuración.'
+        };
+    }
+    if (t === 'cocina') {
+        if (role === 'cocina') return { allowed: true, reason: '' };
+        return {
+            allowed: false,
+            reason: 'La pantalla de Cocina solo está habilitada para Cocina o Administrador.'
+        };
+    }
+    if (['local', 'clientes', 'resumen', 'cambio', 'pedidos'].includes(t)) {
+        if (role === 'local') return { allowed: true, reason: '' };
+        return {
+            allowed: false,
+            reason: 'Esta sección de caja no está habilitada para el perfil Cocina.'
+        };
+    }
+    return { allowed: true, reason: '' };
+}
+
+const QUICK_VIEW_ITEMS = [
+    { target: 'local', label: 'Vitrina / Caja', subtitle: 'Cobrar productos y carrito', keywords: 'venta caja pos vitrina local cobrar', icon: 'fa-shop' },
+    { target: 'clientes', label: 'Clientes', subtitle: 'Cuentas activas e historial', keywords: 'cuentas abiertas historial facturas', icon: 'fa-users' },
+    { target: 'resumen', label: 'Resumen y Créditos', subtitle: 'Ventas del día y fiados', keywords: 'resumen fiados creditos deudas abonos', icon: 'fa-chart-line' },
+    { target: 'cocina', label: 'Cocina', subtitle: 'Comandas, despachos e insumos', keywords: 'cocina despachos tandas horno ingredientes', icon: 'fa-fire-burner' },
+    { target: 'cambio', label: 'Conversor y Cambio', subtitle: 'USD, Bs y EUR BCV + caja', keywords: 'cambio conversor dolar euro bolivar tasa bcv calculadora', icon: 'fa-money-bill-transfer' },
+    { target: 'pedidos', label: 'Pedidos Online', subtitle: 'Pedidos web y WhatsApp', keywords: 'pedidos online web delivery whatsapp', icon: 'fa-bag-shopping' },
+    { target: 'admin-dashboard', label: 'Panel de Control', subtitle: 'Administración y reportes', keywords: 'admin control configuracion reportes', icon: 'fa-shield-halved' }
+];
+
+const QUICK_ADMIN_TABS = [
+    { target: 'admin-tab-btn-summary', label: 'Admin: Resumen', subtitle: 'KPIs y estadísticas de la semana', keywords: 'dashboard kpi ventas resumen', icon: 'fa-gauge-high' },
+    { target: 'admin-tab-btn-analytics', label: 'Admin: Análisis de Ventas', subtitle: 'Ticket promedio, tickets y sabores', keywords: 'analisis estadisticas tickets ticket promedio mermas sabores', icon: 'fa-chart-column' },
+    { target: 'admin-tab-btn-products', label: 'Admin: Productos', subtitle: 'Catálogo, precios y stock', keywords: 'productos catalogo precios stock inventario', icon: 'fa-boxes-stacked' },
+    { target: 'admin-tab-btn-costs', label: 'Admin: Costos y Compras', subtitle: 'Insumos y calculadora de costos', keywords: 'costos compras insumos ingredientes recetas', icon: 'fa-scale-balanced' },
+    { target: 'admin-tab-btn-expenses', label: 'Admin: Gastos', subtitle: 'Registro y control de egresos', keywords: 'gastos egresos salidas', icon: 'fa-receipt' },
+    { target: 'admin-tab-btn-pnl', label: 'Admin: P&L (Resultados)', subtitle: 'Estado de resultados mensual', keywords: 'pnl resultados ganancia perdida pdf', icon: 'fa-file-invoice-dollar' },
+    { target: 'admin-tab-btn-rent', label: 'Admin: Rentabilidad', subtitle: 'Márgenes, fijos y reparto', keywords: 'rentabilidad margen socios reparto fijos', icon: 'fa-coins' },
+    { target: 'admin-tab-btn-system-health', label: 'Admin: Centro de Control', subtitle: 'Estado en vivo de servicios', keywords: 'centro control supabase vercel telegram salud crons', icon: 'fa-server' },
+    { target: 'admin-tab-btn-devices', label: 'Admin: Dispositivos', subtitle: 'Sesiones y equipos activos', keywords: 'dispositivos sesiones equipos', icon: 'fa-laptop' },
+    { target: 'admin-tab-btn-logs', label: 'Admin: Bitácora', subtitle: 'Actividad y auditoría del sistema', keywords: 'bitacora logs auditoria', icon: 'fa-clock-rotate-left' },
+    { target: 'admin-tab-btn-agent', label: 'Admin: Agente IA', subtitle: 'Asistente Lucenzo con Gemini', keywords: 'agente ia gemini asistente chat', icon: 'fa-wand-magic-sparkles' },
+    { target: 'admin-tab-btn-preferences', label: 'Admin: Preferencias', subtitle: 'Tasa BCV, usuarios y ajustes', keywords: 'preferencias ajustes tasa bcv usuarios pin', icon: 'fa-sliders' }
+];
+
+function buildQuickMenuEntries({ role, products = [], bcvRate = 1 } = {}) {
+    const entries = [];
+    const rate = Number(bcvRate) > 0 ? Number(bcvRate) : 1;
+
+    QUICK_VIEW_ITEMS.forEach(item => {
+        const access = checkViewAccess(role, item.target);
+        entries.push({
+            id: `view:${item.target}`,
+            kind: 'view',
+            target: item.target,
+            label: item.label,
+            subtitle: item.subtitle,
+            keywords: item.keywords,
+            icon: item.icon,
+            locked: !access.allowed,
+            lockReason: access.reason
+        });
+    });
+
+    if (role === 'admin') {
+        QUICK_ADMIN_TABS.forEach(tab => {
+            entries.push({
+                id: `tab:${tab.target}`,
+                kind: 'admin-tab',
+                target: tab.target,
+                label: tab.label,
+                subtitle: tab.subtitle,
+                keywords: tab.keywords,
+                icon: tab.icon,
+                locked: false,
+                lockReason: ''
+            });
+        });
+    }
+
+    if (role === 'admin' || role === 'local') {
+        const sellable = forSale(products).filter(p => p && !p.hidden);
+        sellable.forEach(p => {
+            const usd = (window.Combos && typeof window.Combos.fixedBs === 'function' && window.Combos.fixedBs(p) > 0)
+                ? window.Combos.fixedBs(p) / rate
+                : (Number(p.price) || 0);
+            const bs = (window.Combos && typeof window.Combos.fixedBs === 'function' && window.Combos.fixedBs(p) > 0)
+                ? window.Combos.fixedBs(p)
+                : usd * rate;
+            const cat = p.category || 'producto';
+            const stock = Number(p.stock) || 0;
+            entries.push({
+                id: `prod:${p.id}`,
+                kind: 'product',
+                target: 'local',
+                productId: p.id,
+                label: p.name || String(p.id),
+                subtitle: `${cat} · $${usd.toFixed(2)} / Bs ${Math.round(bs).toLocaleString('es-VE')} · stock: ${stock}`,
+                keywords: `producto agregar carrito ${cat} ${p.name || ''}`,
+                icon: 'fa-plus-circle',
+                locked: false,
+                lockReason: ''
+            });
+        });
+    }
+
+    return [
+        ...entries.filter(e => !e.locked),
+        ...entries.filter(e => e.locked)
+    ];
+}
+
+function filterQuickMenuEntries(entries = [], query = '') {
+    const terms = normalizeQuickText(query).split(/\s+/).filter(Boolean);
+    if (terms.length === 0) {
+        return entries.slice(0, 12);
+    }
+    const matched = entries.filter(e => {
+        const hay = normalizeQuickText(`${e.label || ''} ${e.subtitle || ''} ${e.keywords || ''}`);
+        return terms.every(t => hay.includes(t));
+    });
+    return [
+        ...matched.filter(e => !e.locked),
+        ...matched.filter(e => e.locked)
+    ].slice(0, 16);
+}

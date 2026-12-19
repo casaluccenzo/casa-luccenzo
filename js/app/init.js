@@ -133,8 +133,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Initialize BCV Exchange Rate
     const bcvPrefs = window.StorageManager.loadBcvPreferences();
     bcvRate = bcvPrefs.bcvRate || 732.48;
+    bcvEurRate = parseFloat(bcvPrefs.bcvEurRate) || 0;
     useAutoBcv = bcvPrefs.useAutoBcv !== false;
     window.bcvRate = bcvRate;
+    window.bcvEurRate = bcvEurRate;
     bcvLastFetchTime = window.StorageManager.loadBcvLastFetch() || null;
     
     const headerBcvInput = document.getElementById('header-bcv-rate-input');
@@ -143,8 +145,18 @@ document.addEventListener('DOMContentLoaded', () => {
     
     if (headerBcvInput) {
         headerBcvInput.value = bcvRate;
+        headerBcvInput.addEventListener('click', () => {
+            if (currentRole && currentRole !== 'admin') {
+                window.UIManager.showToast('🔒 Solo el Administrador puede cambiar la tasa BCV manualmente.', 'fa-solid fa-lock');
+            }
+        });
         
         headerBcvInput.addEventListener('change', () => {
+            if (currentRole && currentRole !== 'admin') {
+                headerBcvInput.value = bcvRate;
+                window.UIManager.showToast('🔒 Solo el Administrador puede cambiar la tasa BCV manualmente.', 'fa-solid fa-lock');
+                return;
+            }
             const val = parseFloat(headerBcvInput.value);
             if (val > 0) {
                 bcvRate = val;
@@ -402,10 +414,22 @@ document.addEventListener('DOMContentLoaded', () => {
         lockSession({ keepAuth: true });
     }
 
+    // Helper de permiso con aviso claro al usuario
+    const ensureViewAllowed = (target) => {
+        if (!currentRole || !window.UIManager || typeof window.UIManager.checkViewAccess !== 'function') return true;
+        const access = window.UIManager.checkViewAccess(currentRole, target);
+        if (!access.allowed) {
+            window.UIManager.showToast('🔒 ' + access.reason, 'fa-solid fa-lock');
+            return false;
+        }
+        return true;
+    };
+
     // 6. Bind navigation buttons (Dashboard, Vitrina, Clientes, Cocina, Fiados, Cambio)
     const btnAdminDash = document.getElementById('btn-admin-dashboard');
     if (btnAdminDash) {
         btnAdminDash.addEventListener('click', () => {
+            if (!ensureViewAllowed('admin-dashboard')) return;
             window.UIManager.switchView('admin-dashboard');
             updateAdminDashboard();
             loadAndRenderAdminStats();
@@ -424,6 +448,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.getElementById('btn-local').addEventListener('click', () => {
+        if (!ensureViewAllowed('local')) return;
         window.UIManager.switchView('local');
         window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
         window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
@@ -431,6 +456,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.getElementById('btn-clientes').addEventListener('click', () => {
+        if (!ensureViewAllowed('clientes')) return;
         window.UIManager.switchView('clientes');
         window.UIManager.renderClientesView(salesLog, handleUndoSale, handleEditSale, markTransactionAsPaid, products);
     });
@@ -438,6 +464,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnResumenNav = document.getElementById('btn-resumen');
     if (btnResumenNav) {
         btnResumenNav.addEventListener('click', () => {
+            if (!ensureViewAllowed('resumen')) return;
             window.UIManager.switchView('resumen');
             window.UIManager.renderClientesView(salesLog, handleUndoSale, handleEditSale, markTransactionAsPaid, products);
             window.UIManager.renderDebts(debts, settleDebtPayment, deletePaidDebt);
@@ -468,6 +495,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     document.getElementById('btn-cocina').addEventListener('click', () => {
+        if (!ensureViewAllowed('cocina')) return;
         window.UIManager.switchView('cocina');
         window.UIManager.renderCocina(products, deliverProduct, replenishments, salesLog);
         window.UIManager.renderIngredientsPantry(ingredients, addIngredientStock);
@@ -475,11 +503,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     document.getElementById('btn-cambio').addEventListener('click', () => {
+        if (!ensureViewAllowed('cambio')) return;
         window.UIManager.switchView('cambio');
         window.UIManager.renderQuickConversionTable();
     });
 
     document.getElementById('btn-pedidos').addEventListener('click', () => {
+        if (!ensureViewAllowed('pedidos')) return;
         window.UIManager.switchView('pedidos');
         window.UIManager.renderPedidosOnline(pedidosOnline, handleConfirmPedido, handleRechazarPedido);
     });
@@ -551,16 +581,20 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Converter Calculator Logic
+    // Converter Calculator Logic (USD <-> VES <-> EUR BCV)
     const calcUsd = document.getElementById('calc-usd');
     const calcVes = document.getElementById('calc-ves');
+    const calcEur = document.getElementById('calc-eur');
     if (calcUsd && calcVes) {
         calcUsd.addEventListener('input', () => {
             const usd = parseFloat(calcUsd.value);
             if (!isNaN(usd)) {
-                calcVes.value = (usd * bcvRate).toFixed(2);
+                const ves = usd * bcvRate;
+                calcVes.value = ves.toFixed(2);
+                if (calcEur) calcEur.value = bcvEurRate > 0 ? (ves / bcvEurRate).toFixed(2) : '';
             } else {
                 calcVes.value = '';
+                if (calcEur) calcEur.value = '';
             }
         });
         
@@ -568,14 +602,178 @@ document.addEventListener('DOMContentLoaded', () => {
             const ves = parseFloat(calcVes.value);
             if (!isNaN(ves)) {
                 calcUsd.value = (ves / bcvRate).toFixed(2);
+                if (calcEur) calcEur.value = bcvEurRate > 0 ? (ves / bcvEurRate).toFixed(2) : '';
             } else {
                 calcUsd.value = '';
+                if (calcEur) calcEur.value = '';
             }
         });
+
+        if (calcEur) {
+            calcEur.addEventListener('input', () => {
+                const eur = parseFloat(calcEur.value);
+                if (isNaN(eur)) {
+                    calcVes.value = '';
+                    calcUsd.value = '';
+                    return;
+                }
+                if (!(bcvEurRate > 0)) {
+                    window.UIManager.showToast('⚠️ Aún no hay tasa EUR BCV cargada. Conecta a internet para actualizar.', 'fa-solid fa-triangle-exclamation');
+                    return;
+                }
+                const ves = eur * bcvEurRate;
+                calcVes.value = ves.toFixed(2);
+                calcUsd.value = (ves / bcvRate).toFixed(2);
+            });
+        }
     }
+
+    // Buscador rápido del menú (Ctrl+K / botón de lupa)
+    const quickModal = document.getElementById('quick-menu-modal');
+    const quickInput = document.getElementById('quick-menu-input');
+    const quickList = document.getElementById('quick-menu-list');
+    const btnQuickMenu = document.getElementById('btn-quick-menu');
+    let quickActiveIndex = 0;
+    let quickCurrentItems = [];
+
+    const closeQuickMenu = () => {
+        if (quickModal) quickModal.classList.add('hidden');
+    };
+
+    const selectQuickMenuEntry = (entry) => {
+        if (!entry) return;
+        closeQuickMenu();
+        if (entry.locked) {
+            window.UIManager.showToast('🔒 ' + entry.lockReason, 'fa-solid fa-lock');
+            return;
+        }
+        if (entry.kind === 'view') {
+            const viewBtnMap = {
+                'local': 'btn-local',
+                'clientes': 'btn-clientes',
+                'resumen': 'btn-resumen',
+                'cocina': 'btn-cocina',
+                'cambio': 'btn-cambio',
+                'pedidos': 'btn-pedidos',
+                'admin-dashboard': 'btn-admin-dashboard'
+            };
+            const targetBtn = document.getElementById(viewBtnMap[entry.target]);
+            if (targetBtn) targetBtn.click();
+            return;
+        }
+        if (entry.kind === 'admin-tab') {
+            const dashBtn = document.getElementById('btn-admin-dashboard');
+            if (dashBtn) dashBtn.click();
+            const tabBtn = document.getElementById(entry.target);
+            if (tabBtn) tabBtn.click();
+            return;
+        }
+        if (entry.kind === 'product') {
+            const localBtn = document.getElementById('btn-local');
+            if (localBtn) localBtn.click();
+            const prod = (products || []).find(p => String(p.id) === String(entry.productId));
+            if (prod && typeof handleAddToCart === 'function') {
+                handleAddToCart(prod);
+                window.UIManager.showToast(`➕ ${prod.name} agregado al carrito`, 'fa-solid fa-cart-plus');
+            }
+        }
+    };
+
+    const renderQuickMenuResults = () => {
+        if (!quickList || !window.UIManager || typeof window.UIManager.buildQuickMenuEntries !== 'function') return;
+        const allEntries = window.UIManager.buildQuickMenuEntries({ role: currentRole, products, bcvRate });
+        const query = quickInput ? quickInput.value : '';
+        quickCurrentItems = window.UIManager.filterQuickMenuEntries(allEntries, query);
+        if (quickActiveIndex >= quickCurrentItems.length) quickActiveIndex = 0;
+
+        if (quickCurrentItems.length === 0) {
+            quickList.innerHTML = '<div class="quick-menu-empty">No se encontraron secciones ni productos.</div>';
+            return;
+        }
+
+        const kindBadge = (e) => {
+            if (e.locked) return 'Bloqueado';
+            if (e.kind === 'product') return 'Agregar';
+            if (e.kind === 'admin-tab') return 'Admin';
+            return 'Ir';
+        };
+
+        quickList.innerHTML = quickCurrentItems.map((e, idx) => `
+            <button type="button" class="quick-menu-item${idx === quickActiveIndex ? ' active' : ''}${e.locked ? ' locked' : ''}" data-idx="${idx}" role="option" aria-selected="${idx === quickActiveIndex}">
+                <i class="fa-solid ${escapeHtml(e.locked ? 'fa-lock' : (e.icon || 'fa-arrow-right'))}"></i>
+                <span class="quick-menu-item-main">
+                    <strong>${escapeHtml(e.label)}</strong>
+                    <span class="quick-menu-item-sub">${escapeHtml(e.locked ? e.lockReason : e.subtitle)}</span>
+                </span>
+                <span class="quick-menu-badge">${kindBadge(e)}</span>
+            </button>
+        `).join('');
+
+        quickList.querySelectorAll('.quick-menu-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.idx);
+                selectQuickMenuEntry(quickCurrentItems[idx]);
+            });
+        });
+    };
+
+    const openQuickMenu = () => {
+        const pinOverlay = document.getElementById('pin-overlay');
+        if (!quickModal || !currentRole || (pinOverlay && pinOverlay.style.display !== 'none')) return;
+        quickModal.classList.remove('hidden');
+        quickActiveIndex = 0;
+        if (quickInput) {
+            quickInput.value = '';
+            quickInput.focus();
+        }
+        renderQuickMenuResults();
+    };
+
+    if (btnQuickMenu) {
+        btnQuickMenu.addEventListener('click', openQuickMenu);
+    }
+    if (quickModal) {
+        quickModal.addEventListener('click', (e) => {
+            if (e.target === quickModal) closeQuickMenu();
+        });
+    }
+    if (quickInput) {
+        quickInput.addEventListener('input', () => {
+            quickActiveIndex = 0;
+            renderQuickMenuResults();
+        });
+    }
+    document.addEventListener('keydown', (e) => {
+        const isToggle = (e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k';
+        if (isToggle) {
+            const pinOverlay = document.getElementById('pin-overlay');
+            if (!currentRole || (pinOverlay && pinOverlay.style.display !== 'none')) return;
+            e.preventDefault();
+            if (quickModal && !quickModal.classList.contains('hidden')) closeQuickMenu();
+            else openQuickMenu();
+            return;
+        }
+        if (!quickModal || quickModal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            closeQuickMenu();
+        } else if (e.key === 'ArrowDown' && quickCurrentItems.length > 0) {
+            e.preventDefault();
+            quickActiveIndex = (quickActiveIndex + 1) % quickCurrentItems.length;
+            renderQuickMenuResults();
+        } else if (e.key === 'ArrowUp' && quickCurrentItems.length > 0) {
+            e.preventDefault();
+            quickActiveIndex = (quickActiveIndex - 1 + quickCurrentItems.length) % quickCurrentItems.length;
+            renderQuickMenuResults();
+        } else if (e.key === 'Enter' && quickCurrentItems.length > 0) {
+            e.preventDefault();
+            selectQuickMenuEntry(quickCurrentItems[quickActiveIndex]);
+        }
+    });
 
     // 7. Bind configuration modal toggles
     document.getElementById('btn-settings-toggle').addEventListener('click', () => {
+        if (!ensureViewAllowed('admin-dashboard')) return;
         window.UIManager.switchView('admin-dashboard');
         
         const isUserAdmin = currentRole === 'admin';

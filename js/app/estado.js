@@ -44,6 +44,7 @@ let currentRole = null;
 
 // BCV Exchange Rate state
 let bcvRate = 732.48;
+let bcvEurRate = 0;
 let useAutoBcv = true;
 let bcvLastFetchTime = null;
 

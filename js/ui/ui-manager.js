@@ -1,3 +1,4 @@
+// @ts-check
 // window.UIManager: la fachada que usa el resto de la app para pintar la interfaz.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el

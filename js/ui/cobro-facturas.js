@@ -1,3 +1,4 @@
+// @ts-check
 // Cobro: RIF/datos del cliente, método de pago, recibo y factura.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -74,7 +75,7 @@ function promptClientRif(initial = '') {
         const finish = (value) => { overlay.remove(); resolve(value); };
         overlay.querySelector('.btn-rif-cancel').addEventListener('click', () => finish(null));
         form.addEventListener('submit', (e) => { e.preventDefault(); finish(readRifField(overlay, 'checkout-rif')); });
-        setTimeout(() => overlay.querySelector('#checkout-rif').focus(), 50);
+        setTimeout(() => /** @type {HTMLElement | null} */ (overlay.querySelector('#checkout-rif'))?.focus(), 50);
     });
 }
 
@@ -117,10 +118,10 @@ function promptClientData(defaultName = '', localSales = [], defaultRif = '') {
             </form>`;
         document.body.appendChild(overlay);
         const form = overlay.querySelector('form');
-        const nameInput = overlay.querySelector('#checkout-client-name');
-        const rifType = overlay.querySelector('#checkout-rif-type');
-        const rifInput = overlay.querySelector('#checkout-rif');
-        const list = overlay.querySelector('#checkout-client-list');
+        const nameInput = /** @type {HTMLInputElement} */ (overlay.querySelector('#checkout-client-name'));
+        const rifType = /** @type {HTMLSelectElement} */ (overlay.querySelector('#checkout-rif-type'));
+        const rifInput = /** @type {HTMLInputElement} */ (overlay.querySelector('#checkout-rif'));
+        const list = /** @type {HTMLElement | null} */ (overlay.querySelector('#checkout-client-list'));
         let directory = [];
         let loaded = false;
         let found = [];
@@ -156,7 +157,7 @@ function promptClientData(defaultName = '', localSales = [], defaultRif = '') {
                         <span style="flex: 0 0 auto; font-size: 0.8rem; color: var(--color-gold); font-weight: 800;">${escapeHtml(c.rif)}</span>
                     </div>`).join('');
                 // mousedown (no click) para elegir antes de que el campo pierda el foco.
-                list.querySelectorAll('[data-i]').forEach(row => {
+                list.querySelectorAll('[data-i]').forEach(/** @param {any} row */ row => {
                     row.addEventListener('mousedown', (e) => { e.preventDefault(); pick(found[Number(row.dataset.i)]); });
                 });
                 const sel = list.querySelector(`[data-i="${active}"]`);
@@ -172,10 +173,11 @@ function promptClientData(defaultName = '', localSales = [], defaultRif = '') {
             nameInput.addEventListener('blur', () => setTimeout(closeList, 120));
             nameInput.addEventListener('keydown', (e) => {
                 if (list.hidden || !found.length) return;
-                if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(found.length - 1, active + 1); openList(); }
-                else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); openList(); }
-                else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); pick(found[active]); }
-                else if (e.key === 'Escape') { e.preventDefault(); closeList(); }
+                const ke = /** @type {KeyboardEvent} */ (e);
+                if (ke.key === 'ArrowDown') { ke.preventDefault(); active = Math.min(found.length - 1, active + 1); openList(); }
+                else if (ke.key === 'ArrowUp') { ke.preventDefault(); active = Math.max(0, active - 1); openList(); }
+                else if (ke.key === 'Enter' && active >= 0) { ke.preventDefault(); pick(found[active]); }
+                else if (ke.key === 'Escape') { ke.preventDefault(); closeList(); }
             });
             overlay.querySelector('.btn-client-toggle').addEventListener('mousedown', (e) => {
                 e.preventDefault();
@@ -351,14 +353,16 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
 
     modalBody.querySelector('.btn-close-pay-modal').addEventListener('click', closeModal);
 
+    /** @returns {any} */
+    const q = (sel) => modalBody.querySelector(sel);
     // Option selection logic
     const optionBtns = modalBody.querySelectorAll('.btn-pay-option');
-    optionBtns.forEach(btn => {
+    optionBtns.forEach(/** @param {any} btn */ btn => {
         btn.addEventListener('click', () => {
             selectedMethod = btn.dataset.method;
-            modalBody.querySelector('#mobile-check').hidden = selectedMethod !== 'Pago Móvil';
-            modalBody.querySelector('#mobile-seen').checked = false;
-            optionBtns.forEach(b => {
+            q('#mobile-check').hidden = selectedMethod !== 'Pago Móvil';
+            q('#mobile-seen').checked = false;
+            optionBtns.forEach(/** @param {any} b */ b => {
                 const isActive = b.dataset.method === selectedMethod;
                 b.style.border = isActive ? '2px solid var(--color-gold)' : '2px solid rgba(255,255,255,0.1)';
                 b.style.background = isActive ? 'rgba(212,175,55,0.18)' : 'rgba(255,255,255,0.03)';
@@ -367,8 +371,8 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
         });
     });
 
-    modalBody.querySelector('.btn-view-pos-receipt').addEventListener('click', () => {
-        const currentName = modalBody.querySelector('#pay-client-name-input').value.trim() || safeClientName;
+    q('.btn-view-pos-receipt').addEventListener('click', () => {
+        const currentName = q('#pay-client-name-input').value.trim() || safeClientName;
         const currentRif = readRifField(modalBody, 'pay-client-rif-input') || safeClientRif;
         showPosReceiptModal({
             cart: items,
@@ -381,33 +385,33 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
         });
     });
 
-    modalBody.querySelector('#mobile-check').addEventListener('input', event => {
-        if (event.target.id !== 'mobile-seen') modalBody.querySelector('#mobile-seen').checked = false;
+    q('#mobile-check').addEventListener('input', event => {
+        if (/** @type {HTMLElement} */ (event.target).id !== 'mobile-seen') q('#mobile-seen').checked = false;
     });
-    modalBody.querySelector('.btn-confirm-final-pay').addEventListener('click', async event => {
-        const optional = modalBody.querySelector('#mobile-check details');
+    q('.btn-confirm-final-pay').addEventListener('click', async event => {
+        const optional = /** @type {HTMLDetailsElement} */ (q('#mobile-check details'));
         if (selectedMethod === 'Pago Móvil' && optional.open &&
-            (optional.querySelector('#mobile-ref').value.trim() || optional.querySelector('#mobile-bs').value.trim() ||
-                optional.querySelector('#mobile-seen').checked)) {
-            const submit = event.currentTarget;
-            const error = modalBody.querySelector('#mobile-error');
+            (/** @type {HTMLInputElement} */ (optional.querySelector('#mobile-ref')).value.trim() || /** @type {HTMLInputElement} */ (optional.querySelector('#mobile-bs')).value.trim() ||
+                /** @type {HTMLInputElement} */ (optional.querySelector('#mobile-seen')).checked)) {
+            const submit = /** @type {HTMLButtonElement} */ (event.currentTarget);
+            const error = q('#mobile-error');
             error.textContent = '';
             const controls = modalBody.querySelectorAll('input, button, select');
-            const enabled = Array.from(controls).filter(el => !el.disabled);
+            const enabled = Array.from(controls).filter(/** @param {any} el */ el => !el.disabled);
             try {
-                const receipt = mobileReceipt(modalBody.querySelector('#mobile-ref').value,
-                    modalBody.querySelector('#mobile-bs').value, modalBody.querySelector('#mobile-seen').checked, totalVES);
+                const receipt = mobileReceipt(q('#mobile-ref').value,
+                    q('#mobile-bs').value, q('#mobile-seen').checked, totalVES);
                 submit.disabled = true;
-                enabled.forEach(el => { el.disabled = true; });
+                enabled.forEach(/** @param {any} el */ el => { el.disabled = true; });
                 await waitPendingSaleWrite(timestamp);
                 await window.SupabaseManager.recordMobile(timestamp, receipt);
             } catch (e) {
-                enabled.forEach(el => { el.disabled = false; });
+                enabled.forEach(/** @param {any} el */ el => { el.disabled = false; });
                 error.textContent = e.message || 'No se pudo comprobar la referencia. Revisa la conexión.';
                 return;
             }
         }
-        const updatedName = modalBody.querySelector('#pay-client-name-input').value.trim() || 'Cliente';
+        const updatedName = q('#pay-client-name-input').value.trim() || 'Cliente';
         const updatedRif = readRifField(modalBody, 'pay-client-rif-input');
         closeModal();
         if (onSelect) onSelect(selectedMethod, updatedName, updatedRif);
@@ -676,10 +680,10 @@ function showPosReceiptModal({
     modalBody.querySelector('.btn-close-pos-modal').addEventListener('click', closeModal);
 
     const ivaCheckbox = modalBody.querySelector('#toggle-pos-iva');
-    const ivaRows = modalBody.querySelector('#pos-iva-rows');
+    const ivaRows = /** @type {HTMLElement | null} */ (modalBody.querySelector('#pos-iva-rows'));
     if (ivaCheckbox) {
         ivaCheckbox.addEventListener('change', (e) => {
-            if (ivaRows) ivaRows.style.display = e.target.checked ? 'block' : 'none';
+            if (ivaRows) ivaRows.style.display = /** @type {HTMLInputElement} */ (e.target).checked ? 'block' : 'none';
         });
     }
 
@@ -856,19 +860,19 @@ async function showInvoiceModal({ cart = [], clientName = '', clientRif = '', ti
         bindClose();
         const clientBtn = panel.querySelector('.btn-inv-client');
         if (clientBtn) {
-            const cForm = panel.querySelector('.inv-client-form');
-            const cError = panel.querySelector('.inv-client-error');
+            const cForm = /** @type {HTMLElement} */ (panel.querySelector('.inv-client-form'));
+            const cError = /** @type {HTMLElement} */ (panel.querySelector('.inv-client-error'));
             clientBtn.addEventListener('click', () => { cForm.style.display = cForm.style.display === 'none' ? 'grid' : 'none'; });
             panel.querySelector('.btn-inv-client-cancel').addEventListener('click', () => { cForm.style.display = 'none'; });
             cForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
-                const val = (id) => panel.querySelector(id).value.trim();
+                const val = (id) => (/** @type {HTMLInputElement | null} */ (panel.querySelector(id))?.value || '').trim();
                 const rif = readRifField(panel, 'inv-edit-rif');
                 const digits = rif.replace(/\D/g, '');
                 const showErr = (msg) => { cError.textContent = msg; cError.style.display = 'block'; };
                 if (digits.length > 0 && digits.length < 5) return showErr('La cédula o el RIF no parece válido.');
                 if (digits.length >= 5 && !val('#inv-edit-name')) return showErr('Falta el nombre o la razón social.');
-                const saveBtn = panel.querySelector('.btn-inv-client-save');
+                const saveBtn = /** @type {HTMLButtonElement} */ (panel.querySelector('.btn-inv-client-save'));
                 saveBtn.disabled = true;
                 const { invoice, error } = await window.SupabaseManager.updateInvoiceClient(inv.number, {
                     clientName: val('#inv-edit-name'),
@@ -889,10 +893,10 @@ async function showInvoiceModal({ cart = [], clientName = '', clientRif = '', ti
         }
         const renumberBtn = panel.querySelector('.btn-inv-renumber');
         if (renumberBtn) {
-            const rForm = panel.querySelector('.inv-renumber-form');
-            const rError = panel.querySelector('.inv-renumber-error');
-            const numInput = panel.querySelector('#inv-new-number');
-            const ctrlInput = panel.querySelector('#inv-new-control');
+            const rForm = /** @type {HTMLElement} */ (panel.querySelector('.inv-renumber-form'));
+            const rError = /** @type {HTMLElement} */ (panel.querySelector('.inv-renumber-error'));
+            const numInput = /** @type {HTMLInputElement} */ (panel.querySelector('#inv-new-number'));
+            const ctrlInput = /** @type {HTMLInputElement} */ (panel.querySelector('#inv-new-control'));
             // Mientras el control siga el formato automático, acompaña al N°.
             const autoControl = (n) => `00-${String(n).padStart(8, '0')}`;
             numInput.addEventListener('input', () => {
@@ -908,14 +912,14 @@ async function showInvoiceModal({ cart = [], clientName = '', clientRif = '', ti
                 e.preventDefault();
                 const newNumber = parseInt(numInput.value, 10);
                 const newControl = ctrlInput.value.trim();
-                const reason = panel.querySelector('#inv-renumber-reason').value.trim();
+                const reason = /** @type {HTMLInputElement} */ (panel.querySelector('#inv-renumber-reason')).value.trim();
                 const showErr = (msg) => { rError.textContent = msg; rError.style.display = 'block'; };
                 if (!(newNumber > 0)) return showErr('Escriba un número de factura válido.');
                 if (reason.length < 3) return showErr('Escriba el motivo de la corrección.');
                 const oldLabel = window.InvoiceRenderer.pad5(inv.number);
                 const newLabel = window.InvoiceRenderer.pad5(newNumber);
                 if (!window.confirm(`¿Corregir la Factura N° ${oldLabel} (control ${inv.control_number}) a N° ${newLabel} (control ${newControl})?`)) return;
-                const saveBtn = panel.querySelector('.btn-inv-renumber-save');
+                const saveBtn = /** @type {HTMLButtonElement} */ (panel.querySelector('.btn-inv-renumber-save'));
                 saveBtn.disabled = true;
                 const { invoice, error } = await window.SupabaseManager.renumberInvoice(inv.number, newNumber, newControl, reason);
                 if (!invoice) {
@@ -926,7 +930,7 @@ async function showInvoiceModal({ cart = [], clientName = '', clientRif = '', ti
                 await showInvoice(invoice);
             });
         }
-        const voidBtn = panel.querySelector('.btn-inv-void');
+        const voidBtn = /** @type {HTMLButtonElement | null} */ (panel.querySelector('.btn-inv-void'));
         if (voidBtn) {
             voidBtn.addEventListener('click', async () => {
                 const num = window.InvoiceRenderer.pad5(inv.number);
@@ -1070,11 +1074,11 @@ async function showInvoiceModal({ cart = [], clientName = '', clientRif = '', ti
     }
 
     const form = panel.querySelector('.inv-issue-form');
-    const errorBox = panel.querySelector('.inv-issue-error');
-    const submitBtn = panel.querySelector('.btn-inv-issue');
+    const errorBox = /** @type {HTMLElement} */ (panel.querySelector('.inv-issue-error'));
+    const submitBtn = /** @type {HTMLButtonElement} */ (panel.querySelector('.btn-inv-issue'));
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const val = (id) => panel.querySelector(id).value.trim();
+        const val = (id) => (/** @type {HTMLInputElement | null} */ (panel.querySelector(id))?.value || '').trim();
         const cf = window.InvoiceRenderer.CONSUMIDOR_FINAL;
         const typedRif = readRifField(panel, 'inv-client-rif');
         const digits = typedRif.replace(/\D/g, '');

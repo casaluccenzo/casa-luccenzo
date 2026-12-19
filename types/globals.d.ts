@@ -58,9 +58,20 @@ interface Window {
     PendingInvoices?: any;
     handleAutocorrectSales?: (...args: any[]) => any;
     logActivity?: (action: string, details?: string) => any;
+    addStaffMealToCart?: (...args: any[]) => any;
+    addComboToCart?: (...args: any[]) => any;
+    setCartDelivery?: (usd: number) => any;
+    setCartDiscount?: (opts: any) => any;
+    addCartExtra?: (opts: any) => any;
+    currentUser?: any;
+    handleQuickCheckout?: () => any;
+    handleEditSale?: (...args: any[]) => any;
+    startExtraInvoiceAccount?: (label: string) => any;
 }
 
 declare let currentRole: string | null;
+declare let currentCart: any[];
+declare function waitPendingSaleWrite(ts: any): Promise<any>;
 declare function escapeHtml(str: any): string;
 declare function showToast(msg: string, icon?: string, duration?: number): void;
 declare function showPosReceiptModal(opts: any): void;

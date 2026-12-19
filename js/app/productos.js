@@ -104,6 +104,67 @@ function addNewProduct(e) {
  * Prompt to edit product limits, pricing, and category
  * @param {string} id Product identifier
  */
+function sanitizeLocalProductImageUrl(url) {
+    if (window.SupabaseManager && typeof window.SupabaseManager.sanitizeImageUrl === 'function') {
+        return window.SupabaseManager.sanitizeImageUrl(url);
+    }
+    if (typeof url !== 'string') return null;
+    const t = url.trim();
+    if (!t || /\s/.test(t)) return null;
+    for (let i = 0; i < t.length; i++) {
+        const code = t.charCodeAt(i);
+        if (code < 0x20 || code === 0x7f) return null;
+    }
+    if (t.startsWith('/img/') || /^https:\/\/[^/]+/i.test(t)) return t;
+    return null;
+}
+
+function renderEditProductImagePreview(url) {
+    const img = document.getElementById('edit-prod-image-preview');
+    const status = document.getElementById('edit-prod-image-status');
+    const safe = sanitizeLocalProductImageUrl(url);
+    if (img) {
+        if (safe) {
+            img.src = safe;
+            img.classList.remove('hidden');
+        } else {
+            img.removeAttribute('src');
+            img.classList.add('hidden');
+        }
+    }
+    if (status) {
+        if (!url || !String(url).trim()) {
+            status.textContent = 'Sin foto (se muestra el ícono de categoría).';
+        } else if (safe) {
+            status.textContent = 'Foto lista para mostrarse en caja y menú web.';
+        } else {
+            status.textContent = 'URL no válida: usa https:// o /img/.';
+        }
+    }
+}
+
+async function compressProductImage(file, maxSize = 720, quality = 0.82) {
+    if (!file || typeof document === 'undefined' || typeof window.createImageBitmap !== 'function') {
+        return file;
+    }
+    try {
+        const bitmap = await window.createImageBitmap(file);
+        const scale = Math.min(1, maxSize / Math.max(bitmap.width || 1, bitmap.height || 1));
+        const width = Math.max(1, Math.round((bitmap.width || 1) * scale));
+        const height = Math.max(1, Math.round((bitmap.height || 1) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return file;
+        ctx.drawImage(bitmap, 0, 0, width, height);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+        return blob || file;
+    } catch {
+        return file;
+    }
+}
+
 function editProductPrompt(id) {
     const product = products.find(p => p.id === id);
     if (!product) return;
@@ -119,6 +180,13 @@ function editProductPrompt(id) {
     document.getElementById('edit-prod-stock').value = product.stock !== undefined ? product.stock : 0;
     document.getElementById('edit-prod-max').value = product.max !== undefined ? product.max : 20;
     document.getElementById('edit-prod-min').value = product.min !== undefined ? product.min : 6;
+    const skuEl = document.getElementById('edit-prod-sku');
+    if (skuEl) skuEl.value = product.sku || '';
+    const taxExemptEl = document.getElementById('edit-prod-tax-exempt');
+    if (taxExemptEl) taxExemptEl.checked = product.tax_exempt === true;
+    const imgUrlEl = document.getElementById('edit-prod-image-url');
+    if (imgUrlEl) imgUrlEl.value = product.image_url || '';
+    renderEditProductImagePreview(product.image_url || '');
 
     updateEditPriceBsPreview();
     renderEditHiddenButton(product);

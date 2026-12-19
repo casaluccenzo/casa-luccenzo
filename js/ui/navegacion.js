@@ -332,14 +332,15 @@ function buildQuickMenuEntries({ role, products = [], bcvRate = 1 } = {}) {
                 : usd * rate;
             const cat = p.category || 'producto';
             const stock = Number(p.stock) || 0;
+            const skuPart = p.sku ? ` · SKU: ${String(p.sku).trim()}` : '';
             entries.push({
                 id: `prod:${p.id}`,
                 kind: 'product',
                 target: 'local',
                 productId: p.id,
                 label: p.name || String(p.id),
-                subtitle: `${cat} · $${usd.toFixed(2)} / Bs ${Math.round(bs).toLocaleString('es-VE')} · stock: ${stock}`,
-                keywords: `producto agregar carrito ${cat} ${p.name || ''}`,
+                subtitle: `${cat} · $${usd.toFixed(2)} / Bs ${Math.round(bs).toLocaleString('es-VE')} · stock: ${stock}${skuPart}`,
+                keywords: `producto agregar carrito ${cat} ${p.name || ''} ${p.sku || ''}`,
                 icon: 'fa-plus-circle',
                 locked: false,
                 lockReason: ''

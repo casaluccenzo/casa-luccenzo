@@ -142,6 +142,7 @@
                         linear-gradient(160deg, var(--navy-900), var(--navy-950));
         }
         .pc-icon { font-size: 2.2rem; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.4)); }
+        .pc-img { width: 100%; height: 100%; object-fit: cover; display: block; }
         .pc-badge {
             position: absolute; bottom: 0.4rem; right: 0.4rem; min-width: 1.35rem; height: 1.35rem; padding: 0 0.3rem;
             border-radius: 999px; background: linear-gradient(180deg, var(--gold-300), var(--gold-500));
@@ -412,7 +413,19 @@
                     '</div>';
                 card.querySelector('.pc-name').textContent = p.name;
                 card.querySelector('.pc-price').textContent = (p.fixedBs ? 'Bs ' + p.fixedBs.toLocaleString('es-VE') + ' (≈$' + parseFloat(p.price).toFixed(2) + ')' : '$' + parseFloat(p.price).toFixed(2));
-                card.querySelector('.pc-icon').textContent = CATEGORY_ICON[cat] || '🍽️';
+                const iconEl = card.querySelector('.pc-icon');
+                iconEl.textContent = CATEGORY_ICON[cat] || '🍽️';
+                const rawImg = typeof p.image_url === 'string' ? p.image_url.trim() : '';
+                if (rawImg && (rawImg.startsWith('/img/') || /^https:\/\/[^/]+/i.test(rawImg)) && !/\s/.test(rawImg)) {
+                    const imgEl = document.createElement('img');
+                    imgEl.className = 'pc-img';
+                    imgEl.loading = 'lazy';
+                    imgEl.alt = p.name || '';
+                    imgEl.src = rawImg;
+                    iconEl.style.display = 'none';
+                    imgEl.onerror = () => { imgEl.remove(); iconEl.style.display = ''; };
+                    card.querySelector('.pc-visual').insertBefore(imgEl, iconEl);
+                }
                 productList.appendChild(card);
             });
 
@@ -458,7 +471,8 @@
                     .or('stock.gt.0,category.eq.pastelitos')
                     .order('category')
                     .order('name');
-                let { data: rows, error } = await menuQuery('name, price, price_bs, category, stock, hidden');
+                let { data: rows, error } = await menuQuery('name, price, price_bs, category, stock, hidden, image_url, sku');
+                if (error) ({ data: rows, error } = await menuQuery('name, price, price_bs, category, stock, hidden'));
                 if (error) ({ data: rows, error } = await menuQuery('name, price, price_bs, category, stock'));
                 // Sin lo que ya no se vende: categorías de Combos.HIDDEN y productos ocultos.
                 const data = (rows || []).filter(p => !(window.Combos && window.Combos.isHiddenOnWeb(p)));

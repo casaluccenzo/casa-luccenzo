@@ -228,7 +228,8 @@ function adjustStock(id, amount, event) {
                 productId: product.id,
                 name: product.name,
                 price: saleUsdPrice(product, bcvRate),
-                quantity: 1
+                quantity: 1,
+                taxExempt: product.tax_exempt === true
             });
         }
         localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
@@ -315,7 +316,8 @@ function handleCartQtyChange(id, newQty) {
                 productId: product.id,
                 name: product.name,
                 price: saleUsdPrice(product, bcvRate),
-                quantity: newQty
+                quantity: newQty,
+                taxExempt: product.tax_exempt === true
             });
         }
     }
@@ -366,7 +368,8 @@ function handleAddToCart(productId) {
             productId: product.id,
             name: product.name,
             price: saleUsdPrice(product, bcvRate),
-            quantity: 1
+            quantity: 1,
+            taxExempt: product.tax_exempt === true
         });
     }
     localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));

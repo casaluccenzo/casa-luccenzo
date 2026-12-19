@@ -66,7 +66,7 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
     const isHidden = p => !!(window.Combos && window.Combos.isHiddenFromSale(p));
     const shown = (products || []).filter(p =>
         (!catFilter || (catFilter === '__ocultos' ? isHidden(p) : (p.category || 'pastelitos') === catFilter)) &&
-        (!term || (window.Combos?.matchesName?.(p.name, term) ?? _normSearch(p.name).includes(term)))
+        (!term || (window.Combos?.matchesName?.(p.name, term) ?? _normSearch(p.name).includes(term)) || (p.sku && _normSearch(p.sku).includes(term)))
     );
 
     const counter = document.getElementById('settings-products-count');
@@ -96,11 +96,17 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
         const canToggle = typeof window.toggleProductHidden === 'function' && (p.hidden === true || !hidden);
         if (hidden) item.style.opacity = '0.6';
 
+        const safeImg = (window.SupabaseManager && typeof window.SupabaseManager.sanitizeImageUrl === 'function')
+            ? window.SupabaseManager.sanitizeImageUrl(p.image_url)
+            : null;
+        const skuTag = p.sku ? ` | SKU: ${escapeHtml(p.sku)}` : '';
+        const taxTag = p.tax_exempt === true ? ' | Exento IVA' : '';
         item.innerHTML = `
+            ${safeImg ? `<img src="${escapeHtml(safeImg)}" class="product-thumb" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
             <div class="settings-product-info">
                 <span class="settings-product-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
                 <span class="settings-product-details">
-                    Precio: $${(p.price || 0).toFixed(2)}${p.price_bs > 0 ? ` (fijo Bs. ${p.price_bs.toFixed(2)})` : ''} | ${catLabel} | Máx: ${p.max} | Alerta: &le;${p.min} | ${escapeHtml(p.unit)}
+                    Precio: $${(p.price || 0).toFixed(2)}${p.price_bs > 0 ? ` (fijo Bs. ${p.price_bs.toFixed(2)})` : ''} | ${catLabel}${skuTag}${taxTag} | Máx: ${p.max} | Alerta: &le;${p.min} | ${escapeHtml(p.unit)}
                 </span>
             </div>
             <div class="settings-actions">

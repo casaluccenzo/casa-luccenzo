@@ -1,3 +1,4 @@
+// @ts-check
 const { SupabaseRest, sendTelegramMessage, getTelegramAdminChatIds } = require('../lib/bot-shared');
 
 async function verifyPedidoExistsInDb(order) {

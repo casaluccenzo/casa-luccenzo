@@ -1,3 +1,4 @@
+// @ts-check
 const { renderRentPdf } = require('../lib/rent-report');
 const { verifySupabaseUser } = require('../lib/api-auth');
 

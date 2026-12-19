@@ -1,3 +1,4 @@
+// @ts-check
 const fs = require('fs');
 const path = require('path');
 
@@ -110,6 +111,7 @@ if (brand) {
             const jsDir = path.join(destDir, 'js');
             const jsFiles = fs.existsSync(jsDir)
                 ? fs.readdirSync(jsDir, { recursive: true })
+                    .map(f => String(f))
                     .filter(f => f.endsWith('.js') && !f.split(path.sep).includes('vendor'))
                     .map(f => path.join('js', f))
                 : [];

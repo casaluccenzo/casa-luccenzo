@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Daily heartbeat so Supabase's Free tier doesn't auto-pause the project for
  * inactivity (Supabase pauses a project after ~7 days with zero real database

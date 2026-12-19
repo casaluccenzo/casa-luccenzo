@@ -1,3 +1,4 @@
+// @ts-check
 // Sound alert generator using the browser Web Audio API
 
 /**

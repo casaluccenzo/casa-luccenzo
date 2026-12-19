@@ -1,3 +1,4 @@
+// @ts-check
 // Genera los íconos del APK Android (android/app/src/main/res) a partir de
 // img/logo-512.png. El logo es un círculo sobre fondo blanco: se recorta en
 // círculo para que el ícono no quede con esquinas blancas en el launcher.

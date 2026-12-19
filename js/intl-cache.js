@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Casa Lucenzo - caché de formateadores de números y fechas (solo velocidad).
  *
@@ -50,6 +51,7 @@
     function has(o, keys) { if (!o) return false; for (var i = 0; i < keys.length; i++) if (o[keys[i]] !== undefined) return true; return false; }
     // ECMA-402 ToDateTimeOptions(options, required, defaults)
     function withDefaults(options, required, defaults) {
+        /** @type {Intl.DateTimeFormatOptions} */
         var o = {}; var k;
         if (options) for (k in options) o[k] = options[k];
         var need = true;

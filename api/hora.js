@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Hora del servidor para js/server-clock.js.
  *

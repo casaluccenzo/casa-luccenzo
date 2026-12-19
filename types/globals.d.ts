@@ -20,4 +20,17 @@ interface Window {
     productNameParts?: (name: string) => any;
     bsPriceParts?: (n: number) => any;
     qrcode?: any;
+    AgentManager?: any;
+    AudioManager?: any;
+    ServerClock?: any;
+    ShareManager?: any;
+    SupabaseManager?: any;
+    Supervisor?: any;
+    WifiManager?: any;
+    bcrypt?: any;
+    electronAPI?: any;
+    __openAbout?: () => void;
+    webkitAudioContext?: typeof AudioContext;
 }
+
+declare function escapeHtml(str: any): string;

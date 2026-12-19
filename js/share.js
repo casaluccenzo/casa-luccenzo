@@ -1,3 +1,4 @@
+// @ts-check
 // WhatsApp integration module
 
 /**

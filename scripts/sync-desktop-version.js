@@ -1,3 +1,4 @@
+// @ts-check
 // Mantiene desktop/package.json a la misma version que el package.json raiz.
 // Se corre como npm "version" lifecycle: despues de bumpear la raiz, antes del
 // commit de version. Deja desktop/package.json staged para que entre en el

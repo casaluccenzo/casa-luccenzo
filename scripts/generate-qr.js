@@ -1,3 +1,4 @@
+// @ts-check
 // Regenera img/qr-pedido.png -- el QR de mesa que enlaza a pedido.html, con el
 // logo de Casa Lucenzo superpuesto. Correrlo de nuevo si cambia la URL de
 // pedido, el logo, o el tamaño/colores del QR.

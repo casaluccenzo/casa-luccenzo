@@ -1,3 +1,4 @@
+// @ts-check
 // Agent / AI Assistant Module for Casa Lucenzo Admin Panel
 
 class AgentManager {

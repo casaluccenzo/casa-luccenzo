@@ -1,3 +1,4 @@
+// @ts-check
 // Wifi de clientes (pestaña Pedidos): clave de la red de invitados y lista de
 // quienes se registraron en casalucenzo.com/wifi. La base decide quién ve qué
 // (migración 041): admin y venta ven la lista, solo admin cambia la clave o
@@ -7,6 +8,7 @@
     const RED_LABEL = { instagram: 'Instagram', tiktok: 'TikTok' };
     let registros = [];
 
+    /** @returns {any} */
     function el(id) { return document.getElementById(id); }
 
     function setMsg(text, ok) {
@@ -110,7 +112,8 @@
         el('wifi-save').addEventListener('click', saveClave);
         el('wifi-export').addEventListener('click', exportCsv);
         el('wifi-registros-list').addEventListener('click', (e) => {
-            const btn = e.target.closest('[data-wifi-del]');
+            const target = /** @type {any} */ (e.target);
+            const btn = /** @type {HTMLElement | null} */ (target && typeof target.closest === 'function' ? target.closest('[data-wifi-del]') : null);
             if (!btn) return;
             if (btn.dataset.confirm === '1') {
                 deleteRegistro(btn.dataset.wifiDel);

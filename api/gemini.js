@@ -1,3 +1,4 @@
+// @ts-check
 const { verifySupabaseUser } = require('../lib/api-auth');
 
 const GEMINI_FALLBACK_MODELS = [

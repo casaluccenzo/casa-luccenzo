@@ -1,3 +1,4 @@
+// @ts-check
 process.env.TZ = 'America/Caracas';
 
 const pkg = require('../package.json');

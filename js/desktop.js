@@ -1,3 +1,4 @@
+// @ts-check
 // Cableado del shell de escritorio (Electron). No-op / degradado en un navegador.
 // Los <script> están en el <head>, así que esperamos al DOM antes de tocarlo.
 (function () {

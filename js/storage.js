@@ -1,3 +1,4 @@
+// @ts-check
 // LocalStorage management for Casa Lucenzo inventory, sales, expenses, debts, and ingredients
 
 const DEFAULT_PRODUCTS = [
@@ -704,7 +705,7 @@ function saveCategories(list) {
     }
 }
 
-window.StorageManager = {
+/** @type {any} */ (window).StorageManager = {
     DEFAULT_CATEGORIES,
     slugifyCategory,
     loadCategories,

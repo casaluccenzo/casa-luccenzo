@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Clave de supervisor (v1.0.42).
  *
@@ -56,8 +57,11 @@
             document.body.appendChild(overlay);
 
             const form = overlay.querySelector('form');
+            /** @type {HTMLInputElement} */
             const input = overlay.querySelector('.sup-pin');
+            /** @type {HTMLElement} */
             const msg = overlay.querySelector('.sup-msg');
+            /** @type {HTMLButtonElement} */
             const okBtn = overlay.querySelector('.sup-ok');
             const done = (result) => {
                 if (document.body.contains(overlay)) document.body.removeChild(overlay);

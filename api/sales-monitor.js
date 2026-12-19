@@ -1,3 +1,4 @@
+// @ts-check
 // js/analytics.js buckets sales into calendar days using the JS runtime's
 // *local* timezone (same convention the admin's browser already relies on,
 // since that's genuinely Venezuela-local). Vercel serverless functions run

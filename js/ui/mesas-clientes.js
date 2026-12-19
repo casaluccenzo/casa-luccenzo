@@ -1,3 +1,4 @@
+// @ts-check
 // Mesas y cuentas de clientes.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -248,7 +249,7 @@ function groupSalesByClientAccounts(salesLog) {
         groups[key].total += sale.price;
     });
 
-    return Object.values(groups).sort((a, b) => parseUTCTimestamp(b.timestamp) - parseUTCTimestamp(a.timestamp));
+    return Object.values(groups).sort((a, b) => parseUTCTimestamp(b.timestamp).getTime() - parseUTCTimestamp(a.timestamp).getTime());
 }
 
 /**
@@ -290,7 +291,7 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
     // Total sold today: count of all checked out sales today (except debt payments 'abono')
     const totalPiecesSold = todaySalesLog.filter(s => s.productId !== 'abono' && !(window.Combos && window.Combos.isDeliverySale(s))).length;
     if (liveVendidosEl) {
-        liveVendidosEl.textContent = totalPiecesSold;
+        liveVendidosEl.textContent = String(totalPiecesSold);
     }
 
     const rate = window.bcvRate || 1;

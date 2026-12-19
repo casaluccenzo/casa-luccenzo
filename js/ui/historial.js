@@ -1,3 +1,4 @@
+// @ts-check
 // Historial por día y turno, y facturas del historial.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -23,7 +24,7 @@ function shiftDateStr(dateStr, days) {
 
 /** Engancha una sola vez el selector de día del Historial. */
 function initHistorialDayBar() {
-    const input = document.getElementById('hist-day-input');
+    const input = /** @type {HTMLInputElement | null} */ (document.getElementById('hist-day-input'));
     if (!input || input.dataset.ready) return;
     input.dataset.ready = '1';
     const today = localDateStr();
@@ -39,9 +40,9 @@ function initHistorialDayBar() {
 
 function updateHistorialDayBar() {
     const today = localDateStr();
-    const input = document.getElementById('hist-day-input');
+    const input = /** @type {HTMLInputElement | null} */ (document.getElementById('hist-day-input'));
     if (input) { input.max = today; input.value = historialDay || today; }
-    const next = document.getElementById('hist-day-next');
+    const next = /** @type {HTMLButtonElement | null} */ (document.getElementById('hist-day-next'));
     if (next) next.disabled = !historialDay;
     const todayBtn = document.getElementById('hist-day-today');
     if (todayBtn) todayBtn.classList.toggle('active', !historialDay);
@@ -208,11 +209,11 @@ function renderHistorialShifts(container, buckets, dayWord = 'de hoy') {
 
     const select = (key) => {
         historialShiftTab = key;
-        tabs.querySelectorAll('.hist-shift-tab').forEach(t => t.classList.toggle('active', t.dataset.shift === key));
+        tabs.querySelectorAll('.hist-shift-tab').forEach(t => t.classList.toggle('active', /** @type {HTMLElement} */ (t).dataset.shift === key));
         Object.entries(panels).forEach(([k, p]) => p.classList.toggle('hidden', k !== key));
     };
     tabs.addEventListener('click', (e) => {
-        const t = e.target.closest('.hist-shift-tab');
+        const t = /** @type {HTMLElement | null} */ (/** @type {any} */ (e.target)?.closest?.('.hist-shift-tab'));
         if (t) select(t.dataset.shift);
     });
 
@@ -266,7 +267,7 @@ async function refreshHistorialInvoices({ force = false } = {}) {
     const pad5 = (n) => (window.InvoiceRenderer ? window.InvoiceRenderer.pad5(n) : String(n));
     const btnStyle = 'height: 30px; padding: 0 0.7rem; border-radius: 8px; cursor: pointer; font-weight: 800; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 0.35rem;';
     document.querySelectorAll('#clientes-pagados-container .hist-inv-badge').forEach(badge => {
-        const ts = badge.dataset.ts;
+        const ts = /** @type {HTMLElement} */ (badge).dataset.ts;
         const group = historialGroups.get(ts);
         if (!group) return;
         const inv = byTs.get(new Date(ts).getTime());

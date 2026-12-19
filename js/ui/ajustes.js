@@ -1,3 +1,4 @@
+// @ts-check
 // Ajustes, toasts, teclado de PIN, estado de conexión e insumos.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -62,8 +63,10 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
     if (typeof syncCategorySelects === 'function') syncCategorySelects();
 
     // Solo cambia lo que se muestra: no toca precios ni datos.
-    const term = _normSearch((document.getElementById('settings-products-search') || {}).value);
-    const catFilter = (document.getElementById('settings-products-cat') || {}).value || '';
+    const searchEl = /** @type {HTMLInputElement | null} */ (document.getElementById('settings-products-search'));
+    const catEl = /** @type {HTMLSelectElement | null} */ (document.getElementById('settings-products-cat'));
+    const term = _normSearch(searchEl ? searchEl.value : '');
+    const catFilter = catEl ? catEl.value : '';
     const isHidden = p => !!(window.Combos && window.Combos.isHiddenFromSale(p));
     const shown = (products || []).filter(p =>
         (!catFilter || (catFilter === '__ocultos' ? isHidden(p) : (p.category || 'pastelitos') === catFilter)) &&
@@ -163,14 +166,14 @@ function renderCategoriesManager(categories, products = [], callbacks = {}) {
             </div>`;
     }).join('');
     if (callbacks.onMove) {
-        container.querySelectorAll('[data-cat-up]').forEach(b => b.addEventListener('click', () => callbacks.onMove(b.dataset.catUp, -1)));
-        container.querySelectorAll('[data-cat-down]').forEach(b => b.addEventListener('click', () => callbacks.onMove(b.dataset.catDown, 1)));
+        container.querySelectorAll('[data-cat-up]').forEach(b => b.addEventListener('click', () => callbacks.onMove(/** @type {HTMLElement} */ (b).dataset.catUp, -1)));
+        container.querySelectorAll('[data-cat-down]').forEach(b => b.addEventListener('click', () => callbacks.onMove(/** @type {HTMLElement} */ (b).dataset.catDown, 1)));
     }
     if (callbacks.onRename) {
-        container.querySelectorAll('[data-cat-edit]').forEach(b => b.addEventListener('click', () => callbacks.onRename(b.dataset.catEdit)));
+        container.querySelectorAll('[data-cat-edit]').forEach(b => b.addEventListener('click', () => callbacks.onRename(/** @type {HTMLElement} */ (b).dataset.catEdit)));
     }
     if (callbacks.onDelete) {
-        container.querySelectorAll('[data-cat-del]').forEach(b => b.addEventListener('click', () => callbacks.onDelete(b.dataset.catDel)));
+        container.querySelectorAll('[data-cat-del]').forEach(b => b.addEventListener('click', () => callbacks.onDelete(/** @type {HTMLElement} */ (b).dataset.catDel)));
     }
 }
 
@@ -218,6 +221,7 @@ function toggleSettingsModal(show, products, editProduct, deleteProduct) {
  * @param {string} message Text to display
  * @param {string} iconClass FontAwesome class list (e.g. 'fa-solid fa-circle-check')
  */
+let _toastHideTimeout = null;
 function showToast(message, iconClass, durationMs = 3500) {
     const toast = document.getElementById('toast');
     const toastMessage = document.getElementById('toast-message');
@@ -232,8 +236,8 @@ function showToast(message, iconClass, durationMs = 3500) {
 
     // Un aviso nuevo reemplaza al anterior: su temporizador no debe
     // esconder el nuevo antes de tiempo.
-    if (toast._hideTimeout) clearTimeout(toast._hideTimeout);
-    const hideTimeout = toast._hideTimeout = setTimeout(() => {
+    if (_toastHideTimeout) clearTimeout(_toastHideTimeout);
+    const hideTimeout = _toastHideTimeout = setTimeout(() => {
         toast.classList.remove('show');
     }, durationMs);
 
@@ -250,13 +254,13 @@ function showToast(message, iconClass, durationMs = 3500) {
  * @param {Function} onPINValid Validation callback (returns true if valid)
  */
 function initPinKeypad(onPINValid) {
-    const input = document.getElementById('pin-input');
+    const input = /** @type {HTMLInputElement | null} */ (document.getElementById('pin-input'));
     if (!input) return;
 
     input.value = '';
     
     // Create clone and replace to clear old event listeners
-    const newInput = input.cloneNode(true);
+    const newInput = /** @type {HTMLInputElement} */ (input.cloneNode(true));
     input.parentNode.replaceChild(newInput, input);
 
     newInput.addEventListener('input', (e) => {
@@ -278,7 +282,7 @@ function initPinKeypad(onPINValid) {
     });
 
     newInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
+        if (/** @type {KeyboardEvent} */ (e).key === 'Enter') {
             const val = newInput.value.trim();
             if (val.length >= 4) {
                 const isValid = onPINValid(val, true);
@@ -336,7 +340,7 @@ function updateConnectionStatus(status) {
 function renderIngredientsPantry(ingredients, onAddStock) {
     const kitchen = document.getElementById('view-cocina');
     if (!kitchen) return;
-    const old = document.getElementById('kitchen-pantry-card');
+    const old = /** @type {HTMLDetailsElement | null} */ (document.getElementById('kitchen-pantry-card'));
     const pantry = document.createElement('details');
     pantry.id = 'kitchen-pantry-card';
     pantry.open = Boolean(old?.open);

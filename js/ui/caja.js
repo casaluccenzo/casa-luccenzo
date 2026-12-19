@@ -1,3 +1,4 @@
+// @ts-check
 // Vista Local (caja): despachos pendientes, grilla de productos e indicadores.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -38,7 +39,7 @@ function renderPendingDispatches(replenishments, onConfirm) {
         </div>
     `;
 
-    const confirmBtn = document.getElementById('btn-confirm-receipt');
+    const confirmBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('btn-confirm-receipt'));
     confirmBtn.addEventListener('click', async () => {
         // One batch, one load. Lock the button for the whole round trip so an
         // impatient double tap cannot put the same mercancía in twice.
@@ -90,7 +91,7 @@ function applyModoSimpleChrome() {
             : '<i class="fa-solid fa-hand-pointer"></i> Modo simple';
         btn.title = on ? 'Mostrar todas las opciones de la caja' : 'Botones grandes y cobro rápido';
     }
-    const title = document.querySelector('#view-local .view-title');
+    const title = /** @type {HTMLElement | null} */ (document.querySelector('#view-local .view-title'));
     if (title) {
         if (!title.dataset.full) title.dataset.full = title.textContent;
         title.textContent = on ? 'Vender' : title.dataset.full;
@@ -404,13 +405,13 @@ function renderLocal(products, adjustStock, activeCategory = 'todos', searchQuer
             });
         }
 
-        const qtyInput = card.querySelector('.cart-qty-input');
+        const qtyInput = /** @type {HTMLInputElement | null} */ (card.querySelector('.cart-qty-input'));
         if (qtyInput) {
             qtyInput.setAttribute('readonly', 'readonly');
             qtyInput.style.cursor = 'pointer';
             qtyInput.addEventListener('click', (e) => {
                 e.preventDefault();
-                e.target.blur();
+                /** @type {HTMLElement} */ (e.target).blur();
                 openQuantitySelectorModal(product, cartQty, (val) => {
                     if (window.handleCartQtyChange) {
                         window.handleCartQtyChange(product.id, val);

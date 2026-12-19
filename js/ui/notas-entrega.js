@@ -1,3 +1,4 @@
+// @ts-check
 // Notas de entrega en la caja: emitir desde una cuenta o un pedido en línea,
 // ver e imprimir (PDF), marcar entregada, anular (admin) y la lista de notas.
 // El dibujo está en js/delivery-note.js; la base, en la migración 054.
@@ -186,9 +187,9 @@ async function openDeliveryNote(ctx = {}) {
     const form = panel.querySelector('.dn-issue-form');
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const val = (id) => form.querySelector(id).value.trim();
-        const errBox = form.querySelector('.dn-issue-error');
-        const btn = form.querySelector('.btn-dn-issue');
+        const val = (id) => (/** @type {HTMLInputElement | null} */ (form.querySelector(id))?.value || '').trim();
+        const errBox = /** @type {HTMLElement} */ (form.querySelector('.dn-issue-error'));
+        const btn = /** @type {HTMLButtonElement} */ (form.querySelector('.btn-dn-issue'));
         if (!navigator.onLine) { errBox.textContent = 'Necesitas internet para emitir la nota.'; errBox.style.display = 'block'; return; }
         errBox.style.display = 'none';
         btn.disabled = true;
@@ -200,7 +201,7 @@ async function openDeliveryNote(ctx = {}) {
             clientName: val('#dn-client-name'),
             clientRif: val('#dn-client-rif'),
             clientPhone: val('#dn-client-phone'),
-            showPrices: form.querySelector('#dn-show-prices').checked,
+            showPrices: Boolean(/** @type {HTMLInputElement | null} */ (form.querySelector('#dn-show-prices'))?.checked),
             notes: val('#dn-notes'),
             bcvRate: parseFloat(ctx.rate) > 0 ? parseFloat(ctx.rate) : (window.bcvRate || null)
         });
@@ -264,7 +265,7 @@ async function openDeliveryNotesList() {
                 </span>
             </button>`).join('');
         list.querySelectorAll('.dn-row').forEach(row => row.addEventListener('click', () => {
-            dnShowNote(ui, shown[Number(row.dataset.i)], showList);
+            dnShowNote(ui, shown[Number(/** @type {HTMLElement} */ (row).dataset.i)], showList);
         }));
     };
 
@@ -274,7 +275,7 @@ async function openDeliveryNotesList() {
             <input type="search" class="dn-search" placeholder="Buscar por N°, cliente, cédula o fecha" style="${DN_INPUT} margin-bottom: 0.75rem;" value="${escapeHtml(query)}">
             <div class="dn-list"><div style="padding: 1.25rem; text-align: center; color: var(--color-text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> Cargando...</div></div>`;
         panel.querySelector('.btn-dn-close').addEventListener('click', close);
-        panel.querySelector('.dn-search').addEventListener('input', (e) => { query = e.target.value; renderList(); });
+        panel.querySelector('.dn-search').addEventListener('input', (e) => { query = /** @type {HTMLInputElement} */ (e.target).value; renderList(); });
         load();
     };
 
@@ -302,7 +303,8 @@ function deliveryNoteButtonHtml(extraStyle = '') {
 
 // Botones "Notas de entrega" de Historial y Pedidos (sistema/index.html).
 document.addEventListener('click', (e) => {
-    if (e.target.closest && e.target.closest('.btn-open-delivery-notes')) openDeliveryNotesList();
+    const t = /** @type {any} */ (e.target);
+    if (t && t.closest && t.closest('.btn-open-delivery-notes')) openDeliveryNotesList();
 });
 
 window.openDeliveryNote = openDeliveryNote;

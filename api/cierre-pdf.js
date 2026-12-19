@@ -45,7 +45,7 @@ async function fetchDayData(db, date, shift = null) {
     const { from, to } = shift ? shiftRangeUtc(date, shift) : dayRangeUtc(date);
     const range = col => `${col}=gte.${encodeURIComponent(from)}&${col}=lt.${encodeURIComponent(to)}`;
     const [sales, expenses, invoices, logins, rate, products] = await Promise.all([
-        db.rawGetAll(`sales?select=uuid,product_id,name,price,timestamp,bcv_rate&${range('timestamp')}&voided_at=is.null&order=timestamp.asc,uuid.asc`),
+        db.rawGetAll(`sales?select=uuid,product_id,name,price,timestamp,bcv_rate,payment_method&${range('timestamp')}&voided_at=is.null&order=timestamp.asc,uuid.asc`),
         db.rawGetAll(`expenses?select=description,amount,currency,bcv_rate,timestamp&${range('timestamp')}&order=timestamp.asc`),
         db.rawGet(`invoices?select=number,sale_timestamp,status&${range('sale_timestamp')}&order=number.asc`),
         db.rawGet(`activity_logs?select=role,actor_name,timestamp&action=eq.${encodeURIComponent('Inicio de Sesión')}&${range('timestamp')}&order=timestamp.asc`),

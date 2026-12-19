@@ -518,7 +518,8 @@ async function markTransactionAsPaid(timestamp, paymentMethod, updatedName = nul
         let newName = `${baseProductName} [${clientTag}] (Pagado - ${paymentMethod})`;
         return {
             ...sale,
-            name: newName
+            name: newName,
+            payment_method: paymentMethod
         };
     });
 
@@ -535,7 +536,7 @@ async function markTransactionAsPaid(timestamp, paymentMethod, updatedName = nul
                 .replace(/\s*\((?:Pagado|Punto|Pago|Efectivo|Biopago).*?\)/gi, '')
                 .trim();
             let newName = `${baseProductName} [${clientTag}] (Pagado - ${paymentMethod})`;
-            return { ...s, name: newName };
+            return { ...s, name: newName, payment_method: paymentMethod };
         }
         return s;
     });

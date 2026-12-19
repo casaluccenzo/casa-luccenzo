@@ -96,7 +96,7 @@ const ST = window.StorageManager;
     // 1. upsertSales sin red encola y conserva el nombre más reciente
     server.down = true;
     const ok1 = await SM.upsertSales([{ uuid: 's1', productId: 'pollo', name: 'Pastel de Pollo [Ana] (Pagado - Efectivo $)', price: 2.5, timestamp: '2026-12-19T12:00:00Z' }]);
-    const ok2 = await SM.upsertSales([{ uuid: 's1', productId: 'pollo', name: 'Pastel de Pollo [Ana] (Pagado - Pago Móvil)', price: 2.5, timestamp: '2026-12-19T12:00:00Z' }]);
+    const ok2 = await SM.upsertSales([{ uuid: 's1', productId: 'pollo', name: 'Pastel de Pollo [Ana] (Pagado - Pago Móvil)', price: 2.5, timestamp: '2026-12-19T12:00:00Z', payment_method: 'Pago Móvil' }]);
     assert.strictEqual(ok1, false);
     assert.strictEqual(ok2, false);
     assert.strictEqual(ST.loadPendingMutations().filter(m => m.kind === 'upsert_sale').length, 1, 'upsertSales debe deduplicar por uuid');
@@ -125,6 +125,7 @@ const ST = window.StorageManager;
     await SM.flushPendingSales();
     assert.strictEqual(ST.loadPendingMutations().length, 0, 'la cola de mutaciones debe quedar vacía');
     assert.ok(server.sales.get('s1').name.includes('Pago Móvil'), 'el renombrado offline debe aplicarse en el servidor');
+    assert.strictEqual(server.sales.get('s1').payment_method, 'Pago Móvil', 'payment_method debe conservarse y subirse al reconectar');
     assert.ok(server.sales.get('s2').voided_at, 'la anulación offline debe marcar voided_at en el servidor');
     assert.strictEqual(server.sales.get('s2').void_reason, 'Deshecha offline');
     assert.strictEqual(server.movements.size, 1, 'el movimiento de stock offline debe guardarse en el servidor');

@@ -458,6 +458,7 @@ async function deleteProduct(id) {
 // first or it gets silently NULLed on an update.
 
 function salePayload(sale) {
+    const pm = sale.payment_method || sale.paymentMethod;
     return {
         uuid: sale.uuid,
         product_id: sale.productId,
@@ -466,7 +467,8 @@ function salePayload(sale) {
         timestamp: sale.timestamp,
         bcv_rate: sale.bcvRate || sale.bcv_rate || window.bcvRate || null,
         cost_at_sale: (sale.cost !== undefined && sale.cost !== null) ? sale.cost
-            : ((sale.cost_at_sale !== undefined && sale.cost_at_sale !== null) ? sale.cost_at_sale : null)
+            : ((sale.cost_at_sale !== undefined && sale.cost_at_sale !== null) ? sale.cost_at_sale : null),
+        ...(pm ? { payment_method: String(pm).trim() } : {})
     };
 }
 
@@ -677,13 +679,17 @@ async function upsertSales(sales) {
     // Partial-column upsert on purpose: PostgREST only SETs the columns
     // listed here on conflict, it does not null out the rest -- exactly what
     // a rename (the only caller of this Supabase-direct path) needs.
-    const basePayloads = toUpsert.map(sale => ({
-        uuid: sale.uuid,
-        product_id: sale.productId,
-        name: sale.name,
-        price: sale.price,
-        timestamp: sale.timestamp
-    }));
+    const basePayloads = toUpsert.map(sale => {
+        const pm = sale.payment_method || sale.paymentMethod;
+        return {
+            uuid: sale.uuid,
+            product_id: sale.productId,
+            name: sale.name,
+            price: sale.price,
+            timestamp: sale.timestamp,
+            ...(pm ? { payment_method: String(pm).trim() } : {})
+        };
+    });
     const enqueueUpserts = () => {
         if (window.StorageManager && window.StorageManager.addPendingMutations) {
             const nowIso = new Date().toISOString();
@@ -1908,7 +1914,7 @@ async function fetchSalesHistory(days) {
 
         const rows = await fetchAllPages(offset => {
             let query = client.from('sales')
-                .select('product_id, name, price, timestamp, cost_at_sale, bcv_rate')
+                .select('product_id, name, price, timestamp, cost_at_sale, bcv_rate, payment_method')
                 .is('voided_at', null)
                 .order('timestamp', { ascending: true }).order('uuid', { ascending: true })
                 .range(offset, offset + POSTGREST_PAGE_SIZE - 1);

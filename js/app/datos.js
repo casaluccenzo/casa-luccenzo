@@ -171,15 +171,24 @@ async function loadAllDataFromSupabase() {
         if (window.StorageManager && window.StorageManager.loadPendingMutations) {
             for (const op of window.StorageManager.loadPendingMutations()) {
                 if (op && op.kind === 'upsert_sale' && op.payload && op.payload.uuid && op.payload.name) {
-                    pendingRenames.set(op.payload.uuid, op.payload.name);
+                    pendingRenames.set(op.payload.uuid, {
+                        name: op.payload.name,
+                        payment_method: op.payload.payment_method || null
+                    });
                 }
             }
         }
         const cleanSupSales = supSales
             .filter(s => !s.uuid || !deletedUuidsSet.has(s.uuid))
-            .map(s => (pendingRenames.size > 0 && pendingRenames.has(s.uuid))
-                ? { ...s, name: pendingRenames.get(s.uuid) }
-                : s);
+            .map(s => {
+                if (pendingRenames.size === 0 || !pendingRenames.has(s.uuid)) return s;
+                const pending = pendingRenames.get(s.uuid);
+                return {
+                    ...s,
+                    name: pending.name,
+                    ...(pending.payment_method ? { payment_method: pending.payment_method } : {})
+                };
+            });
         const supUuids = new Set(cleanSupSales.map(s => s.uuid));
         const missingLocal = localSales.filter(s => s.uuid && !supUuids.has(s.uuid));
 
@@ -786,6 +795,7 @@ async function handleRealtimeDbUpdate(tableName, payload) {
                     price: parseFloat(newRow.price) || 0,
                     cost_at_sale: (newRow.cost_at_sale !== null && newRow.cost_at_sale !== undefined) ? parseFloat(newRow.cost_at_sale) : null,
                     bcv_rate: (newRow.bcv_rate !== null && newRow.bcv_rate !== undefined) ? parseFloat(newRow.bcv_rate) : null,
+                    payment_method: newRow.payment_method || null,
                     timestamp: newRow.timestamp
                 };
                 // Si este equipo ya la cobró y el nombre nuevo va en camino,

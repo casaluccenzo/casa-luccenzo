@@ -167,7 +167,19 @@ async function loadAllDataFromSupabase() {
     });
 
     if (supSales && supSales.length > 0) {
-        const cleanSupSales = supSales.filter(s => !s.uuid || !deletedUuidsSet.has(s.uuid));
+        const pendingRenames = new Map();
+        if (window.StorageManager && window.StorageManager.loadPendingMutations) {
+            for (const op of window.StorageManager.loadPendingMutations()) {
+                if (op && op.kind === 'upsert_sale' && op.payload && op.payload.uuid && op.payload.name) {
+                    pendingRenames.set(op.payload.uuid, op.payload.name);
+                }
+            }
+        }
+        const cleanSupSales = supSales
+            .filter(s => !s.uuid || !deletedUuidsSet.has(s.uuid))
+            .map(s => (pendingRenames.size > 0 && pendingRenames.has(s.uuid))
+                ? { ...s, name: pendingRenames.get(s.uuid) }
+                : s);
         const supUuids = new Set(cleanSupSales.map(s => s.uuid));
         const missingLocal = localSales.filter(s => s.uuid && !supUuids.has(s.uuid));
 

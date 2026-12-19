@@ -138,10 +138,41 @@ function makeAuthFetch(role, active = true, extraHandler = null) {
         assert.ok(!capturedGemUrl.includes('?key='), 'api/gemini no debe enviar API key en la URL');
         assert.strictEqual(capturedGemHeaders['x-goog-api-key'], 'gemini_secret_test_key', 'api/gemini debe enviar x-goog-api-key en header');
 
-        // 4. api/notify-pedido.js: escapa Markdown de Telegram en campos de usuario
+        // 4. api/notify-pedido.js: verifica existencia en pedidos_online y escapa Markdown de Telegram
         let sentTelegramText = '';
+        let telegramCalled = false;
+        const pedidoPayload = {
+            customer_name: '[click](https://evil.test) *falso*',
+            customer_phone: '0412_1234567',
+            payment_method: 'Pago Móvil',
+            delivery_method: 'delivery',
+            delivery_address: 'Calle `1` [centro]',
+            delivery_reference: 'Cerca_del_parque',
+            total: 5,
+            items: [{ name: 'Pastel *Queso*', qty: 2, price: 2.5 }]
+        };
+        global.fetch = async (url) => {
+            const u = String(url);
+            if (u.includes('/rest/v1/pedidos_online')) {
+                return { ok: true, status: 200, json: async () => [] };
+            }
+            if (u.includes('api.telegram.org')) {
+                telegramCalled = true;
+                return { ok: true, status: 200, json: async () => ({ ok: true }) };
+            }
+            return { ok: true, status: 200, json: async () => ({}) };
+        };
+        const pedidoFakeMock = mockReqRes({ method: 'POST', body: pedidoPayload });
+        await notifyPedidoHandler(pedidoFakeMock.req, pedidoFakeMock.res);
+        assert.strictEqual(pedidoFakeMock.res.getStatus(), 403, 'notify-pedido debe rechazar con 403 si el pedido no existe en BD');
+        assert.strictEqual(telegramCalled, false, 'notify-pedido no debe enviar alerta si el pedido no existe en BD');
+
         global.fetch = async (url, opts) => {
-            if (String(url).includes('api.telegram.org')) {
+            const u = String(url);
+            if (u.includes('/rest/v1/pedidos_online')) {
+                return { ok: true, status: 200, json: async () => [{ id: 'ped-1', total: 5, created_at: new Date().toISOString() }] };
+            }
+            if (u.includes('api.telegram.org')) {
                 const payload = JSON.parse(opts.body);
                 sentTelegramText = payload.text;
                 return { ok: true, status: 200, json: async () => ({ ok: true }) };
@@ -150,16 +181,7 @@ function makeAuthFetch(role, active = true, extraHandler = null) {
         };
         const pedidoMock = mockReqRes({
             method: 'POST',
-            body: {
-                customer_name: '[click](https://evil.test) *falso*',
-                customer_phone: '0412_1234567',
-                payment_method: 'Pago Móvil',
-                delivery_method: 'delivery',
-                delivery_address: 'Calle `1` [centro]',
-                delivery_reference: 'Cerca_del_parque',
-                total: 5,
-                items: [{ name: 'Pastel *Queso*', qty: 2, price: 2.5 }]
-            }
+            body: pedidoPayload
         });
         await notifyPedidoHandler(pedidoMock.req, pedidoMock.res);
         assert.strictEqual(pedidoMock.res.getStatus(), 200, 'notify-pedido debe responder 200');
@@ -376,6 +398,12 @@ function makeAuthFetch(role, active = true, extraHandler = null) {
         assert.ok(mig071.includes('REVOKE ALL ON public.products FROM anon'), '071 debe revocar todos los privilegios a anon en products');
         assert.ok(mig071.includes('GRANT UPDATE ON public.customers TO authenticated'), '071 debe habilitar UPDATE en customers');
         assert.ok(mig071.includes('idx_debts_location_customer'), '071 debe crear índice idx_debts_location_customer');
+
+        // 12. SRI SHA-384 en CDNs principales
+        const sistemaHtml = fs.readFileSync(path.join(rootDir, 'sistema/index.html'), 'utf8');
+        const ccHtml = fs.readFileSync(path.join(rootDir, 'sistema/centro-control.html'), 'utf8');
+        assert.strictEqual((sistemaHtml.match(/integrity="sha384-/g) || []).length, 4, 'sistema/index.html debe incluir SRI en sus 4 CDNs');
+        assert.strictEqual((ccHtml.match(/integrity="sha384-/g) || []).length, 2, 'sistema/centro-control.html debe incluir SRI en sus 2 CDNs');
 
         console.log('security-audit-fixes.test.js: OK');
     } finally {

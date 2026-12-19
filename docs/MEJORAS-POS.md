@@ -35,7 +35,7 @@ Regla: todo se prueba primero en el proyecto Supabase `casa-lucenzo-dev` antes d
 
 1. **Migrar `js/app/*.js` y `js/ui/*.js` a módulos ES (`import`/`export`)** (ya fueron partidos por pantalla, falta sacarlos del ámbito global compartido).
 2. **Bundler y minificación:** CSS (`scripts/minify-css.js`) y JS (`scripts/minify-js.js` con `esbuild`, preservando globales con `minifyIdentifiers: false`) ya se minifican en `scripts/build.js` (`v1.0.124`), y los CDNs de terceros ya tienen SRI SHA-384 (`v1.0.115`). Pendiente futuro: hash por contenido y migración gradual a Vite.
-3. **Reforzar validación de ventas en el servidor** (hoy la migración `050_sale_price_checks.sql` registra alertas sin bloquear ventas; evaluar cobertura adicional).
+3. **Reforzar validación de ventas en el servidor:** migración `078_sale_audit_hardening.sql` (probada en `casa-lucenzo-dev`, pendiente aplicar en producción) amplía `check_sale_price()` sin bloquear ventas (`precio_invalido`, `tasa_bcv_invalida`, `tasa_bcv_desfasada` ±15%, `fecha_desfasada` en `INSERT`) + índice parcial de pendientes + fix de columna `sale_uuid` en `api/system-status.js` (`v1.0.128`).
 4. **Componentes gradualmente** (Vue 3, como PosVen, o React), empezando por la pantalla de caja, una vez hechos 1 y 2.
 5. **TypeScript o JSDoc con `// @ts-check`:** activo en CI (`jsconfig.json`, `npm run typecheck`) cubriendo **45 módulos** (100% de `api/`, `lib/`, `scripts/*.js` y `js/*.js` raíz + `js/ui/shared.js`).
 6. **Separar caja y panel de administración** (avance parcial: `/centro-control` ya es vista independiente; falta separar el resto del panel admin de `sistema/index.html`).

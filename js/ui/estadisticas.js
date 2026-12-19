@@ -205,7 +205,11 @@ const SALE_PRICE_ALERT_REASONS = {
     delivery_fuera_de_rango: 'Delivery fuera de rango',
     extra_fuera_de_rango: 'Extra fuera de rango',
     descuento_fuera_de_rango: 'Descuento fuera de rango',
-    producto_desconocido: 'Producto que no existe'
+    producto_desconocido: 'Producto que no existe',
+    precio_invalido: 'Precio negativo o vacío',
+    tasa_bcv_invalida: 'Venta sin tasa BCV válida',
+    tasa_bcv_desfasada: 'Tasa BCV muy alejada de la oficial',
+    fecha_desfasada: 'Fecha de venta fuera de rango (reloj desfasado)'
 };
 
 /**

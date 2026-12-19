@@ -73,7 +73,11 @@ function mockReqRes(method = 'GET', headers = {}) {
             if (url.includes('/rest/v1/ingredients')) return { ok: true, status: 200, json: async () => [{ id: 'molida', name: 'Carne molida', stock: 0, unit: 'kg', count_pending: true }] };
             if (url.includes('/rest/v1/sales')) return { ok: true, status: 200, json: async () => [{ price: 2.5 }, { price: 1.1 }] };
             if (url.includes('/rest/v1/invoices')) return { ok: true, status: 200, json: async () => [{ number: 1, status: 'emitida', total_usd: 3.6 }] };
-            if (url.includes('/rest/v1/sale_price_alerts')) return { ok: true, status: 200, json: async () => [] };
+            if (url.includes('/rest/v1/sale_price_alerts')) {
+                assert.ok(url.includes('select=sale_uuid') && url.includes('reviewed_at=is.null'), `Consulta de alertas debe filtrar sale_uuid sin revisar: ${url}`);
+                assert.ok(!url.includes('select=id'), `No debe pedir select=id en sale_price_alerts: ${url}`);
+                return { ok: true, status: 200, json: async () => [{ sale_uuid: 's-alert-1' }] };
+            }
             if (url.includes('api.github.com')) return { ok: true, status: 200, text: async () => JSON.stringify({ sha: 'a78c6bc190dc0ccdc1c479a3a87344400a78a4f8', commit: { message: 'Último commit\ndetalle', committer: { date: '2026-12-17T16:00:00Z' } } }) };
             if (url.includes('/getMe')) return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, result: { username: 'CasaLucenzo_Bot', first_name: 'CasaLucenzoBot' } }) };
             if (url.includes('/getWebhookInfo')) return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, result: { url: 'https://www.casalucenzo.com/api/telegram-webhook', pending_update_count: 0 } }) };
@@ -90,6 +94,7 @@ function mockReqRes(method = 'GET', headers = {}) {
         assert.strictEqual(data.supabase.zeroCostCount, 1);
         assert.strictEqual(data.supabase.todaySalesUsd, 3.6);
         assert.strictEqual(data.supabase.pendingKitchenCount, 1);
+        assert.strictEqual(data.supabase.priceAlertsCount, 1);
         assert.strictEqual(data.github.inSync, true);
         assert.strictEqual(data.telegram.ok, true);
         assert.strictEqual(data.telegram.username, '@CasaLucenzo_Bot');

@@ -45,7 +45,7 @@ async function checkSupabaseStatus(supabaseUrl, serviceKey) {
             db.rawGet('ingredients?select=id,name,stock,unit,count_pending&order=name.asc'),
             db.rawGetAll(`sales?select=price,voided_at&${range('timestamp')}&voided_at=is.null`),
             db.rawGet(`invoices?select=number,status,total_usd&${range('issued_at')}`),
-            db.rawGet('sale_price_alerts?select=id&limit=50'),
+            db.rawGet('sale_price_alerts?select=sale_uuid&reviewed_at=is.null&limit=50').catch(() => []),
             db.rawGetAll(`orders?select=id,status,total_usd&${range('sale_timestamp')}&status=neq.voided`).catch(() => [])
         ]);
 

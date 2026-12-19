@@ -1,3 +1,4 @@
+// @ts-check
 // Carrito de la caja: combos, comida del personal, delivery, extras, cantidades y cobro.
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -118,7 +119,7 @@ window.addStaffMealToCart = addStaffMealToCart;
 function setCartDelivery(usd) {
     if (!Combos) return;
     const D = Combos.DELIVERY;
-    const amount = Math.round((parseFloat(usd) || 0) * 100) / 100;
+    const amount = Math.round((parseFloat(String(usd)) || 0) * 100) / 100;
     const idx = currentCart.findIndex(item => Combos.isDeliverySale(item));
     if (!(amount > 0)) {
         if (idx !== -1) currentCart.splice(idx, 1);
@@ -153,7 +154,7 @@ function setCartDiscount({ kind = 'descuento', amountUsd = 0, reason = '', autho
             : sum + Math.max(0, parseFloat(item.price) || 0) * (item.quantity || 1)
     ), 0);
     const maxAllowed = Math.min(subtotal, D.maxUsd);
-    const rawAmount = Math.round((parseFloat(amountUsd) || 0) * 100) / 100;
+    const rawAmount = Math.round((parseFloat(String(amountUsd)) || 0) * 100) / 100;
     const amount = Math.round(Math.min(rawAmount, maxAllowed) * 100) / 100;
     if (!(amount > 0)) {
         if (idx !== -1) currentCart.splice(idx, 1);
@@ -194,9 +195,9 @@ function addCartExtra({ name, unitUsd, qty, costBs = 0 }) {
     if (!Combos) return false;
     const E = Combos.EXTRA;
     const cleanName = Combos.cleanExtraName(name);
-    const price = Math.round((parseFloat(unitUsd) || 0) * 1e6) / 1e6;
-    const quantity = Math.floor(parseFloat(qty) || 0);
-    const cost = Math.round((parseFloat(costBs) || 0) * 100) / 100;
+    const price = Math.round((parseFloat(String(unitUsd)) || 0) * 1e6) / 1e6;
+    const quantity = Math.floor(parseFloat(String(qty)) || 0);
+    const cost = Math.round((parseFloat(String(costBs)) || 0) * 100) / 100;
     if (!cleanName) {
         window.UIManager.showToast("⚠️ Escriba el nombre del producto.", "fa-solid fa-triangle-exclamation");
         return false;
@@ -516,6 +517,7 @@ function handleQuickCheckout() {
     return handleCheckoutCart({ quick: true });
 }
 
+let _checkoutInProgress = false;
 async function handleCheckoutCart(opts) {
     if (currentCart.length === 0) return;
     // Cuando es el listener de un botón llega el evento del clic, no opciones.
@@ -529,11 +531,11 @@ async function handleCheckoutCart(opts) {
     // and both copies insert on top, stacking duplicate rows silently
     // (no error, no extra activity log entry). This flag makes a second
     // call while one is already in flight a no-op instead of a second run.
-    if (handleCheckoutCart._inProgress) {
+    if (_checkoutInProgress) {
         window.UIManager.showToast("⏳ Ya se está procesando esta cuenta, esperá un momento.", "fa-solid fa-hourglass-half");
         return;
     }
-    handleCheckoutCart._inProgress = true;
+    _checkoutInProgress = true;
     try {
 
     triggerHaptic(15);
@@ -668,7 +670,7 @@ async function handleCheckoutCart(opts) {
     }
 
     } finally {
-        handleCheckoutCart._inProgress = false;
+        _checkoutInProgress = false;
     }
 }
 

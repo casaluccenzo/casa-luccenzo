@@ -1,3 +1,4 @@
+// @ts-check
 // Estado de la app (productos, ventas, carrito, rol, tasa BCV…), arranque y utilidades de stock.
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -9,7 +10,7 @@
 
 // Local app state
 // Fixed-Bs promo and combos (js/combos.js, loaded before this file; required in tests).
-const Combos = (typeof window !== 'undefined' && window.Combos) || (typeof require === 'function' ? require('./combos') : null);
+const Combos = (typeof window !== 'undefined' && window.Combos) || (typeof require === 'function' ? (/** @type {any} */ (require))('./combos') : null);
 let products = [];
 let productCategories = [];
 let salesLog = [];
@@ -107,7 +108,7 @@ if (!myDeviceId) {
  * always running what's actually deployed.
  */
 async function handleCleanOfflineCache() {
-    const btn = document.getElementById('btn-clean-offline-cache');
+    const btn = /** @type {HTMLButtonElement | null} */ (document.getElementById('btn-clean-offline-cache'));
     if (btn) { btn.disabled = true; btn.style.opacity = '0.6'; }
     triggerHaptic(15);
 
@@ -287,7 +288,7 @@ function resolveVitrinaCapacity(product) {
  * @returns {boolean} True when the load was applied
  */
 function applyStockLoad(product, amountToAdd) {
-    const amount = parseInt(amountToAdd, 10);
+    const amount = parseInt(String(amountToAdd), 10);
     if (!product || isNaN(amount) || amount <= 0) return false;
 
     product.stock = (product.stock || 0) + amount;
@@ -307,7 +308,7 @@ function applyStockLoad(product, amountToAdd) {
  */
 function applyStockCount(product, targetStock) {
     if (!product) return;
-    const target = Math.max(0, parseInt(targetStock, 10) || 0);
+    const target = Math.max(0, parseInt(String(targetStock), 10) || 0);
     const current = product.stock || 0;
 
     if (target > current) {
@@ -350,7 +351,7 @@ function recordStockMovement(product, delta, type, sourceUuid) {
  * @param {number} rate BCV rate in Bs per dollar
  * @returns {number}
  */
-function saleUsdPrice(product, rate, date) {
+function saleUsdPrice(product, rate, date = undefined) {
     const bs = fixedBsToday(product, date);
     return bsToUsd(bs, rate) || (product && product.price) || 0;
 }

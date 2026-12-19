@@ -1,3 +1,4 @@
+// @ts-check
 // Inventario: despachos, reposición, ajustes directos de stock y recepción de tandas.
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -316,7 +317,7 @@ async function openCargarPasteles() {
     const resultado = (p, n) => (modo === 'sumar' ? (p.stock || 0) + n : n);
 
     const pintar = () => {
-        overlay.querySelectorAll('[data-modo]').forEach(b => {
+        overlay.querySelectorAll('[data-modo]').forEach(/** @param {any} b */ b => {
             const on = b.dataset.modo === modo;
             b.style.border = `1.5px solid ${on ? 'var(--color-gold)' : 'rgba(255,255,255,0.12)'}`;
             b.style.background = on ? 'rgba(243,198,63,0.2)' : 'rgba(255,255,255,0.04)';
@@ -325,10 +326,10 @@ async function openCargarPasteles() {
         $('[data-cp="ayuda"]').textContent = modo === 'sumar'
             ? 'Escribe cuántos pasteles NUEVOS entran de cada sabor. Se suman a lo que hay.'
             : 'Escribe cuántos hay EN TOTAL de cada sabor (conteo de vitrina). Los vacíos no cambian.';
-        inputs.forEach(inp => {
+        inputs.forEach(/** @param {any} inp */ inp => {
             const p = sabores.find(s => s.id === inp.dataset.id);
             const n = leer(inp);
-            const prev = Array.from(overlay.querySelectorAll('[data-prev]')).find(el => el.dataset.prev === inp.dataset.id);
+            const prev = Array.from(overlay.querySelectorAll('[data-prev]')).find(/** @param {any} el */ el => el.dataset.prev === inp.dataset.id);
             if (!prev) return;
             if (n === null || (modo === 'sumar' && n === 0)) { prev.innerHTML = ''; return; }
             const r = resultado(p, n);
@@ -340,17 +341,17 @@ async function openCargarPasteles() {
     $('[data-cp="cerrar"]').onclick = cerrar;
     $('[data-cp="cancelar"]').onclick = cerrar;
     overlay.addEventListener('click', (e) => { if (e.target === overlay) cerrar(); });
-    overlay.querySelectorAll('[data-modo]').forEach(b => { b.onclick = () => { modo = b.dataset.modo; pintar(); }; });
-    inputs.forEach(inp => { inp.oninput = pintar; });
+    overlay.querySelectorAll('[data-modo]').forEach(/** @param {any} b */ b => { b.onclick = () => { modo = b.dataset.modo; pintar(); }; });
+    inputs.forEach(/** @param {any} inp */ inp => { inp.oninput = pintar; });
     $('[data-cp="todos"]').oninput = (e) => {
         const v = String(e.target.value || '').replace(/[^0-9]/g, '');
-        inputs.forEach(inp => { inp.value = v; });
+        inputs.forEach(/** @param {any} inp */ inp => { inp.value = v; });
         pintar();
     };
 
     $('[data-cp="guardar"]').onclick = () => {
         const cambios = [];
-        inputs.forEach(inp => {
+        inputs.forEach(/** @param {any} inp */ inp => {
             const p = products.find(x => x.id === inp.dataset.id);
             const n = leer(inp);
             if (!p || n === null) return;

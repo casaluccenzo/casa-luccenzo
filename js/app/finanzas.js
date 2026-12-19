@@ -1,3 +1,4 @@
+// @ts-check
 // Gastos, estado de resultados (P&L) y rentabilidad por producto.
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -14,8 +15,8 @@
 function addExpense(e) {
     e.preventDefault();
 
-    const descInput = document.getElementById('expense-desc-input');
-    const amountInput = document.getElementById('expense-amount-input');
+    const descInput = /** @type {any} */ (document.getElementById('expense-desc-input'));
+    const amountInput = /** @type {any} */ (document.getElementById('expense-amount-input'));
 
     let description = descInput.value.trim();
     const typed = parseFloat(amountInput.value);
@@ -24,7 +25,7 @@ function addExpense(e) {
 
     // La caja cuenta los gastos en dólares. Si se anotó en Bs, se pasa a $
     // con la tasa de hoy y el monto en Bs queda en la descripción.
-    const curBtn = document.getElementById('expense-currency-btn');
+    const curBtn = /** @type {any} */ (document.getElementById('expense-currency-btn'));
     const enBs = !!(curBtn && curBtn.dataset.cur === 'VES');
     const bsText = typed.toLocaleString('es-VE', { maximumFractionDigits: 2 });
     let amount = typed;
@@ -70,7 +71,7 @@ function addExpense(e) {
         window.UIManager.renderStats(salesLog, expenses);
     }
 
-    document.getElementById('add-expense-form').reset();
+    /** @type {any} */ (document.getElementById('add-expense-form')).reset();
     setExpenseCurrency('USD');
     window.UIManager.showToast(enBs
         ? `💸 Gasto registrado: $${amount.toFixed(2)} (Bs ${bsText}).`
@@ -83,7 +84,7 @@ const EXPENSE_USD_CONFIRM = 200;
 /** Botón $ / Bs del gasto de la caja. */
 function setExpenseCurrency(cur) {
     const btn = document.getElementById('expense-currency-btn');
-    const input = document.getElementById('expense-amount-input');
+    const input = /** @type {HTMLInputElement | null} */ (document.getElementById('expense-amount-input'));
     if (!btn) return;
     btn.dataset.cur = cur;
     btn.textContent = cur === 'VES' ? 'Bs' : '$';
@@ -164,7 +165,7 @@ function requireOnline(featureName) {
 
 async function loadAndRenderExpensesTab(forceRefetch = false) {
     if (currentRole !== 'admin') return;
-    const monthInput = document.getElementById('admin-expense-filter-month');
+    const monthInput = /** @type {any} */ (document.getElementById('admin-expense-filter-month'));
     const month = (monthInput && monthInput.value) || new Date().toISOString().slice(0, 7);
     expensesTabFilter.month = month;
     expensesTabFilter.bcvRate = window.bcvRate || 1;
@@ -210,11 +211,11 @@ function handleDeleteAdminExpense(uuid) {
 
 function addAdminExpense(e) {
     e.preventDefault();
-    const category = document.getElementById('admin-expense-category').value;
-    const description = document.getElementById('admin-expense-desc').value.trim();
-    const amount = parseFloat(document.getElementById('admin-expense-amount').value);
-    const dateStr = document.getElementById('admin-expense-date').value;
-    const curBtn = document.querySelector('#admin-expense-currency-toggle .segmented-btn.active');
+    const category = /** @type {any} */ (document.getElementById('admin-expense-category')).value;
+    const description = /** @type {any} */ (document.getElementById('admin-expense-desc')).value.trim();
+    const amount = parseFloat(/** @type {any} */ (document.getElementById('admin-expense-amount')).value);
+    const dateStr = /** @type {any} */ (document.getElementById('admin-expense-date')).value;
+    const curBtn = /** @type {any} */ (document.querySelector('#admin-expense-currency-toggle .segmented-btn.active'));
     const currency = (curBtn && curBtn.dataset.cur) || 'USD';
     if (!description || isNaN(amount) || amount <= 0 || !dateStr) return;
 
@@ -239,7 +240,7 @@ function addAdminExpense(e) {
     if (Array.isArray(expensesTabCache[m])) expensesTabCache[m].push(newExpense);
     pnlCache = {};
 
-    document.getElementById('add-admin-expense-form').reset();
+    /** @type {any} */ (document.getElementById('add-admin-expense-form')).reset();
     document.getElementById('admin-expense-cur-usd').classList.add('active');
     document.getElementById('admin-expense-cur-ves').classList.remove('active');
     setAdminExpenseDateDefault();
@@ -248,7 +249,7 @@ function addAdminExpense(e) {
 }
 
 function setAdminExpenseDateDefault() {
-    const el = document.getElementById('admin-expense-date');
+    const el = /** @type {HTMLInputElement | null} */ (document.getElementById('admin-expense-date'));
     if (el && !el.value) el.value = new Date().toISOString().slice(0, 10);
 }
 
@@ -285,7 +286,7 @@ async function loadPnl(forceRefetch = false) {
     const { start, end, label } = pnlRange(pnlMode, pnlAnchor);
     const labelEl = document.getElementById('pnl-period-label');
     if (labelEl) labelEl.textContent = label;
-    const nextBtn = document.getElementById('btn-pnl-next');
+    const nextBtn = /** @type {any} */ (document.getElementById('btn-pnl-next'));
     if (nextBtn) nextBtn.disabled = !pnlCanGoNext();
 
     const key = `${pnlMode}:${start.toISOString()}`;
@@ -631,9 +632,9 @@ async function loadRentabilidad(forceRefetch = false) {
     const { start, end, label } = rentRange();
     const labelEl = document.getElementById('rent-period-label');
     if (labelEl) labelEl.textContent = label;
-    const nextBtn = document.getElementById('btn-rent-next');
+    const nextBtn = /** @type {any} */ (document.getElementById('btn-rent-next'));
     if (nextBtn) nextBtn.disabled = rentStep(1) > new Date();
-    document.querySelectorAll('#rent-mode-toggle .segmented-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === rentMode));
+    document.querySelectorAll('#rent-mode-toggle .segmented-btn').forEach(/** @param {any} b */ b => b.classList.toggle('active', b.dataset.mode === rentMode));
     const nav = document.getElementById('rent-nav');
     const rangeBox = document.getElementById('rent-range');
     if (nav) nav.classList.toggle('hidden', rentMode === 'range');
@@ -678,7 +679,7 @@ async function loadRentabilidad(forceRefetch = false) {
 }
 
 function initRentabilidadListeners() {
-    document.querySelectorAll('#rent-mode-toggle .segmented-btn').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#rent-mode-toggle .segmented-btn').forEach(/** @param {any} b */ b => b.addEventListener('click', () => {
         triggerHaptic(10);
         rentMode = b.dataset.mode;
         rentAnchor = new Date();
@@ -687,8 +688,8 @@ function initRentabilidadListeners() {
             const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 6);
             rentRangeFrom = rentRangeFrom || rentYmd(weekAgo);
             rentRangeTo = rentRangeTo || today;
-            const f = document.getElementById('rent-range-from');
-            const t = document.getElementById('rent-range-to');
+            const f = /** @type {any} */ (document.getElementById('rent-range-from'));
+            const t = /** @type {any} */ (document.getElementById('rent-range-to'));
             if (f) { f.value = rentRangeFrom; f.max = today; }
             if (t) { t.value = rentRangeTo; t.max = today; }
         }
@@ -701,8 +702,8 @@ function initRentabilidadListeners() {
     const apply = document.getElementById('btn-rent-range-apply');
     if (apply) apply.addEventListener('click', () => {
         triggerHaptic(10);
-        const f = document.getElementById('rent-range-from');
-        const t = document.getElementById('rent-range-to');
+        const f = /** @type {any} */ (document.getElementById('rent-range-from'));
+        const t = /** @type {any} */ (document.getElementById('rent-range-to'));
         rentRangeFrom = f && f.value ? f.value : rentRangeFrom;
         rentRangeTo = t && t.value ? t.value : rentRangeTo;
         if (rentRangeFrom && rentRangeTo && rentRangeTo < rentRangeFrom) {

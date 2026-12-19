@@ -1,3 +1,4 @@
+// @ts-check
 // Preferencias y gestión de productos (crear, editar, borrar, restaurar).
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -11,10 +12,10 @@
  * Handle preference toggles changes (sound and vibration checkboxes)
  */
 function handlePreferencesChange() {
-    const soundVal = document.getElementById('pref-sound').checked;
-    const vibrateVal = document.getElementById('pref-vibrate').checked;
-    const supUrl = document.getElementById('pref-supabase-url').value.trim();
-    const supKey = document.getElementById('pref-supabase-key').value.trim();
+    const soundVal = /** @type {any} */ (document.getElementById('pref-sound')).checked;
+    const vibrateVal = /** @type {any} */ (document.getElementById('pref-vibrate')).checked;
+    const supUrl = /** @type {any} */ (document.getElementById('pref-supabase-url')).value.trim();
+    const supKey = /** @type {any} */ (document.getElementById('pref-supabase-key')).value.trim();
 
     const keysChanged = preferences.supabaseUrl !== supUrl || preferences.supabaseKey !== supKey;
 
@@ -52,13 +53,13 @@ function handlePreferencesChange() {
 function addNewProduct(e) {
     e.preventDefault();
     
-    const nameInput = document.getElementById('new-name');
-    const maxInput = document.getElementById('new-max');
-    const minInput = document.getElementById('new-min');
-    const unitSelect = document.getElementById('new-unit');
-    const priceInput = document.getElementById('new-price');
-    const costInput = document.getElementById('new-cost');
-    const categorySelect = document.getElementById('new-category');
+    const nameInput = /** @type {any} */ (document.getElementById('new-name'));
+    const maxInput = /** @type {any} */ (document.getElementById('new-max'));
+    const minInput = /** @type {any} */ (document.getElementById('new-min'));
+    const unitSelect = /** @type {any} */ (document.getElementById('new-unit'));
+    const priceInput = /** @type {any} */ (document.getElementById('new-price'));
+    const costInput = /** @type {any} */ (document.getElementById('new-cost'));
+    const categorySelect = /** @type {any} */ (document.getElementById('new-category'));
 
     const name = nameInput.value.trim();
     const max = parseInt(maxInput.value);
@@ -94,7 +95,7 @@ function addNewProduct(e) {
     window.UIManager.renderSettingsProducts(products, editProductPrompt, deleteProduct);
     window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
 
-    document.getElementById('add-product-form').reset();
+    /** @type {any} */ (document.getElementById('add-product-form')).reset();
     previewProductMargin('new');
     window.UIManager.showToast(`✨ "${name}" agregado con éxito.`, "fa-solid fa-plus");
     logActivity("Producto Agregado", `Nuevo producto registrado: ${name} (Precio: $${price.toFixed(2)}, Max: ${max})`);
@@ -116,7 +117,7 @@ function sanitizeLocalProductImageUrl(url) {
 }
 
 function renderEditProductImagePreview(url) {
-    const img = document.getElementById('edit-prod-image-preview');
+    const img = /** @type {any} */ (document.getElementById('edit-prod-image-preview'));
     const status = document.getElementById('edit-prod-image-status');
     const safe = sanitizeLocalProductImageUrl(url);
     if (img) {
@@ -167,20 +168,20 @@ function editProductPrompt(id) {
 
     triggerHaptic(15);
 
-    document.getElementById('edit-prod-id').value = product.id;
-    document.getElementById('edit-prod-name').value = product.name;
-    document.getElementById('edit-prod-price').value = product.price !== undefined ? product.price : 1.50;
-    document.getElementById('edit-prod-cost').value = product.cost !== undefined ? product.cost : 0;
-    document.getElementById('edit-prod-price-bs-fixed').value = product.price_bs > 0 ? product.price_bs : '';
-    document.getElementById('edit-prod-category').value = product.category || 'pastelitos';
-    document.getElementById('edit-prod-stock').value = product.stock !== undefined ? product.stock : 0;
-    document.getElementById('edit-prod-max').value = product.max !== undefined ? product.max : 20;
-    document.getElementById('edit-prod-min').value = product.min !== undefined ? product.min : 6;
-    const skuEl = document.getElementById('edit-prod-sku');
+    /** @type {any} */ (document.getElementById('edit-prod-id')).value = product.id;
+    /** @type {any} */ (document.getElementById('edit-prod-name')).value = product.name;
+    /** @type {any} */ (document.getElementById('edit-prod-price')).value = product.price !== undefined ? product.price : 1.50;
+    /** @type {any} */ (document.getElementById('edit-prod-cost')).value = product.cost !== undefined ? product.cost : 0;
+    /** @type {any} */ (document.getElementById('edit-prod-price-bs-fixed')).value = product.price_bs > 0 ? product.price_bs : '';
+    /** @type {any} */ (document.getElementById('edit-prod-category')).value = product.category || 'pastelitos';
+    /** @type {any} */ (document.getElementById('edit-prod-stock')).value = product.stock !== undefined ? product.stock : 0;
+    /** @type {any} */ (document.getElementById('edit-prod-max')).value = product.max !== undefined ? product.max : 20;
+    /** @type {any} */ (document.getElementById('edit-prod-min')).value = product.min !== undefined ? product.min : 6;
+    const skuEl = /** @type {any} */ (document.getElementById('edit-prod-sku'));
     if (skuEl) skuEl.value = product.sku || '';
-    const taxExemptEl = document.getElementById('edit-prod-tax-exempt');
+    const taxExemptEl = /** @type {any} */ (document.getElementById('edit-prod-tax-exempt'));
     if (taxExemptEl) taxExemptEl.checked = product.tax_exempt === true;
-    const imgUrlEl = document.getElementById('edit-prod-image-url');
+    const imgUrlEl = /** @type {any} */ (document.getElementById('edit-prod-image-url'));
     if (imgUrlEl) imgUrlEl.value = product.image_url || '';
     renderEditProductImagePreview(product.image_url || '');
 
@@ -191,6 +192,7 @@ function editProductPrompt(id) {
 }
 
 function previewProductMargin(prefix) {
+    /** @returns {any} */
     const field = key => document.getElementById(prefix + '-' + key);
     const output = field('margin');
     if (!output) return;
@@ -217,7 +219,7 @@ function previewProductMargin(prefix) {
 
 function updateEditPriceBsPreview() {
     previewProductMargin('edit-prod');
-    const priceEl = document.getElementById('edit-prod-price');
+    const priceEl = /** @type {any} */ (document.getElementById('edit-prod-price'));
     const bsEl = document.getElementById('edit-prod-price-bs');
     if (priceEl && bsEl) {
         const price = parseFloat(priceEl.value) || 0;
@@ -225,7 +227,7 @@ function updateEditPriceBsPreview() {
         const bsVal = price * rate;
         bsEl.innerHTML = `<i class="fa-solid fa-calculator" style="font-size: 9px;"></i> ≈ Bs. ${bsVal.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     }
-    const fixedEl = document.getElementById('edit-prod-price-bs-fixed');
+    const fixedEl = /** @type {any} */ (document.getElementById('edit-prod-price-bs-fixed'));
     const hintEl = document.getElementById('edit-prod-price-bs-fixed-hint');
     if (fixedEl && hintEl) {
         const fixed = parseFloat(fixedEl.value) || 0;
@@ -278,7 +280,7 @@ async function toggleProductHidden(id) {
 /** Botón de ocultar/mostrar dentro de "Editar producto". */
 function renderEditHiddenButton(product) {
     const btn = document.getElementById('btn-edit-prod-hidden');
-    const idEl = document.getElementById('edit-prod-id');
+    const idEl = /** @type {any} */ (document.getElementById('edit-prod-id'));
     if (!btn || !product || !idEl || idEl.value !== product.id) return;
     const hidden = product.hidden === true;
     btn.dataset.hidden = hidden ? '1' : '0';
@@ -380,9 +382,9 @@ async function handleAddCategory(e) {
         window.UIManager.showToast('🔒 Solo el Administrador puede crear categorías.', 'fa-solid fa-lock');
         return;
     }
-    const nameEl = document.getElementById('new-cat-name');
-    const iconEl = document.getElementById('new-cat-icon');
-    const orderEl = document.getElementById('new-cat-order');
+    const nameEl = /** @type {any} */ (document.getElementById('new-cat-name'));
+    const iconEl = /** @type {any} */ (document.getElementById('new-cat-icon'));
+    const orderEl = /** @type {any} */ (document.getElementById('new-cat-order'));
     const name = nameEl ? nameEl.value.trim() : '';
     if (!name) return;
     const slug = window.StorageManager.slugifyCategory(name);

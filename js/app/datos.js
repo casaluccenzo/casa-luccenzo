@@ -1,3 +1,4 @@
+// @ts-check
 // Carga de datos (Supabase/local), estadísticas del panel, usuarios y tiempo real.
 //
 // Antes formaba parte de js/app.js. Script clásico (no módulo ES): comparte el
@@ -91,9 +92,9 @@ async function loadAllDataFromSupabase() {
         }
 
         // Sync DOM components
-        const autoCheckbox = document.getElementById('pref-bcv-auto');
-        const bcvRateInput = document.getElementById('pref-bcv-rate');
-        const headerBcvInput = document.getElementById('header-bcv-rate-input');
+        const autoCheckbox = /** @type {any} */ (document.getElementById('pref-bcv-auto'));
+        const bcvRateInput = /** @type {any} */ (document.getElementById('pref-bcv-rate'));
+        const headerBcvInput = /** @type {any} */ (document.getElementById('header-bcv-rate-input'));
         if (autoCheckbox) autoCheckbox.checked = useAutoBcv;
         if (bcvRateInput) {
             bcvRateInput.value = bcvRate;
@@ -452,10 +453,10 @@ async function loadAndRenderSalePriceAlerts() {
 async function mostrarMermas() {
     const panel = document.getElementById('registro-mermas');
     if (!panel || currentRole !== 'admin') return;
-    const form = document.getElementById('form-merma');
-    const prod = document.getElementById('merma-producto');
-    const qty = document.getElementById('merma-cantidad');
-    const motivo = document.getElementById('merma-motivo');
+    const form = /** @type {any} */ (document.getElementById('form-merma'));
+    const prod = /** @type {any} */ (document.getElementById('merma-producto'));
+    const qty = /** @type {any} */ (document.getElementById('merma-cantidad'));
+    const motivo = /** @type {any} */ (document.getElementById('merma-motivo'));
     const info = document.getElementById('mermas-periodo');
     const boton = form.querySelector('button');
     const anterior = prod.value;
@@ -524,7 +525,7 @@ async function mostrarMermas() {
 async function loadAndRenderAnalytics(forceRefetch = false) {
     if (currentRole !== 'admin') return;
 
-    const panelMerma = document.getElementById('registro-mermas');
+    const panelMerma = /** @type {any} */ (document.getElementById('registro-mermas'));
     if (panelMerma) {
         panelMerma.ontoggle = () => { if (panelMerma.open) mostrarMermas(); };
         if (panelMerma.open) mostrarMermas();
@@ -661,17 +662,17 @@ function openUserModal(user = null) {
     const modal = document.getElementById('user-modal');
     if (!modal) return;
 
-    const usernameInput = document.getElementById('user-modal-username');
+    const usernameInput = /** @type {any} */ (document.getElementById('user-modal-username'));
     const usernameNote = document.getElementById('user-modal-username-note');
     const passwordField = document.getElementById('user-modal-password-field');
     const passwordNote = document.getElementById('user-modal-password-note');
-    const passwordInput = document.getElementById('user-modal-password');
+    const passwordInput = /** @type {any} */ (document.getElementById('user-modal-password'));
 
     document.getElementById('user-modal-title').textContent = user ? '✏️ Editar Usuario' : '➕ Nuevo Usuario';
-    document.getElementById('user-modal-id').value = user ? user.id : '';
-    document.getElementById('user-modal-name').value = user ? (user.name || '') : '';
-    document.getElementById('user-modal-username').value = user ? (user.username || '') : '';
-    document.getElementById('user-modal-role').value = user ? user.role : 'venta';
+    /** @type {any} */ (document.getElementById('user-modal-id')).value = user ? user.id : '';
+    /** @type {any} */ (document.getElementById('user-modal-name')).value = user ? (user.name || '') : '';
+    /** @type {any} */ (document.getElementById('user-modal-username')).value = user ? (user.username || '') : '';
+    /** @type {any} */ (document.getElementById('user-modal-role')).value = user ? user.role : 'venta';
 
     passwordInput.value = '';
     // A real password can't be shown back (it's never stored anywhere this
@@ -1021,8 +1022,8 @@ async function handleRealtimeDbUpdate(tableName, payload) {
             window.StorageManager.saveBcvPreferences(bcvRate, useAutoBcv);
 
             // Sync DOM components
-            const autoCheckbox = document.getElementById('pref-bcv-auto');
-            const bcvRateInput = document.getElementById('pref-bcv-rate');
+            const autoCheckbox = /** @type {any} */ (document.getElementById('pref-bcv-auto'));
+            const bcvRateInput = /** @type {any} */ (document.getElementById('pref-bcv-rate'));
             if (autoCheckbox) autoCheckbox.checked = useAutoBcv;
             if (bcvRateInput) {
                 bcvRateInput.value = bcvRate;
@@ -1161,25 +1162,25 @@ async function performFullFetch(tableName) {
             if (data.pin_local) {
                 pinLocal = data.pin_local;
                 localStorage.setItem('casa_lucenzo_pin_local', pinLocal);
-                const pinLocalInput = document.getElementById('pref-pin-local');
+                const pinLocalInput = /** @type {any} */ (document.getElementById('pref-pin-local'));
                 if (pinLocalInput) pinLocalInput.value = pinLocal;
             }
             if (data.pin_cocina) {
                 pinCocina = data.pin_cocina;
                 localStorage.setItem('casa_lucenzo_pin_cocina', pinCocina);
-                const pinCocinaInput = document.getElementById('pref-pin-cocina');
+                const pinCocinaInput = /** @type {any} */ (document.getElementById('pref-pin-cocina'));
                 if (pinCocinaInput) pinCocinaInput.value = pinCocina;
             }
             if (data.pin_admin) {
                 pinAdmin = data.pin_admin;
                 localStorage.setItem('casa_lucenzo_pin_admin', pinAdmin);
-                const pinAdminInput = document.getElementById('pref-pin-admin');
+                const pinAdminInput = /** @type {any} */ (document.getElementById('pref-pin-admin'));
                 if (pinAdminInput) pinAdminInput.value = pinAdmin;
             }
 
             // Sync DOM components
-            const autoCheckbox = document.getElementById('pref-bcv-auto');
-            const bcvRateInput = document.getElementById('pref-bcv-rate');
+            const autoCheckbox = /** @type {any} */ (document.getElementById('pref-bcv-auto'));
+            const bcvRateInput = /** @type {any} */ (document.getElementById('pref-bcv-rate'));
             if (autoCheckbox) autoCheckbox.checked = useAutoBcv;
             if (bcvRateInput) {
                 bcvRateInput.value = bcvRate;

@@ -70,7 +70,7 @@ let currentUser = null;
  * Validates User & Password input credentials and applies corresponding role UI layout
  * @param {string} username Username or legacy PIN
  * @param {string} password Password string
- * @returns {boolean} True if login successful
+ * @returns {Promise<boolean>} True if login successful
  */
 async function handleUserLogin(username, password) {
     const now = Date.now();
@@ -146,7 +146,7 @@ window.handleUserLogin = handleUserLogin;
  * verifyQuickPin already does the counting/locking itself, this function
  * only reads the result back to drive the UI.
  * @param {string} pin 4-digit PIN string
- * @returns {boolean} Success state
+ * @returns {Promise<boolean>} Success state
  */
 async function handleQuickPINInput(pin) {
     let activeUser = currentUser;

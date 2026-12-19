@@ -7,10 +7,6 @@
 
 // ================= DEBTS virtual ledger (FIADOS) =================
 
-/**
- * Register client debt or add more balance to existing debtor
- * @param {Event} e Submit event
- */
 function cantidadLocal(valor, precision = 2) {
     const texto = String(valor).trim().replace(',', '.');
     if (!/^\d+(?:\.\d+)?$/.test(texto) || (texto.split('.')[1] || '').length > precision) return NaN;

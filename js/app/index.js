@@ -1,3 +1,4 @@
+// @ts-check
 // Solo para Node (tests/unit.test.js hace `require('../js/app')`). El navegador
 // NO carga este archivo: sistema/index.html carga cada parte de js/app/ como
 // script clásico, en este mismo orden, y todas comparten el ámbito global.

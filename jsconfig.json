@@ -51,6 +51,7 @@
     "js/wifi.js",
     "scripts/android-icons.js",
     "scripts/build.js",
+    "scripts/bundle-assets.js",
     "scripts/devserver.js",
     "scripts/generate-qr.js",
     "scripts/html-partials.js",

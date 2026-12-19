@@ -5,6 +5,7 @@ const assert = require('assert');
 const { injectVersion } = require('../scripts/inject-version');
 const { minifyCss } = require('../scripts/minify-css');
 const { minifyJs } = require('../scripts/minify-js');
+const { bundleSistemaAssets } = require('../scripts/bundle-assets');
 const { resolveHtmlPartialsFile } = require('../scripts/html-partials');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iv-'));
@@ -73,5 +74,69 @@ assert.ok(jsMin.length < jsSample.length, 'minifyJs must reduce size');
 const composedSistema = resolveHtmlPartialsFile(path.join(__dirname, '..', 'sistema', 'index.html'));
 assert.ok(composedSistema.includes('id="view-admin-dashboard"'), 'composed sistema/index.html must include #view-admin-dashboard');
 assert.ok(!composedSistema.includes('<!-- @include'), 'composed sistema/index.html must not leave @include directives');
+
+// Verificar bundleSistemaAssets (CSS + JS con hash por contenido y precache SW)
+const bTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-bundle-'));
+fs.mkdirSync(path.join(bTmp, 'css'), { recursive: true });
+fs.mkdirSync(path.join(bTmp, 'js'), { recursive: true });
+fs.mkdirSync(path.join(bTmp, 'sistema'), { recursive: true });
+fs.writeFileSync(path.join(bTmp, 'css', 'variables.css'), ':root { --gold: #c9a24a; }\n');
+fs.writeFileSync(path.join(bTmp, 'css', 'layout.css'), 'body { margin: 0; }\n');
+fs.writeFileSync(path.join(bTmp, 'css', 'components.css'), '.btn { color: var(--gold); }\n');
+fs.writeFileSync(path.join(bTmp, 'css', 'main.css'),
+    "@import url('variables.css?v=9.9.9');\n@import url('layout.css?v=9.9.9');\n@import url('components.css?v=9.9.9');\n");
+fs.writeFileSync(path.join(bTmp, 'js', 'server-clock.js'), 'window.__clockTest = 1;\n');
+const demoScripts = ['server-clock.js'];
+for (let i = 1; i <= 10; i++) {
+    const name = `mod-${i}.js`;
+    demoScripts.push(name);
+    fs.writeFileSync(path.join(bTmp, 'js', name), `function demoMod${i}() { return ${i}; }\n`);
+}
+fs.writeFileSync(
+    path.join(bTmp, 'sistema', 'index.html'),
+    '<!DOCTYPE html><html><head>\n' +
+    '    <link rel="stylesheet" href="/css/main.css?v=9.9.9">\n' +
+    demoScripts.map(f => `    <script src="/js/${f}?v=9.9.9"></script>`).join('\n') +
+    '\n</head><body></body></html>\n'
+);
+fs.writeFileSync(
+    path.join(bTmp, 'sw.js'),
+    `const APP_VERSION = '9.9.9';\n` +
+    `const SCRIPTS = [\n${demoScripts.map(f => `  '${f}'`).join(',\n')}\n].map(file => \`/js/\${file}?v=\${APP_VERSION}\`);\n` +
+    `const ASSETS_TO_CACHE = [\n` +
+    `  '/sistema/',\n` +
+    `  \`/css/main.css?v=\${APP_VERSION}\`,\n` +
+    `  \`/css/variables.css?v=\${APP_VERSION}\`,\n` +
+    `  \`/css/layout.css?v=\${APP_VERSION}\`,\n` +
+    `  \`/css/components.css?v=\${APP_VERSION}\`,\n` +
+    `  ...SCRIPTS\n];\n`
+);
+const bRes = bundleSistemaAssets(bTmp, '9.9.9');
+assert.match(bRes.cssBundleFile, /^main\.[0-9a-f]{8}\.css$/);
+assert.match(bRes.jsBundleFile, /^pos\.bundle\.[0-9a-f]{8}\.js$/);
+assert.strictEqual(bRes.bundledScriptsCount, 10);
+const bCss = fs.readFileSync(path.join(bTmp, 'css', bRes.cssBundleFile), 'utf8');
+assert.ok(!bCss.includes('@import'), 'bundled CSS must inline all @import rules');
+assert.ok(bCss.includes('--gold') && bCss.includes('.btn{color:var(--gold)}'), 'bundled CSS must contain all 3 stylesheets');
+const bJs = fs.readFileSync(path.join(bTmp, 'js', bRes.jsBundleFile), 'utf8');
+assert.ok(bJs.includes('demoMod1') && bJs.includes('demoMod10'), 'bundled JS must contain all post-CDN scripts');
+const bHtml = fs.readFileSync(path.join(bTmp, 'sistema', 'index.html'), 'utf8');
+assert.ok(bHtml.includes(`/css/${bRes.cssBundleFile}?v=9.9.9`), 'HTML must reference hashed CSS');
+assert.strictEqual((bHtml.match(/<script src="\/js\//g) || []).length, 2, 'HTML must keep only 2 local JS tags');
+assert.ok(bHtml.includes('/js/server-clock.js?v=9.9.9') && bHtml.includes(`/js/${bRes.jsBundleFile}?v=9.9.9`));
+const bSw = fs.readFileSync(path.join(bTmp, 'sw.js'), 'utf8');
+assert.ok(bSw.includes(`'${bRes.jsBundleFile}'`) && bSw.includes(`'server-clock.js'`), 'sw.js must precache server-clock + hashed JS bundle');
+assert.ok(bSw.includes(`/css/${bRes.cssBundleFile}?v=\${APP_VERSION}`), 'sw.js must precache hashed CSS bundle');
+assert.ok(!bSw.includes('/css/variables.css') && !bSw.includes('/css/layout.css') && !bSw.includes('/css/components.css'), 'sw.js must drop separate CSS precache entries');
+fs.rmSync(bTmp, { recursive: true, force: true });
+
+// Verificar headers immutable en vercel.json para los bundles con hash
+const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8'));
+for (const src of ['/js/pos.bundle.(.*).js', '/css/main.(.*).css']) {
+    assert.ok(
+        vercel.headers.some(h => h.source === src && h.headers.some(kv => kv.key === 'Cache-Control' && kv.value.includes('immutable'))),
+        `vercel.json must set Cache-Control immutable for ${src}`
+    );
+}
 
 console.log('build.test.js: OK');

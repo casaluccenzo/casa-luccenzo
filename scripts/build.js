@@ -49,6 +49,7 @@ assetsToCopy.forEach(asset => {
 const { injectVersion } = require('./inject-version');
 const { minifyCss } = require('./minify-css');
 const { minifyJs } = require('./minify-js');
+const { bundleSistemaAssets } = require('./bundle-assets');
 const { resolveHtmlPartialsFile } = require('./html-partials');
 const sistemaIndexPath = path.join(destDir, 'sistema', 'index.html');
 if (fs.existsSync(sistemaIndexPath)) {
@@ -240,6 +241,14 @@ if (fs.existsSync(indexBuildFile)) {
     }
 }
 
+// Empaquetar CSS + JS de /sistema/ con hash por contenido (56 -> 3 requests locales)
+// y actualizar el precache de www/sw.js (después de versión, BRAND y env vars).
+const bundleResult = bundleSistemaAssets(destDir, appVersion);
+console.log(
+    `📦 Bundle POS generado: ${bundleResult.cssBundleFile} (${(bundleResult.cssBytes / 1024).toFixed(1)} KB) + ` +
+    `${bundleResult.jsBundleFile} (${(bundleResult.jsBytes / 1024).toFixed(1)} KB, ${bundleResult.bundledScriptsCount} scripts)`
+);
+
 // Minificar JS generado en www/ (después de inyectar versión, BRAND y env vars).
 // minifyIdentifiers: false preserva los nombres globales de scripts clásicos.
 const jsFilesToMinify = [];
@@ -251,6 +260,7 @@ if (fs.existsSync(jsBuildDir)) {
         const parts = relStr.split(path.sep);
         if (parts.includes('vendor')) continue;
         if (path.normalize(relStr) === path.join('app', 'index.js')) continue;
+        if (path.basename(relStr) === bundleResult.jsBundleFile) continue;
         jsFilesToMinify.push(path.join(jsBuildDir, relStr));
     }
 }

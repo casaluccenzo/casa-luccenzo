@@ -311,6 +311,72 @@ function makeAuthFetch(role, active = true, extraHandler = null) {
             assert.ok(!fs.existsSync(path.join(rootDir, deadFile)), `${deadFile} debe haber sido eliminado`);
         }
 
+        // 10. api/cierre-pdf.js: GET exige firma HMAC válida o sesión admin/venta
+        const cierreGetNoAuth = mockReqRes({ method: 'GET', query: { fecha: '2026-12-18' } });
+        await cierrePdfHandler(cierreGetNoAuth.req, cierreGetNoAuth.res);
+        assert.strictEqual(cierreGetNoAuth.res.getStatus(), 401, 'cierre-pdf GET sin sig ni token debe devolver 401');
+
+        const cierreGetBadSig = mockReqRes({ method: 'GET', query: { fecha: '2026-12-18', sig: 'deadbeef' } });
+        await cierrePdfHandler(cierreGetBadSig.req, cierreGetBadSig.res);
+        assert.strictEqual(cierreGetBadSig.res.getStatus(), 401, 'cierre-pdf GET con sig inválida debe devolver 401');
+
+        const cierreSignNoAuth = mockReqRes({ method: 'GET', query: { fecha: '2026-12-18', sign: '1' } });
+        await cierrePdfHandler(cierreSignNoAuth.req, cierreSignNoAuth.res);
+        assert.strictEqual(cierreSignNoAuth.res.getStatus(), 401, 'cierre-pdf sign=1 sin token debe devolver 401');
+
+        global.fetch = makeAuthFetch('cocina', true);
+        const cierreSignCocina = mockReqRes({
+            method: 'GET',
+            headers: { authorization: 'Bearer tok-cocina' },
+            query: { fecha: '2026-12-18', sign: '1' }
+        });
+        await cierrePdfHandler(cierreSignCocina.req, cierreSignCocina.res);
+        assert.strictEqual(cierreSignCocina.res.getStatus(), 401, 'cierre-pdf sign=1 con rol cocina debe devolver 401');
+
+        global.fetch = makeAuthFetch('admin', true);
+        const cierreSignAdmin = mockReqRes({
+            method: 'GET',
+            headers: { authorization: 'Bearer tok-admin' },
+            query: { fecha: '2026-12-18', sign: '1' }
+        });
+        await cierrePdfHandler(cierreSignAdmin.req, cierreSignAdmin.res);
+        assert.strictEqual(cierreSignAdmin.res.getStatus(), 200, 'cierre-pdf sign=1 con rol admin debe devolver 200');
+        const signBody = cierreSignAdmin.res.getBody();
+        assert.match(signBody.sig, /^[0-9a-f]{32}$/, 'cierre-pdf debe devolver sig HMAC de 32 caracteres hex');
+        assert.ok(signBody.url.includes(`&sig=${signBody.sig}`), 'cierre-pdf sign=1 debe incluir &sig= en url');
+
+        global.fetch = async (url) => {
+            const u = String(url);
+            if (u.includes('/rest/v1/day_reports')) {
+                return { ok: true, status: 200, json: async () => [{ storage_path: '2026/12/2026-12-18.pdf', generated_at: '2026-12-19T00:00:00Z', trigger: 'cierre' }] };
+            }
+            if (u.includes('/storage/v1/object/sign/')) {
+                return { ok: true, status: 200, json: async () => ({ signedURL: '/object/sign/cierres/2026/12/2026-12-18.pdf?token=abc' }) };
+            }
+            return { ok: true, status: 200, json: async () => [] };
+        };
+        const cierreGetSignedOk = mockReqRes({ method: 'GET', query: { fecha: '2026-12-18', sig: signBody.sig } });
+        await cierrePdfHandler(cierreGetSignedOk.req, cierreGetSignedOk.res);
+        assert.strictEqual(cierreGetSignedOk.res.getStatus(), 302, 'cierre-pdf GET con sig válida debe redirigir 302 a Storage');
+        assert.ok(cierreGetSignedOk.res.getBody().redirect.includes('token=abc'), 'cierre-pdf GET debe redirigir a la URL firmada de Storage');
+
+        const cierreGetOtherDate = mockReqRes({ method: 'GET', query: { fecha: '2026-12-17', sig: signBody.sig } });
+        await cierrePdfHandler(cierreGetOtherDate.req, cierreGetOtherDate.res);
+        assert.strictEqual(cierreGetOtherDate.res.getStatus(), 401, 'sig no debe ser válida para otra fecha');
+
+        const cierreGetOtherShift = mockReqRes({ method: 'GET', query: { fecha: '2026-12-18', turno: 'manana', sig: signBody.sig } });
+        await cierrePdfHandler(cierreGetOtherShift.req, cierreGetOtherShift.res);
+        assert.strictEqual(cierreGetOtherShift.res.getStatus(), 401, 'sig de día completo no debe ser válida para turno=manana');
+
+        // 11. Migración 071_security_hardening.sql
+        const mig071Path = path.join(rootDir, 'supabase/migrations/071_security_hardening.sql');
+        assert.ok(fs.existsSync(mig071Path), 'Debe existir supabase/migrations/071_security_hardening.sql');
+        const mig071 = fs.readFileSync(mig071Path, 'utf8');
+        assert.ok(mig071.includes("IN ('admin', 'venta')"), '071 debe restringir day_reports_read a admin y venta');
+        assert.ok(mig071.includes('REVOKE ALL ON public.products FROM anon'), '071 debe revocar todos los privilegios a anon en products');
+        assert.ok(mig071.includes('GRANT UPDATE ON public.customers TO authenticated'), '071 debe habilitar UPDATE en customers');
+        assert.ok(mig071.includes('idx_debts_location_customer'), '071 debe crear índice idx_debts_location_customer');
+
         console.log('security-audit-fixes.test.js: OK');
     } finally {
         process.env = prevEnv;

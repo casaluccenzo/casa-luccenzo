@@ -670,9 +670,14 @@ document.addEventListener('DOMContentLoaded', () => {
             const reportRate = currentReportData.rate || window.bcvRate || bcvRate;
             const shift = currentReportData.shift || null;
             let message = generateWhatsAppReport(currentReportData.sales, currentReportData.expenses, dateLabel, reportRate, products, shift);
-            // El PDF se arma unos segundos después del cierre; el enlace sirve en cuanto esté.
-            if (shift) message += `\n\n📄 PDF del turno: ${dayReportPdfUrl(caracasDateStr(), shift)}`;
-            else if (!currentReportData.isHistory) message += `\n\n📄 PDF del día: ${dayReportPdfUrl(caracasDateStr())}`;
+            // El PDF se arma unos segundos después del cierre; el enlace firmado sirve en cuanto esté.
+            if (shift) {
+                const pdfUrl = await getSignedDayReportUrl(caracasDateStr(), shift, { forShare: true });
+                message += `\n\n📄 PDF del turno: ${pdfUrl}`;
+            } else if (!currentReportData.isHistory) {
+                const pdfUrl = await getSignedDayReportUrl(caracasDateStr(), null, { forShare: true });
+                message += `\n\n📄 PDF del día: ${pdfUrl}`;
+            }
 
             // Close first, share second. Opening WhatsApp up front announced a
             // closed day before the database had agreed to it -- if the close

@@ -1,5 +1,6 @@
 process.env.TZ = 'America/Caracas';
 
+const crypto = require('crypto');
 const { SupabaseRest } = require('../lib/bot-shared');
 const { SHIFTS, caracasDate, dayRangeUtc, shiftRangeUtc, buildReport, renderPdf } = require('../lib/day-report');
 
@@ -121,6 +122,25 @@ async function generate(url, key, date, trigger, keep = null) {
 
 const { verifySupabaseUser, secretsMatch } = require('../lib/api-auth');
 
+function getSigningSecret() {
+    return process.env.REPORT_SIGNING_SECRET || process.env.CRON_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+}
+
+function signReportParams(fecha, turno = '') {
+    const secret = getSigningSecret();
+    if (!secret) return '';
+    return crypto.createHmac('sha256', secret)
+        .update(`${fecha}|${turno || ''}`)
+        .digest('hex')
+        .slice(0, 32);
+}
+
+function isValidReportSig(sig, fecha, turno = '') {
+    if (!sig || typeof sig !== 'string') return false;
+    const expected = signReportParams(fecha, turno);
+    return Boolean(expected && secretsMatch(sig, expected));
+}
+
 module.exports = async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -154,13 +174,40 @@ module.exports = async (req, res) => {
                 }
             }
             const row = await generate(url, key, date, body.manual ? 'manual' : 'cierre');
-            return res.status(200).json({ ok: true, ...row });
+            return res.status(200).json({ ok: true, ...row, sig: signReportParams(date, '') });
         }
 
         if (req.method !== 'GET') return res.status(405).json({ error: 'Método no permitido' });
 
         const fecha = req.query && req.query.fecha;
         const turno = req.query && req.query.turno;
+        const sig = req.query && req.query.sig;
+        const wantSign = req.query && (req.query.sign === '1' || req.query.sign === 'true');
+        if (fecha && wantSign) {
+            const user = await verifySupabaseUser(req, ['admin', 'venta']);
+            if (!user) {
+                return res.status(401).json({ error: 'Unauthorized: inicia sesión para firmar el enlace.' });
+            }
+            if (!DATE_RE.test(fecha) || (turno && !SHIFTS[turno])) {
+                return res.status(400).json({ error: 'Fecha o turno inválido' });
+            }
+            const token = signReportParams(fecha, turno || '');
+            res.setHeader('Cache-Control', 'no-store');
+            return res.status(200).json({
+                ok: true,
+                fecha,
+                turno: turno || null,
+                sig: token,
+                url: `https://www.casalucenzo.com/api/cierre-pdf?fecha=${encodeURIComponent(fecha)}${turno ? `&turno=${encodeURIComponent(turno)}` : ''}&sig=${token}`
+            });
+        }
+        if (fecha) {
+            const hasValidSig = isValidReportSig(sig, fecha, turno || '');
+            const authUser = hasValidSig ? { role: 'signed' } : await verifySupabaseUser(req, ['admin', 'venta']);
+            if (!authUser) {
+                return res.status(401).json({ error: 'Unauthorized: enlace sin firma válida o sesión requerida.' });
+            }
+        }
         if (fecha && turno) {
             if (!DATE_RE.test(fecha) || fecha > today || !SHIFTS[turno]) return res.status(400).json({ error: 'Fecha o turno inválido' });
             const data = await fetchDayData(new SupabaseRest(url, key), fecha, turno);

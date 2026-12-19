@@ -119,10 +119,12 @@ async function generate(url, key, date, trigger, keep = null) {
     return row;
 }
 
+const { verifySupabaseUser, secretsMatch } = require('../lib/api-auth');
+
 module.exports = async (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     if (req.method === 'OPTIONS') return res.status(204).end();
 
     const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
@@ -134,6 +136,10 @@ module.exports = async (req, res) => {
 
     try {
         if (req.method === 'POST') {
+            const user = await verifySupabaseUser(req, ['admin', 'venta']);
+            if (!user) {
+                return res.status(401).json({ error: 'Unauthorized: inicia sesión para generar el reporte.' });
+            }
             let body = req.body || {};
             if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
             const date = body.fecha || today;
@@ -186,7 +192,7 @@ module.exports = async (req, res) => {
 
         // Cron de medianoche: el día que acaba de terminar.
         const cronSecret = process.env.CRON_SECRET;
-        if (!cronSecret || (req.headers['authorization'] || '') !== `Bearer ${cronSecret}`) {
+        if (!cronSecret || !secretsMatch(req.headers['authorization'] || '', `Bearer ${cronSecret}`)) {
             return res.status(401).json({ error: 'Unauthorized' });
         }
         const db = new SupabaseRest(url, key);

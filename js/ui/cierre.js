@@ -109,7 +109,7 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
                     <div class="summary-row" style="font-size: 0.8125rem; display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid rgba(255,255,255,0.03);">
                         <div>
                             <span style="font-weight: 700; color: var(--color-gold); margin-right: 0.25rem;">${data.count}x</span>
-                            <span style="color: var(--color-white);">${name}</span>
+                            <span style="color: var(--color-white);">${escapeHtml(name)}</span>
                             <span style="font-size: 10px; color: var(--color-text-muted); margin-left: 0.35rem;">($${data.price.toFixed(2)} c/u)</span>
                         </div>
                         <div style="text-align: right;">
@@ -127,7 +127,7 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
     expenses.forEach(exp => {
         expensesHtml += `
             <div class="summary-row" style="font-size: 0.8125rem; display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid rgba(255,255,255,0.03);">
-                <span style="color: var(--color-white);">${exp.description}</span>
+                <span style="color: var(--color-white);">${escapeHtml(exp.description)}</span>
                 <div style="text-align: right;">
                     <span style="font-weight: 700; color: var(--color-danger); font-family: monospace;">-$${exp.amount.toFixed(2)}</span>
                     <div style="font-size: 9px; color: var(--color-text-muted); font-family: monospace;">Bs. ${(exp.amount * rate).toFixed(2)}</div>

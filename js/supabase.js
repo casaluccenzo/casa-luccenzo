@@ -2004,9 +2004,17 @@ function subscribeToChanges(onDbChange) {
     if (!client) return;
     
     if (activeSubscription) {
+        const prev = activeSubscription;
+        activeSubscription = null;
         try {
-            activeSubscription.unsubscribe();
-        } catch { /* already closed or socket dropped -- we're replacing it anyway */ }
+            if (typeof client.removeChannel === 'function') {
+                client.removeChannel(prev);
+            } else {
+                prev.unsubscribe();
+            }
+        } catch {
+            try { prev.unsubscribe(); } catch { /* ya cerrado */ }
+        }
     }
 
     if (reconnectTimer) {
@@ -2014,7 +2022,7 @@ function subscribeToChanges(onDbChange) {
         reconnectTimer = null;
     }
 
-    activeSubscription = client.channel('casa-lucenzo-realtime-sync')
+    const channel = client.channel('casa-lucenzo-realtime-sync')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, (p) => onDbChange('products', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'sales' }, (p) => onDbChange('sales', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses' }, (p) => onDbChange('expenses', p))
@@ -2022,30 +2030,33 @@ function subscribeToChanges(onDbChange) {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'debts' }, (p) => onDbChange('debts', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'replenishments' }, (p) => onDbChange('replenishments', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'ingredients' }, (p) => onDbChange('ingredients', p))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'users' }, (p) => onDbChange('users', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'app_config' }, (p) => onDbChange('app_config', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'active_sessions' }, (p) => onDbChange('active_sessions', p))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'activity_logs' }, (p) => onDbChange('activity_logs', p))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos_online' }, (p) => onDbChange('pedidos_online', p))
-        .subscribe((status) => {
-            console.log(`Realtime channel status: ${status}`);
-            if (status === 'SUBSCRIBED') {
-                console.log("Subscribed to all PostgreSQL change channels successfully.");
-            } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-                console.warn(`Realtime channel interrupted (${status}). Scheduling auto-reconnect...`);
-                if (!reconnectTimer) {
-                    reconnectTimer = setTimeout(() => {
-                        reconnectTimer = null;
-                        if (navigator.onLine && client) {
-                            subscribeToChanges(onDbChange);
-                            if (typeof onDbChange === 'function') {
-                                onDbChange('all', null);
-                            }
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos_online' }, (p) => onDbChange('pedidos_online', p));
+
+    activeSubscription = channel;
+
+    channel.subscribe((status) => {
+        if (activeSubscription !== channel) return;
+        console.log(`Realtime channel status: ${status}`);
+        if (status === 'SUBSCRIBED') {
+            console.log("Subscribed to all PostgreSQL change channels successfully.");
+        } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            console.warn(`Realtime channel interrupted (${status}). Scheduling auto-reconnect...`);
+            if (!reconnectTimer) {
+                reconnectTimer = setTimeout(() => {
+                    reconnectTimer = null;
+                    if (navigator.onLine && client) {
+                        subscribeToChanges(onDbChange);
+                        if (typeof onDbChange === 'function') {
+                            onDbChange('all', null);
                         }
-                    }, 3000);
-                }
+                    }
+                }, 3000);
             }
-        });
+        }
+    });
 }
 
 // Expose to window namespace

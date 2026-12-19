@@ -385,9 +385,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const activeRole = sessionStorage.getItem('casa_lucenzo_active_role');
     if (activeRole) {
+        try {
+            const savedUser = sessionStorage.getItem('casa_lucenzo_active_user');
+            if (savedUser) currentUser = JSON.parse(savedUser);
+        } catch (e) {
+            currentUser = null;
+        }
         applyUserRole(activeRole);
     } else {
-        lockSession();
+        lockSession({ keepAuth: true });
     }
 
     // 6. Bind navigation buttons (Dashboard, Vitrina, Clientes, Cocina, Fiados, Cambio)

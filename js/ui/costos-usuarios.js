@@ -371,9 +371,8 @@ function renderUsersManagement(users, onEdit, onDelete) {
 
     container.innerHTML = users.map(u => {
         const roleKey = (u.role || '').toLowerCase();
-        const userKey = (u.username || '').toLowerCase();
-        const isAdmin = roleKey === 'admin' || userKey.includes('admin');
-        const isCocina = roleKey === 'cocina' || userKey.includes('cocina');
+        const isAdmin = roleKey === 'admin';
+        const isCocina = roleKey === 'cocina';
         const roleLabel = isAdmin ? '👑 Admin' : (isCocina ? '👨‍🍳 Cocina' : '🥖 Ventas');
         const roleColor = isAdmin ? 'var(--color-gold)' : (isCocina ? '#F97316' : '#3B82F6');
         const isActive = u.active !== false;

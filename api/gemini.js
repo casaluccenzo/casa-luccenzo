@@ -1,34 +1,4 @@
-async function getAuthenticatedAdmin(req) {
-    const authHeader = req.headers['authorization'] || '';
-    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
-    if (!token) return null;
-
-    const supabaseUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anonKey = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!supabaseUrl || !anonKey) return null;
-
-    try {
-        const userResp = await fetch(`${supabaseUrl}/auth/v1/user`, {
-            headers: { 'Authorization': `Bearer ${token}`, 'apikey': anonKey }
-        });
-        if (!userResp.ok) return null;
-        const user = await userResp.json();
-        if (!user?.id) return null;
-
-        // Only 'admin' profiles get to use the AI assistant (venta/cocina do not).
-        // RLS on profiles allows a user to read their own row, so their own token suffices.
-        const profileResp = await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${user.id}&select=role`, {
-            headers: { 'Authorization': `Bearer ${token}`, 'apikey': anonKey }
-        });
-        if (!profileResp.ok) return null;
-        const rows = await profileResp.json();
-        if (rows?.[0]?.role !== 'admin') return null;
-
-        return user;
-    } catch (e) {
-        return null;
-    }
-}
+const { verifySupabaseUser } = require('../lib/api-auth');
 
 const GEMINI_FALLBACK_MODELS = [
     'gemini-2.5-flash',
@@ -38,6 +8,8 @@ const GEMINI_FALLBACK_MODELS = [
 ];
 
 const RETRYABLE_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
+const MAX_PROMPT_LENGTH = 60000;
+const GEMINI_TIMEOUT_MS = 25000;
 
 function extractFriendlyGeminiError(status, rawText) {
     if (status === 503 || status === 429) {
@@ -55,7 +27,7 @@ module.exports = async (req, res) => {
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    const user = await getAuthenticatedAdmin(req);
+    const user = await verifySupabaseUser(req, ['admin']);
     if (!user) {
         return res.status(401).json({ error: 'Unauthorized: se requiere una sesión de administrador de Casa Lucenzo.' });
     }
@@ -67,11 +39,16 @@ module.exports = async (req, res) => {
 
     try {
         const { query, prompt } = req.body || {};
+        const textPrompt = String(prompt || query || '');
+        if (!textPrompt.trim() || textPrompt.length > MAX_PROMPT_LENGTH) {
+            return res.status(400).json({ error: 'La consulta está vacía o supera el tamaño máximo permitido.' });
+        }
+
         const payload = JSON.stringify({
             contents: [
                 {
                     role: 'user',
-                    parts: [{ text: prompt || query || '' }]
+                    parts: [{ text: textPrompt }]
                 }
             ]
         });
@@ -80,12 +57,30 @@ module.exports = async (req, res) => {
         let lastErrText = '';
 
         for (const model of GEMINI_FALLBACK_MODELS) {
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: payload
-            });
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+            let response;
+            try {
+                response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-goog-api-key': apiKey
+                    },
+                    body: payload,
+                    signal: controller.signal
+                });
+            } catch (fetchErr) {
+                if (fetchErr && fetchErr.name === 'AbortError') {
+                    lastStatus = 504;
+                    lastErrText = 'Tiempo de espera agotado al consultar Gemini.';
+                    continue;
+                }
+                throw fetchErr;
+            } finally {
+                clearTimeout(timer);
+            }
 
             if (response.ok) {
                 const data = await response.json();

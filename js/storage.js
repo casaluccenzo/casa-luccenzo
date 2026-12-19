@@ -121,12 +121,20 @@ function resetToDefaults() {
 // ================= SALES =================
 
 function loadSalesLog() {
-    const saved = localStorage.getItem(SALES_LOG_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+        const saved = localStorage.getItem(SALES_LOG_KEY);
+        return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+        return [];
+    }
 }
 
 function saveSalesLog(log) {
-    localStorage.setItem(SALES_LOG_KEY, JSON.stringify(log));
+    try {
+        localStorage.setItem(SALES_LOG_KEY, JSON.stringify(log));
+    } catch (e) {
+        console.error("Failed to save sales log", e);
+    }
 }
 
 function clearSalesLog() {
@@ -136,12 +144,20 @@ function clearSalesLog() {
 // ================= EXPENSES =================
 
 function loadExpenses() {
-    const saved = localStorage.getItem(EXPENSES_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+        const saved = localStorage.getItem(EXPENSES_KEY);
+        return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+        return [];
+    }
 }
 
 function saveExpenses(expenses) {
-    localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+    try {
+        localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+    } catch (e) {
+        console.error("Failed to save expenses", e);
+    }
 }
 
 function clearExpenses() {
@@ -151,12 +167,20 @@ function clearExpenses() {
 // ================= DEBTS (FIADOS) =================
 
 function loadDebts() {
-    const saved = localStorage.getItem(DEBTS_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+        const saved = localStorage.getItem(DEBTS_KEY);
+        return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+        return [];
+    }
 }
 
 function saveDebts(debts) {
-    localStorage.setItem(DEBTS_KEY, JSON.stringify(debts));
+    try {
+        localStorage.setItem(DEBTS_KEY, JSON.stringify(debts));
+    } catch (e) {
+        console.error("Failed to save debts", e);
+    }
 }
 
 function clearDebts() {
@@ -166,12 +190,20 @@ function clearDebts() {
 // ================= REPLENISHMENTS (DISPATCHES) =================
 
 function loadReplenishments() {
-    const saved = localStorage.getItem(REPLENISHMENTS_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+        const saved = localStorage.getItem(REPLENISHMENTS_KEY);
+        return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+        return [];
+    }
 }
 
 function saveReplenishments(repls) {
-    localStorage.setItem(REPLENISHMENTS_KEY, JSON.stringify(repls));
+    try {
+        localStorage.setItem(REPLENISHMENTS_KEY, JSON.stringify(repls));
+    } catch (e) {
+        console.error("Failed to save replenishments", e);
+    }
 }
 
 function clearReplenishments() {
@@ -193,7 +225,11 @@ function loadIngredients() {
 }
 
 function saveIngredients(ingredients) {
-    localStorage.setItem(INGREDIENTS_KEY, JSON.stringify(ingredients));
+    try {
+        localStorage.setItem(INGREDIENTS_KEY, JSON.stringify(ingredients));
+    } catch (e) {
+        console.error("Failed to save ingredients", e);
+    }
 }
 
 // ================= PREFERENCES =================
@@ -353,6 +389,7 @@ function saveCostInsumos(insumos) {
 }
 
 const DELETED_SALES_KEY = 'casa_lucenzo_deleted_sales_uuids';
+const DELETED_SALES_MAX = 2000;
 
 function loadDeletedSalesUuids() {
     try {
@@ -370,7 +407,7 @@ function addDeletedSalesUuids(uuids) {
     try {
         const current = loadDeletedSalesUuids();
         const set = new Set([...current, ...list]);
-        localStorage.setItem(DELETED_SALES_KEY, JSON.stringify(Array.from(set)));
+        localStorage.setItem(DELETED_SALES_KEY, JSON.stringify(Array.from(set).slice(-DELETED_SALES_MAX)));
     } catch (e) {
         console.error("Failed to save deleted sales uuids", e);
     }

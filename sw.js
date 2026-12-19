@@ -116,6 +116,8 @@ self.addEventListener('fetch', event => {
   if (event.request.url.includes('supabase.co')) return;
   // /api/ nunca desde caché (p. ej. /api/hora debe ser la hora real).
   if (/^https?:\/\/[^/]+\/api\//.test(event.request.url)) return;
+  // Las tasas BCV siempre deben consultarse frescas en la red.
+  if (event.request.url.includes('rates.dolarvzla.com') || event.request.url.includes('ve.dolarapi.com')) return;
 
   event.respondWith(
     caches.match(event.request)
@@ -158,6 +160,7 @@ self.addEventListener('fetch', event => {
             if (event.request.mode === 'navigate') {
               return caches.match('/sistema/index.html');
             }
+            return self.Response.error();
           });
       })
   );

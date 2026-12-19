@@ -316,6 +316,7 @@
                     window.renderSystemControlPanel(rootEl, latestStatusData, { onAskAgent: askAiInDrawer });
                 }
             }
+            if (!countdownTimer) startAutoTimer();
         } finally {
             isLoadingStatus = false;
             if (refreshBtn) refreshBtn.classList.remove('spinning');

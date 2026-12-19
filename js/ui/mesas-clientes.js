@@ -500,7 +500,7 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
                         ${flavorsList.length > 0
                             ? flavorsList.map(f => `
                                 <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--color-white); padding: 0.35rem 0; border-bottom: 1px dashed rgba(255,255,255,0.03);">
-                                    <span style="font-weight: 700; color: var(--color-white);">${f.name}</span>
+                                    <span style="font-weight: 700; color: var(--color-white);">${escapeHtml(f.name)}</span>
                                     <div style="display: flex; gap: 0.5rem; align-items: center; font-family: monospace;">
                                         <span style="color: var(--color-gold); font-weight: 800;">${f.qty} ${cat.unitLabel}</span>
                                         <span style="color: var(--color-success); font-weight: 800;">${formatUSD(f.usd)}</span>
@@ -597,7 +597,7 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
                     matchHtml += `
                         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.04); padding: 0.5rem 0.75rem; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem;">
                             <div>
-                                <div style="font-weight: bold; color: var(--color-white);">${item.product.name}</div>
+                                <div style="font-weight: bold; color: var(--color-white);">${escapeHtml(item.product.name)}</div>
                                 <div style="font-size: 10px; color: var(--color-text-muted); margin-top: 2px;">
                                     Inicial: ${item.max} | Quedan: ${item.stock} | Registrado: ${item.logged}
                                 </div>
@@ -739,16 +739,16 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
         card.style.gap = '0.5rem';
         card.style.padding = '0.75rem';
 
-        const itemsSummary = group.items.map(it => `${it.quantity}x ${it.name}`).join(', ');
+        const itemsSummary = group.items.map(it => `${it.quantity}x ${escapeHtml(it.name)}`).join(', ');
 
-        const statusBadge = `<span class="client-status-badge paid">Pagado (${group.paymentMethod || 'Efectivo'})</span>`;
+        const statusBadge = `<span class="client-status-badge paid">Pagado (${escapeHtml(group.paymentMethod || 'Efectivo')})</span>`;
 
         card.innerHTML = `
             <!-- Header: Name, Status -->
             <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
                 <h4 style="font-size: 13px; font-weight: 800; color: var(--color-gold); margin: 0; display: flex; align-items: center; gap: 0.3rem;">
-                    <i class="fa-solid fa-user-tag" style="font-size: 11px; opacity: 0.8;"></i> ${group.clientName}
-                    ${group.clientRif ? `<span style="font-size: 10px; color: var(--color-text-muted); font-weight: bold;">(${group.clientRif})</span>` : ''}
+                    <i class="fa-solid fa-user-tag" style="font-size: 11px; opacity: 0.8;"></i> ${escapeHtml(group.clientName)}
+                    ${group.clientRif ? `<span style="font-size: 10px; color: var(--color-text-muted); font-weight: bold;">(${escapeHtml(group.clientRif)})</span>` : ''}
                 </h4>
                 ${statusBadge}
             </div>

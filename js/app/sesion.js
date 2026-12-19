@@ -402,10 +402,19 @@ window.updateAdminDashboard = updateAdminDashboard;
 /**
  * Locks the current role and forces PIN re-entry overlay
  */
-function lockSession() {
+function lockSession(opts = {}) {
     triggerHaptic(15);
+    if (typeof stopSystemControlClock === 'function') stopSystemControlClock();
     sessionStorage.removeItem('casa_lucenzo_active_role');
     currentRole = null;
+
+    if (!opts || !opts.keepAuth) {
+        sessionStorage.removeItem('casa_lucenzo_active_user');
+        currentUser = null;
+        if (window.SupabaseManager && window.SupabaseManager.isConfigured() && typeof window.SupabaseManager.signOutUser === 'function') {
+            window.SupabaseManager.signOutUser();
+        }
+    }
 
     // Delete session from Supabase when logging out voluntarily
     if (window.SupabaseManager.isConfigured()) {

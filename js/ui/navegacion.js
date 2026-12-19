@@ -28,6 +28,9 @@ window.parseUTCTimestamp = parseUTCTimestamp;
  * @param {string} view 'local', 'clientes', 'resumen', 'cocina', 'cambio', 'pedidos' o 'admin-dashboard'
  */
 function switchView(view) {
+    if (view !== 'admin-dashboard' && typeof stopSystemControlClock === 'function') {
+        stopSystemControlClock();
+    }
     const btnAdminDashboard = document.getElementById('btn-admin-dashboard');
     const btnLocal = document.getElementById('btn-local');
     const btnClientes = document.getElementById('btn-clientes');

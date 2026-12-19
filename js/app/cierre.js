@@ -682,9 +682,16 @@ function caracasDateStr(date = new Date()) {
  */
 async function requestDayReportPdf({ fecha, manual = false } = {}) {
     try {
+        const headers = { 'Content-Type': 'application/json' };
+        const session = window.SupabaseManager && typeof window.SupabaseManager.getCurrentSession === 'function'
+            ? await window.SupabaseManager.getCurrentSession()
+            : null;
+        if (session && session.access_token) {
+            headers['Authorization'] = `Bearer ${session.access_token}`;
+        }
         const resp = await fetch(`${API_BASE}/api/cierre-pdf`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify({ fecha: fecha || caracasDateStr(), manual })
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);

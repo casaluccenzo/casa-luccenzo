@@ -753,9 +753,16 @@ async function generateRentabilidadPdf(btn) {
             resumen: rentSociosResumen(),
             repartos
         };
+        const headers = { 'Content-Type': 'application/json' };
+        const session = window.SupabaseManager && typeof window.SupabaseManager.getCurrentSession === 'function'
+            ? await window.SupabaseManager.getCurrentSession()
+            : null;
+        if (session && session.access_token) {
+            headers['Authorization'] = `Bearer ${session.access_token}`;
+        }
         const resp = await fetch(`${API_BASE}/api/rentabilidad-pdf`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers,
             body: JSON.stringify(payload)
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);

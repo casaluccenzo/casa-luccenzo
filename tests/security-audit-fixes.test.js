@@ -1,0 +1,285 @@
+const assert = require('assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const rentabilidadHandler = require('../api/rentabilidad-pdf');
+const cierrePdfHandler = require('../api/cierre-pdf');
+const geminiHandler = require('../api/gemini');
+const notifyPedidoHandler = require('../api/notify-pedido');
+const salesMonitorHandler = require('../api/sales-monitor');
+const { handleIncomingMessage, fetchHistoricalDailySummary } = require('../lib/bot-shared');
+
+function mockReqRes({ method = 'GET', headers = {}, body = undefined, query = {} } = {}) {
+    const req = { method, headers, body, query, socket: { remoteAddress: '127.0.0.1' } };
+    let statusCode = 200;
+    let payload = null;
+    const resHeaders = {};
+    const res = {
+        setHeader(k, v) { resHeaders[k.toLowerCase()] = v; },
+        status(c) { statusCode = c; return this; },
+        json(d) { payload = d; return this; },
+        send(d) { payload = d; return this; },
+        redirect(code, url) { statusCode = code; payload = { redirect: url }; return this; },
+        end() { return this; },
+        getStatus() { return statusCode; },
+        getBody() { return payload; },
+        getHeader(k) { return resHeaders[k.toLowerCase()]; }
+    };
+    return { req, res };
+}
+
+function makeAuthFetch(role, active = true, extraHandler = null) {
+    return async (url, opts) => {
+        const u = String(url);
+        if (u.includes('/auth/v1/user')) {
+            return { ok: true, status: 200, json: async () => ({ id: 'uid-test', email: 'test@casalucenzo.com' }) };
+        }
+        if (u.includes('/rest/v1/profiles')) {
+            return { ok: true, status: 200, json: async () => ([{ role, active }]) };
+        }
+        if (extraHandler) return extraHandler(u, opts);
+        return { ok: true, status: 200, json: async () => [] };
+    };
+}
+
+(async () => {
+    const prevEnv = { ...process.env };
+    const prevFetch = global.fetch;
+
+    process.env.SUPABASE_URL = 'https://test.supabase.co';
+    process.env.SUPABASE_ANON_KEY = 'anon_public_key';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service_role_test_key';
+    process.env.GEMINI_API_KEY = 'gemini_secret_test_key';
+    process.env.CRON_SECRET = 'cron_secret_test_key';
+    process.env.PEDIDOS_ONLINE_ENABLED = 'true';
+    process.env.SALES_MONITOR_ENABLED = 'true';
+    process.env.TELEGRAM_BOT_TOKEN = '123:test_token';
+    process.env.TELEGRAM_ADMIN_ID = '999888777';
+
+    try {
+        // 1. api/rentabilidad-pdf.js: auth obligatoria (solo admin)
+        const sampleRent = {
+            label: 'Diciembre 2026',
+            rate: 100,
+            totals: { ventasBs: 1000, costoBs: 400, gananciaBs: 600, ventasCount: 2, sinCosto: 0 },
+            categorias: [],
+            dias: [],
+            repartos: []
+        };
+        const rentNoAuth = mockReqRes({ method: 'POST', body: sampleRent });
+        await rentabilidadHandler(rentNoAuth.req, rentNoAuth.res);
+        assert.strictEqual(rentNoAuth.res.getStatus(), 401, 'rentabilidad-pdf sin token debe devolver 401');
+
+        global.fetch = makeAuthFetch('venta', true);
+        const rentVenta = mockReqRes({
+            method: 'POST',
+            headers: { authorization: 'Bearer tok-venta' },
+            body: sampleRent
+        });
+        await rentabilidadHandler(rentVenta.req, rentVenta.res);
+        assert.strictEqual(rentVenta.res.getStatus(), 401, 'rentabilidad-pdf con rol venta debe devolver 401');
+
+        global.fetch = makeAuthFetch('admin', true);
+        const rentAdmin = mockReqRes({
+            method: 'POST',
+            headers: { authorization: 'Bearer tok-admin' },
+            body: sampleRent
+        });
+        await rentabilidadHandler(rentAdmin.req, rentAdmin.res);
+        assert.strictEqual(rentAdmin.res.getStatus(), 200, 'rentabilidad-pdf con admin debe devolver 200');
+        assert.strictEqual(rentAdmin.res.getHeader('content-type'), 'application/pdf', 'rentabilidad-pdf debe devolver PDF');
+
+        // 2. api/cierre-pdf.js: POST exige sesión admin o venta
+        const cierreNoAuth = mockReqRes({ method: 'POST', body: { fecha: '2026-12-18' } });
+        await cierrePdfHandler(cierreNoAuth.req, cierreNoAuth.res);
+        assert.strictEqual(cierreNoAuth.res.getStatus(), 401, 'cierre-pdf POST sin token debe devolver 401');
+
+        global.fetch = makeAuthFetch('cocina', true);
+        const cierreCocina = mockReqRes({
+            method: 'POST',
+            headers: { authorization: 'Bearer tok-cocina' },
+            body: { fecha: '2026-12-18' }
+        });
+        await cierrePdfHandler(cierreCocina.req, cierreCocina.res);
+        assert.strictEqual(cierreCocina.res.getStatus(), 401, 'cierre-pdf POST con rol cocina debe devolver 401');
+
+        // 3. api/gemini.js: rechaza admin desactivado y usa header x-goog-api-key (sin ?key= en URL)
+        global.fetch = makeAuthFetch('admin', false);
+        const gemInactive = mockReqRes({
+            method: 'POST',
+            headers: { authorization: 'Bearer tok-admin-off' },
+            body: { prompt: 'hola' }
+        });
+        await geminiHandler(gemInactive.req, gemInactive.res);
+        assert.strictEqual(gemInactive.res.getStatus(), 401, 'api/gemini debe rechazar admin con active: false');
+
+        let capturedGemUrl = '';
+        let capturedGemHeaders = null;
+        global.fetch = makeAuthFetch('admin', true, async (u, opts) => {
+            if (u.includes('generativelanguage.googleapis.com')) {
+                capturedGemUrl = u;
+                capturedGemHeaders = opts && opts.headers;
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] })
+                };
+            }
+            return { ok: false, status: 404, text: async () => '' };
+        });
+        const gemOk = mockReqRes({
+            method: 'POST',
+            headers: { authorization: 'Bearer tok-admin' },
+            body: { prompt: 'resumen' }
+        });
+        await geminiHandler(gemOk.req, gemOk.res);
+        assert.strictEqual(gemOk.res.getStatus(), 200, 'api/gemini debe responder 200 con admin activo');
+        assert.ok(!capturedGemUrl.includes('?key='), 'api/gemini no debe enviar API key en la URL');
+        assert.strictEqual(capturedGemHeaders['x-goog-api-key'], 'gemini_secret_test_key', 'api/gemini debe enviar x-goog-api-key en header');
+
+        // 4. api/notify-pedido.js: escapa Markdown de Telegram en campos de usuario
+        let sentTelegramText = '';
+        global.fetch = async (url, opts) => {
+            if (String(url).includes('api.telegram.org')) {
+                const payload = JSON.parse(opts.body);
+                sentTelegramText = payload.text;
+                return { ok: true, status: 200, json: async () => ({ ok: true }) };
+            }
+            return { ok: true, status: 200, json: async () => ({}) };
+        };
+        const pedidoMock = mockReqRes({
+            method: 'POST',
+            body: {
+                customer_name: '[click](https://evil.test) *falso*',
+                customer_phone: '0412_1234567',
+                payment_method: 'Pago Móvil',
+                delivery_method: 'delivery',
+                delivery_address: 'Calle `1` [centro]',
+                delivery_reference: 'Cerca_del_parque',
+                total: 5,
+                items: [{ name: 'Pastel *Queso*', qty: 2, price: 2.5 }]
+            }
+        });
+        await notifyPedidoHandler(pedidoMock.req, pedidoMock.res);
+        assert.strictEqual(pedidoMock.res.getStatus(), 200, 'notify-pedido debe responder 200');
+        assert.ok(sentTelegramText.includes('\\[click\\](https://evil.test) \\*falso\\*'), 'notify-pedido debe escapar enlaces y negritas del nombre');
+        assert.ok(sentTelegramText.includes('0412\\_1234567'), 'notify-pedido debe escapar guiones bajos del teléfono');
+        assert.ok(sentTelegramText.includes('Pastel \\*Queso\\*'), 'notify-pedido debe escapar Markdown en nombres de ítems');
+
+        // 5. api/sales-monitor.js: consulta excluye ventas anuladas (voided_at=is.null)
+        const queriedUrls = [];
+        global.fetch = async (url) => {
+            const u = String(url);
+            queriedUrls.push(u);
+            if (u.includes('api.telegram.org')) return { ok: true, status: 200, json: async () => ({ ok: true }) };
+            return { ok: true, status: 200, json: async () => [] };
+        };
+        const smMock = mockReqRes({
+            method: 'GET',
+            headers: { authorization: 'Bearer cron_secret_test_key' }
+        });
+        await salesMonitorHandler(smMock.req, smMock.res);
+        assert.strictEqual(smMock.res.getStatus(), 200, 'sales-monitor debe responder 200 con CRON_SECRET válido');
+        const salesQuery = queriedUrls.find(u => u.includes('/rest/v1/sales?'));
+        assert.ok(salesQuery && salesQuery.includes('voided_at=is.null'), 'sales-monitor debe filtrar voided_at=is.null');
+
+        // 6. lib/bot-shared.js: product_name vacío no muta stock; activity_logs usa actor_name y role; histórico separa VES/USD
+        const makeMockDb = () => {
+            const calls = { post: [], rawGetAll: [] };
+            return {
+                calls,
+                async get(table) {
+                    if (table === 'products') return [{ id: 'p1', name: 'Pastel de Queso', category: 'pastelitos', stock: 10 }];
+                    return [];
+                },
+                async rawGet() { return []; },
+                async rawGetAll(q) {
+                    calls.rawGetAll.push(q);
+                    if (q.startsWith('sales?')) {
+                        return [{ timestamp: '2026-12-18T15:00:00.000Z', price: 10 }];
+                    }
+                    if (q.startsWith('expenses?')) {
+                        return [
+                            { timestamp: '2026-12-18T16:00:00.000Z', amount: 2, currency: 'USD' },
+                            { timestamp: '2026-12-18T17:00:00.000Z', amount: 500, currency: 'VES' }
+                        ];
+                    }
+                    return [];
+                },
+                async post(table, data) { calls.post.push({ table, data }); return true; },
+                async patch() { return true; }
+            };
+        };
+
+        const dbEmpty = makeMockDb();
+        global.fetch = async () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({
+                candidates: [{
+                    content: {
+                        parts: [{ text: JSON.stringify({ intent: 'add_stock', target_product_id: null, product_name: '', quantity: 50, reply_text: '' }) }]
+                    }
+                }]
+            })
+        });
+        await handleIncomingMessage({
+            db: dbEmpty,
+            conversationKey: 'tg:1',
+            senderName: 'Gustavo',
+            messageText: 'carga 50',
+            authLevel: 'admin',
+            channelLabel: 'Telegram'
+        });
+        assert.strictEqual(dbEmpty.calls.post.filter(c => c.table === 'stock_movements').length, 0, 'bot-shared no debe mutar stock si product_name está vacío');
+
+        const dbLog = makeMockDb();
+        global.fetch = async () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({
+                candidates: [{
+                    content: {
+                        parts: [{ text: JSON.stringify({ intent: 'add_stock', target_product_id: 'p1', product_name: 'Pastel de Queso', quantity: 5, reply_text: 'Listo' }) }]
+                    }
+                }]
+            })
+        });
+        await handleIncomingMessage({
+            db: dbLog,
+            conversationKey: 'tg:1',
+            senderName: 'Gustavo',
+            messageText: 'carga 5 queso',
+            authLevel: 'admin',
+            channelLabel: 'Telegram'
+        });
+        const actLogs = dbLog.calls.post.filter(c => c.table === 'activity_logs');
+        assert.strictEqual(actLogs.length, 1, 'bot-shared debe registrar en activity_logs');
+        assert.strictEqual(actLogs[0].data.actor_name, 'Telegram (Gustavo)', 'activity_logs debe usar actor_name');
+        assert.strictEqual(actLogs[0].data.role, 'admin', 'activity_logs debe incluir role');
+        assert.strictEqual(actLogs[0].data.user_name, undefined, 'activity_logs no debe enviar user_name');
+
+        const dbHist = makeMockDb();
+        const histText = await fetchHistoricalDailySummary(dbHist, 7);
+        assert.ok(dbHist.calls.rawGetAll.some(q => q.startsWith('sales?') && q.includes('voided_at=is.null')), 'fetchHistoricalDailySummary debe filtrar voided_at=is.null');
+        assert.ok(histText.includes('Gastos $2.00 + Bs.500.00'), 'fetchHistoricalDailySummary debe separar gastos en USD y VES');
+        assert.ok(histText.includes('Neto $8.00'), 'fetchHistoricalDailySummary no debe restar Bs como si fueran USD');
+
+        // 7. Comprobaciones estáticas de regresión
+        const rootDir = path.resolve(__dirname, '..');
+        const swSrc = fs.readFileSync(path.join(rootDir, 'sw.js'), 'utf8');
+        assert.ok(swSrc.includes('rates.dolarvzla.com') && swSrc.includes('ve.dolarapi.com'), 'sw.js debe excluir URLs de tasa BCV');
+
+        const supaSrc = fs.readFileSync(path.join(rootDir, 'js/supabase.js'), 'utf8');
+        assert.ok(!supaSrc.includes("table: 'users'"), 'js/supabase.js no debe suscribirse a la tabla inexistente users');
+        assert.ok(supaSrc.includes('removeChannel'), 'js/supabase.js debe limpiar el canal previo con removeChannel');
+
+        const repSrc = fs.readFileSync(path.join(rootDir, 'js/ui/reportes-pdf.js'), 'utf8');
+        assert.ok(!repSrc.includes("url('img/logo-192.png')"), 'js/ui/reportes-pdf.js debe usar ruta absoluta /img/logo-192.png');
+
+        console.log('security-audit-fixes.test.js: OK');
+    } finally {
+        process.env = prevEnv;
+        global.fetch = prevFetch;
+    }
+})();

@@ -28,6 +28,7 @@
     "lib/rent-report.js",
     "js/agent.js",
     "js/analytics.js",
+    "js/app/index.js",
     "js/audio.js",
     "js/auth.js",
     "js/centro-control-page.js",
@@ -77,6 +78,8 @@
     "scripts/inject-version.js",
     "scripts/minify-css.js",
     "scripts/minify-js.js",
-    "scripts/sync-desktop-version.js"
+    "scripts/smoke-live.js",
+    "scripts/sync-desktop-version.js",
+    "scripts/verify-build.js"
   ]
 }

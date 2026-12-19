@@ -6,6 +6,7 @@ const { injectVersion } = require('../scripts/inject-version');
 const { minifyCss } = require('../scripts/minify-css');
 const { minifyJs } = require('../scripts/minify-js');
 const { bundleSistemaAssets } = require('../scripts/bundle-assets');
+const { verifyBuild } = require('../scripts/verify-build');
 const { resolveHtmlPartialsFile } = require('../scripts/html-partials');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iv-'));
@@ -138,5 +139,28 @@ for (const src of ['/js/pos.bundle.(.*).js', '/css/main.(.*).css']) {
         `vercel.json must set Cache-Control immutable for ${src}`
     );
 }
+
+// Verificar que verifyBuild valida una build válida y rechaza parciales sin limpiar o @include crudos
+const vTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-vbuild-'));
+fs.mkdirSync(path.join(vTmp, 'css'), { recursive: true });
+fs.mkdirSync(path.join(vTmp, 'js'), { recursive: true });
+fs.mkdirSync(path.join(vTmp, 'sistema'), { recursive: true });
+fs.writeFileSync(path.join(vTmp, 'css', 'main.12345678.css'), 'body{margin:0}');
+fs.writeFileSync(path.join(vTmp, 'js', 'server-clock.js'), 'window.__c=1;');
+fs.writeFileSync(path.join(vTmp, 'js', 'pos.bundle.abcdef12.js'), 'window.__b=1;');
+fs.writeFileSync(path.join(vTmp, 'sistema', 'index.html'),
+    '<link rel="stylesheet" href="/css/main.12345678.css?v=2.0.0">' +
+    '<script src="/js/server-clock.js?v=2.0.0"></script>' +
+    '<script src="/js/pos.bundle.abcdef12.js?v=2.0.0"></script>' +
+    '<section id="view-admin-dashboard"></section>');
+fs.writeFileSync(path.join(vTmp, 'sw.js'),
+    "const APP_VERSION='2.0.0';const ASSETS=['/css/main.12345678.css','server-clock.js','pos.bundle.abcdef12.js'];");
+const vOk = verifyBuild(vTmp, '2.0.0');
+assert.strictEqual(vOk.cssBundle, 'main.12345678.css');
+assert.strictEqual(vOk.jsBundle, 'pos.bundle.abcdef12.js');
+assert.throws(() => verifyBuild(vTmp, '9.9.9'), /versión|server-clock/i, 'verifyBuild debe fallar con versión distinta');
+fs.mkdirSync(path.join(vTmp, 'sistema', 'partials'));
+assert.throws(() => verifyBuild(vTmp, '2.0.0'), /partials/i, 'verifyBuild debe rechazar www/sistema/partials');
+fs.rmSync(vTmp, { recursive: true, force: true });
 
 console.log('build.test.js: OK');

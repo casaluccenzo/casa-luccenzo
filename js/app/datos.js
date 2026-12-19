@@ -449,13 +449,6 @@ async function loadAndRenderSalePriceAlerts() {
     });
 }
 
-/**
- * Load (or reuse the cached) sales history for the "Análisis" tab and
- * render it. Fetches lazily -- only when the tab is first opened, the
- * range toggle changes to an uncached value, or the user hits Refrescar --
- * to avoid pulling months of sales on every dashboard load.
- * @param {boolean} forceRefetch Bypass the cache for the current range
- */
 async function mostrarMermas() {
     const panel = document.getElementById('registro-mermas');
     if (!panel || currentRole !== 'admin') return;

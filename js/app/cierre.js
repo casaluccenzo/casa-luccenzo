@@ -690,6 +690,7 @@ function caracasDateStr(date = new Date()) {
  * Pide al servidor que arme y guarde el PDF de ventas del día (api/cierre-pdf.js).
  * El PDF sale de la base. Si falla o no hay conexión,
  * el cron de medianoche lo genera igual; nunca bloquea ni deshace el cierre.
+ * @param {{ fecha?: string, manual?: boolean }} [opts]
  */
 async function requestDayReportPdf({ fecha, manual = false } = {}) {
     const targetDate = fecha || caracasDateStr();

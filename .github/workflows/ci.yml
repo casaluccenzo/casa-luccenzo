@@ -39,6 +39,9 @@ jobs:
       - name: Verify local build (no prod env vars)
         run: npm run build
 
+      - name: Verify built bundles & invariants
+        run: npm run verify:build
+
       - name: npm audit (production dependencies)
         run: npm audit --omit=dev --audit-level=high
 

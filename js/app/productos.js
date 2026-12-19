@@ -100,10 +100,6 @@ function addNewProduct(e) {
     logActivity("Producto Agregado", `Nuevo producto registrado: ${name} (Precio: $${price.toFixed(2)}, Max: ${max})`);
 }
 
-/**
- * Prompt to edit product limits, pricing, and category
- * @param {string} id Product identifier
- */
 function sanitizeLocalProductImageUrl(url) {
     if (window.SupabaseManager && typeof window.SupabaseManager.sanitizeImageUrl === 'function') {
         return window.SupabaseManager.sanitizeImageUrl(url);

@@ -31,6 +31,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { resolveHtmlPartialsString } = require('./html-partials');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = process.env.PORT || 4173;
@@ -51,7 +52,14 @@ const TYPES = {
 
 http.createServer((req, res) => {
     const urlPath = decodeURIComponent(req.url.split('?')[0]);
-    let filePath = path.join(ROOT, urlPath);
+    const rewriteMap = {
+        '/admin': '/sistema/index.html',
+        '/admin/': '/sistema/index.html',
+        '/centro-control': '/sistema/centro-control.html',
+        '/centro-control/': '/sistema/centro-control.html'
+    };
+    const effectivePath = rewriteMap[urlPath] || urlPath;
+    let filePath = path.join(ROOT, effectivePath);
 
     // Never serve anything outside the project root
     if (!path.resolve(filePath).startsWith(ROOT)) {
@@ -70,7 +78,17 @@ http.createServer((req, res) => {
     }
 
     console.log(`200 ${urlPath}`);
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(filePath)] || 'application/octet-stream' });
+    const ext = path.extname(filePath);
+    res.writeHead(200, { 'Content-Type': TYPES[ext] || 'application/octet-stream' });
+    if (ext === '.html') {
+        const raw = fs.readFileSync(filePath, 'utf8');
+        if (raw.includes('<!-- @include ')) {
+            res.end(resolveHtmlPartialsString(raw, path.dirname(filePath)));
+            return;
+        }
+        res.end(raw);
+        return;
+    }
     fs.createReadStream(filePath).pipe(res);
 }).listen(PORT, () => {
     console.log(`Casa Lucenzo dev server -> http://localhost:${PORT}`);

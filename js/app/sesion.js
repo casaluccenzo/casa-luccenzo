@@ -227,6 +227,40 @@ async function handleQuickPINInput(pin) {
 }
 window.handlePINInput = handleQuickPINInput;
 
+const ADMIN_TABS_WHITELIST = [
+    'summary', 'analytics', 'products', 'costs', 'expenses',
+    'pnl', 'rent', 'system-health', 'devices', 'logs', 'agent', 'preferences'
+];
+
+function isAdminEntryRoute() {
+    try {
+        if (typeof window === 'undefined' || !window.location) return false;
+        const p = (window.location.pathname || '').replace(/\/+$/, '') || '/';
+        if (p === '/admin') return true;
+        if (typeof window.URLSearchParams === 'function') {
+            return new window.URLSearchParams(window.location.search || '').get('mode') === 'admin';
+        }
+        return false;
+    } catch (_) {
+        return false;
+    }
+}
+
+function getRequestedAdminTab() {
+    try {
+        if (typeof window === 'undefined' || !window.location) return null;
+        if (typeof window.URLSearchParams !== 'function') return null;
+        const tab = new window.URLSearchParams(window.location.search || '').get('tab');
+        return tab && ADMIN_TABS_WHITELIST.includes(tab) ? tab : null;
+    } catch (_) {
+        return null;
+    }
+}
+
+if (isAdminEntryRoute() && typeof document !== 'undefined') {
+    document.title = 'Panel Admin — Casa Lucenzo';
+}
+
 /**
  * Configures the DOM UI visibility states by active role permissions
  * @param {string} role 'local' | 'cocina' | 'admin'
@@ -235,6 +269,12 @@ function applyUserRole(role) {
     currentRole = role;
     sessionStorage.setItem('casa_lucenzo_active_role', role);
     resetInactivityTimer();
+    if (isAdminEntryRoute()) {
+        if (typeof document !== 'undefined') document.title = 'Panel Admin — Casa Lucenzo';
+        if (role !== 'admin' && window.UIManager && window.UIManager.showToast) {
+            window.UIManager.showToast('ℹ️ Entraste a /admin con perfil operativo; cargando tu vista asignada.', 'fa-solid fa-circle-info');
+        }
+    }
 
     const pinOverlay = document.getElementById('pin-overlay');
     if (pinOverlay) pinOverlay.style.display = 'none';
@@ -347,6 +387,13 @@ function applyUserRole(role) {
         if (pedidosSpanAdmin) pedidosSpanAdmin.textContent = '7. PEDIDOS';
 
         window.UIManager.switchView('admin-dashboard');
+        const reqTab = getRequestedAdminTab();
+        if (reqTab) {
+            setTimeout(() => {
+                const b = document.getElementById('admin-tab-btn-' + reqTab);
+                if (b) b.click();
+            }, 0);
+        }
         updateAdminDashboard();
         loadAndRenderAdminStats();
         loadAndRenderActiveDevices();

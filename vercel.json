@@ -14,6 +14,8 @@
     { "source": "/personal/", "destination": "/sistema/", "permanent": false }
   ],
   "rewrites": [
+    { "source": "/admin", "destination": "/sistema/index.html" },
+    { "source": "/admin/", "destination": "/sistema/index.html" },
     { "source": "/centro-control", "destination": "/sistema/centro-control.html" },
     { "source": "/centro-control/", "destination": "/sistema/centro-control.html" }
   ],
@@ -67,6 +69,14 @@
     },
     {
       "source": "/sistema/centro-control.html",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/admin",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
+      "source": "/admin/",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     },
     {

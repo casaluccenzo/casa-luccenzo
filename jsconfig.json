@@ -53,6 +53,7 @@
     "scripts/build.js",
     "scripts/devserver.js",
     "scripts/generate-qr.js",
+    "scripts/html-partials.js",
     "scripts/inject-version.js",
     "scripts/minify-css.js",
     "scripts/minify-js.js",

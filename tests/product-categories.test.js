@@ -3,6 +3,7 @@ const assert = require('assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('vm');
+const { resolveHtmlPartialsFile } = require('../scripts/html-partials');
 
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -124,7 +125,7 @@ const Sup = win.SupabaseManager;
     assert.ok(mig.includes('GRANT SELECT ON public.product_categories TO anon;'));
     assert.ok(!/GRANT\s+(ALL|INSERT|UPDATE|DELETE)\s+ON\s+public\.product_categories\s+TO\s+anon/i.test(mig));
 
-    const html = read('sistema/index.html');
+    const html = resolveHtmlPartialsFile(path.join(__dirname, '..', 'sistema/index.html'));
     assert.ok(html.includes('id="admin-categories-manager"'));
     assert.ok(html.includes('id="add-category-form"'));
 

@@ -1,3 +1,4 @@
+// @ts-check
 /* Efecto navideño de la web pública (casalucenzo.com).
  * APAGAR: poner NAVIDAD_ACTIVA = false (o quitar el <script> de index.html).
  * Se apaga solo después del 7 de enero. No toca el POS ni el admin. */

@@ -1358,6 +1358,47 @@ async function fetchInvoicesSince(sinceIso) {
  * (js/clientes-frecuentes.js): las facturas con cédula real y las cuentas cuyo
  * nombre lleva "[Nombre - V-123]". Solo lectura. null si no se pudo consultar.
  */
+async function fetchOrders(fromIso = null, toIso = null) {
+    if (!client) return [];
+    try {
+        const rows = await fetchAllPages(offset => {
+            let query = client.from('orders')
+                .select('*')
+                .order('sale_timestamp', { ascending: false })
+                .order('id', { ascending: true });
+            if (fromIso) query = query.gte('sale_timestamp', fromIso);
+            if (toIso) query = query.lt('sale_timestamp', toIso);
+            return query.range(offset, offset + POSTGREST_PAGE_SIZE - 1);
+        });
+        return rows.map(o => ({
+            ...o,
+            subtotal_usd: toNum(o.subtotal_usd),
+            discount_usd: toNum(o.discount_usd),
+            total_usd: toNum(o.total_usd),
+            total_bs: toNum(o.total_bs),
+            bcv_rate: toNum(o.bcv_rate)
+        }));
+    } catch (err) {
+        console.error('fetchOrders:', err);
+        return [];
+    }
+}
+
+async function fetchOrdersSummary(fromIso = null, toIso = null) {
+    if (!client) return null;
+    try {
+        const { data, error } = await client.rpc('cl_orders_summary', {
+            p_from: fromIso || null,
+            p_to: toIso || null
+        });
+        if (error) throw error;
+        return data || null;
+    } catch (err) {
+        console.error('fetchOrdersSummary:', err);
+        return null;
+    }
+}
+
 async function fetchCustomerDirectory() {
     if (!client) return null;
     try {
@@ -2285,6 +2326,8 @@ window.SupabaseManager = {
     fetchDeliveryNotes,
     markDeliveryNoteDelivered,
     voidDeliveryNote,
+    fetchOrders,
+    fetchOrdersSummary,
     fetchCustomerDirectory,
     fetchKnownClients,
     subscribeToChanges,

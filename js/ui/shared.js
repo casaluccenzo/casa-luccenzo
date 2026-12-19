@@ -53,6 +53,13 @@ const PAYMENT_METHOD_SPECIAL = {
 function paymentMethodOfSale(sale) {
     if (!sale) return PAYMENT_METHOD_SPECIAL.open;
     if (sale.productId === 'abono' || sale.product_id === 'abono') return PAYMENT_METHOD_SPECIAL.abono;
+    const pm = typeof sale.payment_method === 'string' ? sale.payment_method.trim() : '';
+    if (pm) {
+        if (pm === 'Deuda / Crédito') return PAYMENT_METHOD_SPECIAL.deuda;
+        const known = PAYMENT_METHOD_ROWS.find(r => r.key === pm);
+        if (known) return known;
+        return { key: pm, label: pm, icon: '•', cssClass: 'fill-other' };
+    }
     const name = String(sale.name || '');
     const paid = name.match(/\(Pagado(?: - (.*?))?\)/);
     if (paid) {

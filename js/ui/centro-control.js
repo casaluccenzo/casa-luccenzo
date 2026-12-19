@@ -95,6 +95,7 @@ function buildSystemServiceNodes(data) {
             summary: sb.ok ? `Base saludable · Fecha ${sb.todayDate || 'hoy'}` : 'Modo local o sin acceso',
             rows: [
                 ['Ventas hoy (Caracas)', sb.ok ? `$${Number(sb.todaySalesUsd || 0).toFixed(2)} (${sb.todaySalesCount || 0} ops)` : '—'],
+                ['Tickets hoy (prom.)', sb.ok ? `${sb.todayOrdersCount || 0} tickets · prom. $${Number(sb.todayAvgTicketUsd || 0).toFixed(2)}` : '—'],
                 ['Facturas emitidas hoy', sb.ok ? String(sb.todayInvoicesCount || 0) : '—'],
                 ['Stock negativo / Costo 0', sb.ok ? `${sb.negativeStockCount || 0} en negativo · ${sb.zeroCostCount || 0} con costo $0` : '—'],
                 ['Alertas de precio', sb.ok ? `${sb.priceAlertsCount || 0} alertas` : '—']
@@ -203,7 +204,7 @@ function renderSystemControlPanel(container, data, callbacks = {}) {
                         <span class="cc-dot ${sb.ok ? 'ok' : 'warn'}"></span>
                     </div>
                     <div class="cc-kpi-val">${sb.ok ? `${Number(sb.latencyMs || 0)} ms` : 'Local'}</div>
-                    <div class="cc-kpi-meta">${sb.ok ? `$${Number(sb.todaySalesUsd || 0).toFixed(2)} hoy · ${sb.todayInvoicesCount || 0} facturas` : 'Sin consulta remota'}</div>
+                    <div class="cc-kpi-meta">${sb.ok ? (Number(sb.todayOrdersCount) > 0 ? `$${Number(sb.todaySalesUsd || 0).toFixed(2)} hoy · ${sb.todayOrdersCount} tickets ($${Number(sb.todayAvgTicketUsd || 0).toFixed(2)} prom.)` : `$${Number(sb.todaySalesUsd || 0).toFixed(2)} hoy · ${sb.todayInvoicesCount || 0} facturas`) : 'Sin consulta remota'}</div>
                 </div>
                 <div class="cc-kpi-card">
                     <div class="cc-kpi-top">

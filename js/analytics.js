@@ -873,6 +873,138 @@ function buildSociosResumen(blocks = [], shares = [], fijos = {}, rate = 1) {
     };
 }
 
+/**
+ * Agrupa ventas en tickets (equivalente local de la RPC cl_orders_summary)
+ * para modo offline o cuando la respuesta remota aún no está disponible.
+ */
+function summarizeOrdersFromSales(sales = []) {
+    const r2 = v => Math.round((Number(v) || 0) * 100) / 100;
+    const groups = new Map();
+
+    for (const s of sales || []) {
+        if (!s) continue;
+        const key = s.order_id || s.timestamp || s.uuid;
+        if (!key) continue;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(s);
+    }
+
+    let paidCount = 0;
+    let openCount = 0;
+    let voidedCount = 0;
+    let totalUsd = 0;
+    let totalBs = 0;
+    const byMethod = new Map();
+
+    for (const lines of groups.values()) {
+        const activeLines = lines.filter(l => !l.voided_at);
+        if (activeLines.length === 0) {
+            voidedCount += 1;
+            continue;
+        }
+
+        let orderUsd = 0;
+        let orderBs = 0;
+        let pm = null;
+        let markedPaid = false;
+
+        for (const l of activeLines) {
+            const price = parseFloat(l.price) || 0;
+            const rate = parseFloat(l.bcv_rate || l.bcvRate) || 0;
+            orderUsd += price;
+            orderBs += price * rate;
+
+            if (!pm) {
+                const rawPm = typeof l.payment_method === 'string' ? l.payment_method.trim() : '';
+                if (rawPm) {
+                    pm = rawPm;
+                } else {
+                    const name = String(l.name || '');
+                    const match = name.match(/\(Pagado - ([^)]+)\)/);
+                    if (match && match[1].trim()) {
+                        pm = match[1].trim();
+                    } else if (name.includes('(Pendiente)')) {
+                        pm = 'Deuda / Crédito';
+                    }
+                }
+            }
+            if (!markedPaid && String(l.name || '').includes('(Pagado')) {
+                markedPaid = true;
+            }
+        }
+
+        const status = (pm || markedPaid) ? 'paid' : 'open';
+        if (status === 'paid') paidCount += 1;
+        else openCount += 1;
+
+        totalUsd += orderUsd;
+        totalBs += orderBs;
+
+        const methodKey = pm || (status === 'paid' ? 'Sin método' : 'Sin cobrar');
+        const bucket = byMethod.get(methodKey) || { method: methodKey, orders_count: 0, total_usd: 0, total_bs: 0 };
+        bucket.orders_count += 1;
+        bucket.total_usd += orderUsd;
+        bucket.total_bs += orderBs;
+        byMethod.set(methodKey, bucket);
+    }
+
+    const activeCount = paidCount + openCount;
+    const byPaymentMethod = Array.from(byMethod.values())
+        .map(m => ({
+            method: m.method,
+            orders_count: m.orders_count,
+            total_usd: r2(m.total_usd),
+            total_bs: r2(m.total_bs)
+        }))
+        .sort((a, b) => b.total_usd - a.total_usd);
+
+    return {
+        orders_count: paidCount + openCount + voidedCount,
+        paid_count: paidCount,
+        open_count: openCount,
+        voided_count: voidedCount,
+        total_usd: r2(totalUsd),
+        total_bs: r2(totalBs),
+        avg_ticket_usd: activeCount > 0 ? r2(totalUsd / activeCount) : 0,
+        avg_ticket_bs: activeCount > 0 ? r2(totalBs / activeCount) : 0,
+        by_payment_method: byPaymentMethod,
+        source: 'local'
+    };
+}
+
+/**
+ * Normaliza la respuesta de cl_orders_summary (public.orders). Si no hay datos
+ * remotos válidos, cae al cálculo local sobre salesHistory.
+ */
+function normalizeOrdersSummary(remoteSummary, fallbackSales = []) {
+    if (remoteSummary && typeof remoteSummary === 'object' && Number.isFinite(Number(remoteSummary.orders_count))) {
+        const rawMethods = Array.isArray(remoteSummary.by_payment_method) ? remoteSummary.by_payment_method : [];
+        const byPaymentMethod = rawMethods
+            .filter(m => m && typeof m === 'object')
+            .map(m => ({
+                method: String(m.method || 'Sin método'),
+                orders_count: Number(m.orders_count) || 0,
+                total_usd: Math.round((Number(m.total_usd) || 0) * 100) / 100,
+                total_bs: Math.round((Number(m.total_bs) || 0) * 100) / 100
+            }))
+            .sort((a, b) => b.total_usd - a.total_usd);
+
+        return {
+            orders_count: Number(remoteSummary.orders_count) || 0,
+            paid_count: Number(remoteSummary.paid_count) || 0,
+            open_count: Number(remoteSummary.open_count) || 0,
+            voided_count: Number(remoteSummary.voided_count) || 0,
+            total_usd: Math.round((Number(remoteSummary.total_usd) || 0) * 100) / 100,
+            total_bs: Math.round((Number(remoteSummary.total_bs) || 0) * 100) / 100,
+            avg_ticket_usd: Math.round((Number(remoteSummary.avg_ticket_usd) || 0) * 100) / 100,
+            avg_ticket_bs: Math.round((Number(remoteSummary.avg_ticket_bs) || 0) * 100) / 100,
+            by_payment_method: byPaymentMethod,
+            source: 'orders'
+        };
+    }
+    return summarizeOrdersFromSales(fallbackSales);
+}
+
 const AnalyticsManager = {
     WEEKDAY_LABELS,
     parseTimestamp,
@@ -894,6 +1026,8 @@ const AnalyticsManager = {
     metaCobertura,
     fixedExpensesTotal,
     buildSociosResumen,
+    summarizeOrdersFromSales,
+    normalizeOrdersSummary,
     productCostBs,
     REPARTO_DEFAULT
 };
@@ -920,6 +1054,8 @@ if (typeof module !== 'undefined' && module.exports) {
     metaCobertura,
     fixedExpensesTotal,
         buildSociosResumen,
+        summarizeOrdersFromSales,
+        normalizeOrdersSummary,
             productCostBs,
         REPARTO_DEFAULT,
         AnalyticsManager

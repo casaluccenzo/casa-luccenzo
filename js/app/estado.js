@@ -67,6 +67,8 @@ let adminStatsFullHistory = false;
 let analyticsRangeDays = 60;
 let analyticsPrepMode = 'today'; // 'today' | 'tomorrow'
 const analyticsSalesCache = {};
+const analyticsOrdersSummaryCache = {};
+const analyticsOrdersCache = {};
 
 // Full (unfiltered) set from the last Bitácora fetch -- the search box
 // filters this client-side instead of re-querying Supabase per keystroke.

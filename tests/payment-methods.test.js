@@ -38,6 +38,12 @@ assert.ok(by('Efectivo Bs.'));
 assert.deepStrictEqual(rows.slice(0, 6).map(r => r.key), ['Punto de Venta', 'Pago Móvil', 'Transferencia', 'Biopago', 'Efectivo $', 'Efectivo Bs.']);
 assert.strictEqual(rows[rows.length - 1].key, '__open');
 assert.strictEqual(paymentMethodOfSale({ name: 'X [Y] (Pagado - Punto de Venta)' }).key, 'Punto de Venta');
+// payment_method explícito (migración 072) tiene prioridad sobre el regex en name
+assert.strictEqual(paymentMethodOfSale({ name: 'X [Y] (Pagado - Efectivo $)', payment_method: 'Pago Móvil' }).key, 'Pago Móvil');
+assert.strictEqual(paymentMethodOfSale({ name: 'X [Y]', payment_method: 'Deuda / Crédito' }).key, 'Deuda / Crédito');
+assert.strictEqual(paymentMethodOfSale({ name: 'X [Y]', payment_method: 'Zelle' }).key, 'Zelle');
+// abono conserva su regla especial aunque traiga payment_method
+assert.strictEqual(paymentMethodOfSale({ productId: 'abono', name: 'Abono: Pedro', payment_method: 'Pago Móvil' }).key, '__abono');
 assert.strictEqual(groupSalesByPaymentMethod([]).total, 0);
 
 console.log('payment-methods.test.js OK');

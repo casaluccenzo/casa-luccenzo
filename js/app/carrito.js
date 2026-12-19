@@ -141,6 +141,48 @@ function setCartDelivery(usd) {
 window.setCartDelivery = setCartDelivery;
 
 /**
+ * Aplica o quita un descuento / cortesía con registro formal (migración 076).
+ */
+function setCartDiscount({ kind = 'descuento', amountUsd = 0, reason = '', authorizedBy = '' } = {}) {
+    if (!Combos) return;
+    const D = Combos.DISCOUNT;
+    const idx = currentCart.findIndex(item => Combos.isDiscountSale(item));
+    const subtotal = currentCart.reduce((sum, item) => (
+        (Combos.isDeliverySale(item) || Combos.isDiscountSale(item))
+            ? sum
+            : sum + Math.max(0, parseFloat(item.price) || 0) * (item.quantity || 1)
+    ), 0);
+    const maxAllowed = Math.min(subtotal, D.maxUsd);
+    const rawAmount = Math.round((parseFloat(amountUsd) || 0) * 100) / 100;
+    const amount = Math.round(Math.min(rawAmount, maxAllowed) * 100) / 100;
+    if (!(amount > 0)) {
+        if (idx !== -1) currentCart.splice(idx, 1);
+    } else {
+        const cleanKind = kind === 'cortesia' ? 'cortesia' : 'descuento';
+        const cleanReason = String(reason || '').trim().slice(0, 200) || (cleanKind === 'cortesia' ? 'Cortesía' : 'Descuento en caja');
+        const cleanAuth = String(authorizedBy || '').trim().slice(0, 120) || (currentUser?.name || currentRole || 'Caja');
+        const line = {
+            productId: D.productId,
+            name: Combos.formatDiscountName(cleanKind, cleanReason),
+            price: -amount,
+            quantity: 1,
+            combo: 'descuento',
+            discountMeta: { kind: cleanKind, reason: cleanReason, authorizedBy: cleanAuth, amountUsd: amount }
+        };
+        if (idx !== -1) currentCart[idx] = line;
+        else currentCart.push(line);
+    }
+    triggerHaptic(15);
+    localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
+    window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
+    window.UIManager.showToast(
+        amount > 0 ? `🏷️ ${kind === 'cortesia' ? 'Cortesía' : 'Descuento'} -$${amount.toFixed(2)} aplicado.` : '🏷️ Descuento quitado.',
+        'fa-solid fa-tag'
+    );
+}
+window.setCartDiscount = setCartDiscount;
+
+/**
  * Agrega a la cuenta activa un producto extra: algo que no está en el sistema
  * (un jugo o una bebida comprada en el local de al lado). Lleva el nombre y
  * el precio que pone la caja; es venta del local con IVA incluido y va en la
@@ -552,6 +594,28 @@ async function handleCheckoutCart(opts) {
     sessionStorage.removeItem('casa_lucenzo_editing_client_name');
     salesLog.push(...newSales);
     window.StorageManager.saveSalesLog(salesLog);
+    const discountLines = currentCart.filter(it => it && it.discountMeta && it.discountMeta.amountUsd > 0);
+    if (discountLines.length > 0) {
+        discountLines.forEach(dl => {
+            const meta = dl.discountMeta;
+            const amtUsd = Math.round((Number(meta.amountUsd) || 0) * 100) / 100;
+            const amtBs = Math.round(amtUsd * (Number(bcvRate) || 0) * 100) / 100;
+            if (window.SupabaseManager && typeof window.SupabaseManager.insertSaleDiscount === 'function' && window.SupabaseManager.isConfigured()) {
+                Promise.resolve(window.SupabaseManager.insertSaleDiscount({
+                    sale_timestamp: timestamp,
+                    kind: meta.kind,
+                    amount_usd: amtUsd,
+                    amount_bs: amtBs,
+                    bcv_rate: bcvRate,
+                    reason: meta.reason,
+                    client_name: clientName,
+                    authorized_by: meta.authorizedBy,
+                    actor_role: currentRole || 'venta'
+                })).catch(() => {});
+            }
+            logActivity('Descuento / Cortesía', `${meta.kind === 'cortesia' ? 'Cortesía' : 'Descuento'} -$${amtUsd.toFixed(2)} · Motivo: ${meta.reason} · Autorizó: ${meta.authorizedBy} · Cliente: ${clientName}`);
+        });
+    }
     logActivity("Registro Venta", `Venta de ${newSales.length} ítems por $${newSales.reduce((s,x)=>s+x.price, 0).toFixed(2)}. Cliente: ${clientName || 'Sin Nombre'}`);
 
     currentCart = [];

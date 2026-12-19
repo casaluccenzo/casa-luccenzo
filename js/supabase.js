@@ -1447,6 +1447,45 @@ async function fetchOrders(fromIso = null, toIso = null, limit = null) {
     }
 }
 
+async function insertSaleDiscount(record) {
+    if (!client || !record) return false;
+    try {
+        const payload = {
+            sale_timestamp: record.sale_timestamp || new Date().toISOString(),
+            kind: record.kind === 'cortesia' ? 'cortesia' : 'descuento',
+            amount_usd: Math.round((Number(record.amount_usd) || 0) * 100) / 100,
+            amount_bs: Math.round((Number(record.amount_bs) || 0) * 100) / 100,
+            bcv_rate: Number(record.bcv_rate) > 0 ? Number(record.bcv_rate) : null,
+            reason: String(record.reason || 'Sin motivo').trim().slice(0, 200),
+            client_name: record.client_name ? String(record.client_name).trim().slice(0, 150) : null,
+            authorized_by: String(record.authorized_by || 'Caja').trim().slice(0, 120),
+            actor_role: String(record.actor_role || 'venta').trim().slice(0, 32)
+        };
+        if (!(payload.amount_usd > 0)) return false;
+        const { error } = await client.from('sale_discounts').insert(payload);
+        if (error) throw error;
+        return true;
+    } catch (err) {
+        console.warn('insertSaleDiscount fallback:', err && err.message ? err.message : err);
+        return false;
+    }
+}
+
+async function fetchDiscountsSummary(fromIso = null, toIso = null) {
+    if (!client) return null;
+    try {
+        const { data, error } = await client.rpc('cl_discounts_summary', {
+            p_from: fromIso || null,
+            p_to: toIso || null
+        });
+        if (error) throw error;
+        return data || null;
+    } catch (err) {
+        console.warn('fetchDiscountsSummary fallback:', err && err.message ? err.message : err);
+        return null;
+    }
+}
+
 async function fetchOrdersSummary(fromIso = null, toIso = null) {
     if (!client) return null;
     try {
@@ -2393,6 +2432,8 @@ window.SupabaseManager = {
     voidDeliveryNote,
     fetchOrders,
     fetchOrdersSummary,
+    insertSaleDiscount,
+    fetchDiscountsSummary,
     fetchCustomerDirectory,
     fetchKnownClients,
     subscribeToChanges,

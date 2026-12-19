@@ -263,6 +263,94 @@ function openDeliveryPicker(currentUsd = 0) {
     updatePreview();
 }
 
+function openDiscountPicker(subtotalUsd = 0, currentDiscount = null) {
+    const D = window.Combos && window.Combos.DISCOUNT;
+    if (!D || !window.setCartDiscount) return;
+    const maxUsd = Math.max(0, Math.min(Number(subtotalUsd) || 0, D.maxUsd));
+    const currentMeta = currentDiscount && currentDiscount.discountMeta ? currentDiscount.discountMeta : null;
+    const currentAmt = currentMeta ? Number(currentMeta.amountUsd) || 0 : 0;
+    const defaultAuth = (currentMeta && currentMeta.authorizedBy)
+        || (window.currentUser && window.currentUser.name)
+        || (typeof currentRole !== 'undefined' && currentRole ? currentRole : 'Caja');
+    const rate = window.bcvRate || 0;
+    const reasons = ['Cliente frecuente', 'Cortesía de la casa', 'Error de pedido', 'Promoción'];
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+        <div class="modal-content">
+            <div class="modal-header">
+                <strong>🏷️ Descuento / Cortesía</strong>
+                <button type="button" class="btn-combo-close" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <p class="combo-picker-hint">Subtotal elegible: <b>$${maxUsd.toFixed(2)}</b>${rate > 0 ? ` · Bs ${(maxUsd * rate).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''}. Todo queda registrado con motivo y responsable.</p>
+                <div style="display: flex; gap: 0.5rem; margin-bottom: 0.7rem;">
+                    <button type="button" class="btn-combo-flavor disc-kind-btn" data-kind="descuento" style="flex:1;">Descuento</button>
+                    <button type="button" class="btn-combo-flavor disc-kind-btn" data-kind="cortesia" style="flex:1;">Cortesía</button>
+                </div>
+                <div class="combo-flavor-grid" style="margin-bottom: 0.75rem;">
+                    ${[10, 20, 50, 100].map(pct => `<button type="button" class="btn-combo-flavor" data-pct="${pct}">${pct}%<small>$${(maxUsd * pct / 100).toFixed(2)}</small></button>`).join('')}
+                </div>
+                <form class="disc-form" style="display: flex; flex-direction: column; gap: 0.55rem;">
+                    <input class="disc-amount form-input" type="number" step="0.01" min="0" max="${maxUsd.toFixed(2)}" placeholder="Monto a descontar en $" value="${currentAmt > 0 ? currentAmt.toFixed(2) : ''}">
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.35rem;">
+                        ${reasons.map(r => `<button type="button" class="btn-action-small disc-reason-chip" data-reason="${escapeHtml(r)}">${escapeHtml(r)}</button>`).join('')}
+                    </div>
+                    <input class="disc-reason form-input" type="text" required maxlength="200" placeholder="Motivo (obligatorio)" value="${escapeHtml(currentMeta ? currentMeta.reason : '')}">
+                    <input class="disc-auth form-input" type="text" required maxlength="120" placeholder="Autorizado por" value="${escapeHtml(defaultAuth)}">
+                    <div style="display: flex; gap: 0.5rem; margin-top: 0.35rem;">
+                        <button type="button" class="disc-cancel btn-action-small" style="flex:1; min-height:42px;">Cancelar</button>
+                        <button type="submit" style="flex:2; min-height:42px; border-radius:8px; border:none; background:var(--color-gold); color:var(--color-bg-navy); font-weight:900; cursor:pointer;">Aplicar</button>
+                    </div>
+                </form>
+                ${currentAmt > 0 ? `<button type="button" class="disc-remove" style="width:100%; height:38px; margin-top:0.55rem; border-radius:8px; border:1px solid rgba(239,68,68,0.5); background:rgba(239,68,68,0.1); color:#fca5a5; font-weight:800; cursor:pointer;"><i class="fa-solid fa-trash-can"></i> Quitar descuento (-$${currentAmt.toFixed(2)})</button>` : ''}
+            </div>
+        </div>`;
+
+    let selectedKind = currentMeta && currentMeta.kind === 'cortesia' ? 'cortesia' : 'descuento';
+    const close = () => overlay.remove();
+    const syncKind = () => {
+        overlay.querySelectorAll('.disc-kind-btn').forEach(b => {
+            const active = b.dataset.kind === selectedKind;
+            b.style.borderColor = active ? 'var(--color-gold)' : '';
+            b.style.background = active ? 'rgba(201,162,74,0.22)' : '';
+        });
+    };
+    const amountInput = overlay.querySelector('.disc-amount');
+    const reasonInput = overlay.querySelector('.disc-reason');
+    const authInput = overlay.querySelector('.disc-auth');
+
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    overlay.querySelector('.btn-combo-close').addEventListener('click', close);
+    overlay.querySelector('.disc-cancel').addEventListener('click', close);
+    overlay.querySelectorAll('.disc-kind-btn').forEach(btn => btn.addEventListener('click', () => {
+        selectedKind = btn.dataset.kind;
+        syncKind();
+    }));
+    overlay.querySelectorAll('[data-pct]').forEach(btn => btn.addEventListener('click', () => {
+        const pct = Number(btn.dataset.pct) || 0;
+        amountInput.value = (maxUsd * pct / 100).toFixed(2);
+        if (pct === 100) { selectedKind = 'cortesia'; syncKind(); }
+    }));
+    overlay.querySelectorAll('.disc-reason-chip').forEach(btn => btn.addEventListener('click', () => {
+        reasonInput.value = btn.dataset.reason;
+    }));
+    overlay.querySelector('.disc-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const amt = parseFloat(amountInput.value) || 0;
+        const reason = reasonInput.value.trim();
+        const authorizedBy = authInput.value.trim();
+        if (!(amt > 0) || !reason || !authorizedBy) return;
+        close();
+        window.setCartDiscount({ kind: selectedKind, amountUsd: amt, reason, authorizedBy });
+    });
+    const remove = overlay.querySelector('.disc-remove');
+    if (remove) remove.addEventListener('click', () => { close(); window.setCartDiscount({ amountUsd: 0 }); });
+    document.body.appendChild(overlay);
+    syncKind();
+}
+
 /**
  * Producto extra para la cuenta activa: algo que no está en el sistema (un
  * jugo o una bebida comprada en el local de al lado). Nombre, precio por
@@ -461,8 +549,12 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
 
     container.classList.remove('hidden');
 
-    const totalUSD = cart.reduce((sum, item) => sum + (item.price || 0) * item.quantity, 0);
+    const totalUSD = Math.max(0, cart.reduce((sum, item) => sum + (item.price || 0) * item.quantity, 0));
     const totalVES = totalUSD * (window.bcvRate || 1);
+    const isDiscount = (item) => !!(window.Combos && window.Combos.isDiscountSale && window.Combos.isDiscountSale(item));
+    const discountItem = cart.find(isDiscount) || null;
+    const discountUSD = window.Combos && window.Combos.discountUsdOf ? window.Combos.discountUsdOf(cart) : 0;
+    const discountVES = discountUSD * (window.bcvRate || 1);
     // Prices already include the 16% IVA -- only break the same total down.
     // The staff's pastelitos go at cost with no IVA, so they stay out of it.
     const exemptUSD = staffExemptUSD(cart);
@@ -470,13 +562,14 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
     // The delivery (what the motorizado charges) is outside IVA altogether.
     const deliveryUSD = window.Combos ? window.Combos.deliveryUsdOf(cart) : 0;
     const deliveryVES = deliveryUSD * (window.bcvRate || 1);
+    const eligibleSubtotalUSD = Math.max(0, totalUSD + discountUSD - deliveryUSD);
     // The papelón (Combos.IVA_EXEMPT) goes at its fixed Bs price, outside IVA.
     const papelonUSD = productExemptUSD(cart);
     const papelonVES = papelonUSD * (window.bcvRate || 1);
-    const iva = splitIvaIncluded(totalUSD - exemptUSD - deliveryUSD - papelonUSD, totalVES - exemptVES - deliveryVES - papelonVES);
+    const iva = splitIvaIncluded(Math.max(0, totalUSD - exemptUSD - deliveryUSD - papelonUSD), Math.max(0, totalVES - exemptVES - deliveryVES - papelonVES));
     const isDelivery = (item) => !!(window.Combos && window.Combos.isDeliverySale(item));
     const isExtra = (item) => !!(window.Combos && window.Combos.isExtraSale(item));
-    const productLines = cart.filter(item => !isDelivery(item));
+    const productLines = cart.filter(item => !isDelivery(item) && !isDiscount(item));
 
     container.innerHTML = `
         <div class="active-cart-card${simple ? ' cart-simple' : ''}${simple && _cartMasOpciones ? ' cart-mas-opciones' : ''}">
@@ -490,7 +583,20 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
             </div>
 
             <div class="cart-items-list">
-                ${cart.map(item => isDelivery(item) ? `
+                ${cart.map(item => isDiscount(item) ? `
+                    <div class="cart-item-row cart-discount-row">
+                        <div class="cart-item-details">
+                            <span class="cart-item-title">🏷️ ${escapeHtml(item.name)}</span>
+                            <span class="cart-item-sub" style="color: #fca5a5;">
+                                -$${Math.abs(item.price || 0).toFixed(2)} &bull; -Bs. ${(Math.abs(item.price || 0) * (window.bcvRate || 1)).toFixed(2)}${item.discountMeta?.authorizedBy ? ` &bull; Aut: ${escapeHtml(item.discountMeta.authorizedBy)}` : ''}
+                            </span>
+                        </div>
+                        <div class="cart-item-controls">
+                            <button class="btn-cart-adjust-circle" data-action="discount-edit" aria-label="Editar descuento" style="background: var(--color-gold); color: var(--color-bg-navy); border: none;">✎</button>
+                            <button class="btn-cart-adjust-circle minus" data-id="${escapeHtml(`${item.productId}|${item.combo || 'descuento'}`)}" data-action="minus" aria-label="Quitar descuento">✕</button>
+                        </div>
+                    </div>
+                ` : isDelivery(item) ? `
                     <div class="cart-item-row cart-delivery-row">
                         <div class="cart-item-details">
                             <span class="cart-item-title">🛵 ${escapeHtml(window.Combos.DELIVERY.label)}</span>
@@ -508,7 +614,12 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                         <div class="cart-item-details">
                             <span class="cart-item-title">${isExtra(item) ? '🛍️ ' : ''}${escapeHtml(item.name)}</span>
                             <span class="cart-item-sub">
-                                ${simple ? `${escapeHtml(simpleBsLabel((item.price || 0) * (window.bcvRate || 1)))} &bull; Sub: ${escapeHtml(simpleBsLabel((item.price || 0) * item.quantity * (window.bcvRate || 1)))}` : `$${(item.price || 0).toFixed(2)} &bull; Sub: $${((item.price || 0) * item.quantity).toFixed(2)}`}${!simple && isExtra(item) ? ` &bull; Bs. ${((item.price || 0) * item.quantity * (window.bcvRate || 1)).toFixed(2)} &bull; extra` : ''}
+                                ${discountUSD > 0 ? `
+                <div class="cart-iva-row" style="color: #fca5a5;">
+                    <span>🏷️ Descuento / Cortesía:</span>
+                    <span>-$${discountUSD.toFixed(2)} &bull; -Bs. ${discountVES.toFixed(2)}</span>
+                </div>` : ''}
+                ${simple ? `${escapeHtml(simpleBsLabel((item.price || 0) * (window.bcvRate || 1)))} &bull; Sub: ${escapeHtml(simpleBsLabel((item.price || 0) * item.quantity * (window.bcvRate || 1)))}` : `$${(item.price || 0).toFixed(2)} &bull; Sub: $${((item.price || 0) * item.quantity).toFixed(2)}`}${!simple && isExtra(item) ? ` &bull; Bs. ${((item.price || 0) * item.quantity * (window.bcvRate || 1)).toFixed(2)} &bull; extra` : ''}
                             </span>
                         </div>
                         <div class="cart-item-controls">
@@ -530,6 +641,11 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                 <div class="cart-iva-row" style="color: var(--color-gold);">
                     <span>🛵 Delivery (fuera de IVA):</span>
                     <span>$${deliveryUSD.toFixed(2)} &bull; Bs. ${deliveryVES.toFixed(2)}</span>
+                </div>` : ''}
+                ${discountUSD > 0 ? `
+                <div class="cart-iva-row" style="color: #fca5a5;">
+                    <span>🏷️ Descuento / Cortesía:</span>
+                    <span>-$${discountUSD.toFixed(2)} &bull; -Bs. ${discountVES.toFixed(2)}</span>
                 </div>` : ''}
                 ${simple ? `
                 <div class="cart-total-row">
@@ -567,6 +683,11 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
             </div>
 
             <div class="cart-actions-grid">
+                ${discountUSD > 0 ? `
+                <div class="cart-iva-row" style="color: #fca5a5;">
+                    <span>🏷️ Descuento / Cortesía:</span>
+                    <span>-$${discountUSD.toFixed(2)} &bull; -Bs. ${discountVES.toFixed(2)}</span>
+                </div>` : ''}
                 ${simple ? `
                 <button class="btn-cart-submit" id="btn-cart-quick">
                     <i class="fa-solid fa-hand-holding-dollar text-lg"></i> COBRAR
@@ -595,6 +716,9 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                 </button>
                 <button class="btn-cart-secondary btn-cart-extra" id="btn-cart-extra">
                     <i class="fa-solid fa-bag-shopping"></i> Agregar producto extra
+                </button>
+                <button class="btn-cart-secondary btn-cart-discount" id="btn-cart-discount" style="grid-column: 1 / -1;">
+                    <i class="fa-solid fa-tag"></i> ${discountUSD > 0 ? `Descuento -$${discountUSD.toFixed(2)}` : 'Descuento / Cortesía'}
                 </button>` : ''}
             </div>
         </div>
@@ -602,6 +726,9 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
 
     container.querySelectorAll('#btn-cart-delivery, [data-action="delivery-edit"]').forEach(btn => {
         btn.addEventListener('click', () => openDeliveryPicker(deliveryUSD));
+    });
+    container.querySelectorAll('#btn-cart-discount, [data-action="discount-edit"]').forEach(btn => {
+        btn.addEventListener('click', () => openDiscountPicker(eligibleSubtotalUSD, discountItem));
     });
     const extraBtn = container.querySelector('#btn-cart-extra');
     if (extraBtn) extraBtn.addEventListener('click', () => openExtraPicker());

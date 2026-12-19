@@ -1,3 +1,4 @@
+// @ts-check
 // Precios en Bs fijos: promo del pastel por día de la semana y combos.
 // Lo usan la caja (sistema/index.html) y el menú web (index.html, pedido.html),
 // así que no depende de nada más. La promo solo aplica a productos que ya

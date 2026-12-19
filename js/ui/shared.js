@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Casa Lucenzo UI - Shared UI Utilities & Controls
  * Extracted from ui.js for modular architecture.

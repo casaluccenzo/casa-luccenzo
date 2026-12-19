@@ -13,8 +13,18 @@
   "include": [
     "types/globals.d.ts",
     "lib/api-auth.js",
+    "lib/day-report.js",
+    "lib/rent-report.js",
+    "js/analytics.js",
     "js/auth.js",
+    "js/clientes-frecuentes.js",
+    "js/combos.js",
+    "js/delivery-note.js",
     "js/inventory.js",
+    "js/invoice.js",
+    "js/recipes.js",
+    "js/sales.js",
+    "js/ui/shared.js",
     "scripts/minify-css.js",
     "scripts/minify-js.js"
   ]

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Casa Lucenzo - Sales & Revenue Domain Module
  * Extracted and enhanced for domain calculations, executive dashboard, and POS quick shortcuts.

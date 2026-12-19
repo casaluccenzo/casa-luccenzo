@@ -1,3 +1,4 @@
+// @ts-check
 // Recipe database and calculator for Casa Lucenzo kitchen
 
 // Base ingredients needed per single unit (in grams or milliliters)

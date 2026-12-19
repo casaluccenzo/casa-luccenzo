@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Casa Lucenzo - Sales Analytics Domain Module
  * Pure calculation functions for the "Análisis" admin tab: day-over-day
@@ -500,13 +501,13 @@ function getUpcomingProjection(weekdayPattern = [], daysAhead = 7, fromDate = ne
  * Every sentence is derived from real computed values, not canned copy
  * picked by a lookup table (unlike the old getConsultantInsights in
  * js/ui/, which chose from fixed paragraphs based on peak hour).
- * @param {Object} params
- * @param {Array} params.weekdayPattern From getWeekdayPattern(sales)
- * @param {Array} params.flavorRanking The FULL ranking (call
+ * @param {Object} [params]
+ * @param {Array} [params.weekdayPattern] From getWeekdayPattern(sales)
+ * @param {Array} [params.flavorRanking] The FULL ranking (call
  *   getFlavorRanking with { limit: null }) so the "% share" math isn't
  *   skewed by an already-truncated top-N list
- * @param {Object|null} params.trend From getRecentTrend(sales)
- * @param {Object|null} params.todayComparison From compareVsWeekdayAverage(...)
+ * @param {Object|null} [params.trend] From getRecentTrend(sales)
+ * @param {Object|null} [params.todayComparison] From compareVsWeekdayAverage(...)
  * @returns {Array<string>}
  */
 function buildPerformanceInsights({ weekdayPattern = [], flavorRanking = [], trend = null, todayComparison = null } = {}) {
@@ -751,15 +752,6 @@ function splitRepartoBases(r, fijosBs = 0) {
     };
 }
 
-/**
- * Gastos fijos (alquiler, relleno sanitario, internet...): se restan COMPLETOS,
- * sin importar si se mira un día, una semana o el mes (lo pidió Gustavo el
- * 2026-11-22: "300 de local" = se restan los 300 enteros). Los que están en
- * dólares pasan a Bs con la tasa de hoy (`rate`). Puro: no toca la base.
- * @param {Array<{nombre,monto,moneda}>} items moneda 'usd' | 'bs'
- * @param {number} rate tasa Bs por dólar
- * @returns {{totalBs:number, totalUsd:number, items:Array<{id,nombre,monto,moneda,montoBs}>}}
- */
 function fidelizacion(filas, directorio = window.ClientesFrecuentes) {
     const clientes = new Map();
     for (const s of filas) {
@@ -821,6 +813,15 @@ function metaCobertura(informe, fijosBs) {
     return { metaBs: +meta.toFixed(2), faltanteBs: +Math.max(0, meta - t.ventasBs).toFixed(2) };
 }
 
+/**
+ * Gastos fijos (alquiler, relleno sanitario, internet...): se restan COMPLETOS,
+ * sin importar si se mira un día, una semana o el mes (lo pidió Gustavo el
+ * 2026-11-22: "300 de local" = se restan los 300 enteros). Los que están en
+ * dólares pasan a Bs con la tasa de hoy (`rate`). Puro: no toca la base.
+ * @param {Array<{id?:any,nombre,monto,moneda}>} items moneda 'usd' | 'bs'
+ * @param {number} rate tasa Bs por dólar
+ * @returns {{totalBs:number, totalUsd:number, items:Array<{id,nombre,monto,moneda,montoBs}>}}
+ */
 function fixedExpensesTotal(items = [], rate = 1) {
     const r2 = v => Number((v || 0).toFixed(2));
     const tasa = Number(rate) > 0 ? Number(rate) : 1;
@@ -841,8 +842,8 @@ function fixedExpensesTotal(items = [], rate = 1) {
  * Todo en Bs y en $ (con la tasa de hoy, `rate`). Puro.
  * @param {Array<{field,gananciaBs,gastosBs,baseBs}>} blocks de rentRepartoBlocks
  * @param {Array<{nombre,pct,pctOtros}>} shares
- * @param {{totalBs:number, items:Array}} fijos de fixedExpensesTotal
- * @param {number} rate
+ * @param {{totalBs?:number, items?:Array<any>}} [fijos] de fixedExpensesTotal
+ * @param {number} [rate]
  */
 function buildSociosResumen(blocks = [], shares = [], fijos = {}, rate = 1) {
     const r2 = v => Number((v || 0).toFixed(2));
@@ -852,7 +853,7 @@ function buildSociosResumen(blocks = [], shares = [], fijos = {}, rate = 1) {
     const gastosLocalBs = r2((blocks || []).reduce((t, b) => t + (Number(b.gastosBs) || 0), 0));
     const fijosBs = r2((fijos && fijos.totalBs) || 0);
     const quedaBs = r2(gananciaBs - gastosLocalBs - fijosBs);
-    const personas = (shares || []).map(s => ({ nombre: String(s.nombre || '').trim() || '—', bs: 0 }));
+    const personas = (shares || []).map(s => ({ nombre: String(s.nombre || '').trim() || '—', bs: 0, usd: 0 }));
     for (const b of blocks || []) {
         const rep = computeReparto(b.baseBs, (shares || []).map(s => ({ nombre: s.nombre, pct: s[b.field] })));
         rep.filas.forEach((f, i) => { if (personas[i]) personas[i].bs += f.bs; });

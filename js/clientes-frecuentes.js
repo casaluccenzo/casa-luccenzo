@@ -1,3 +1,4 @@
+// @ts-check
 // Clientes frecuentes: al cobrar, la caja puede buscar a un cliente que ya
 // compró antes (por nombre o cédula) y llenar su nombre y cédula con un toque.
 // La lista sale de los datos que la caja ya guardó: las facturas con cédula

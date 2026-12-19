@@ -1,3 +1,4 @@
+// @ts-check
 // Nota de entrega (despacho a cliente): hoja carta con ORIGINAL (cliente)
 // arriba y COPIA (Casa Lucenzo) abajo, para firmar al recibir. Ver
 // docs/NOTA-DE-ENTREGA.md y supabase/migrations/054_delivery_notes.sql.
@@ -115,7 +116,7 @@
     /** Fecha y hora en Venezuela, aunque el equipo esté en otra zona. */
     function dateTime(iso) {
         const d = new Date(iso);
-        if (!iso || isNaN(d)) return '';
+        if (!iso || isNaN(d.getTime())) return '';
         const fecha = d.toLocaleDateString('es-VE', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' });
         const hora = d.toLocaleTimeString('es-VE', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: true });
         return `${fecha} ${hora}`;

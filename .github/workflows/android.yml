@@ -28,6 +28,7 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: android
@@ -46,13 +47,13 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "Pull request: se compila un APK debug solo para validar el build (sin usar la llave de release)."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "Sin llave de firma: se compila un APK debug solo para validar el build."
-            echo "signed=false" >> "$GITHUB_OUTPUT"
           else
             echo "::error::Faltan los secrets ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD. Sin la llave de siempre, el APK no se puede instalar encima del anterior."
             exit 1

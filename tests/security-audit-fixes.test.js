@@ -7,6 +7,7 @@ const cierrePdfHandler = require('../api/cierre-pdf');
 const geminiHandler = require('../api/gemini');
 const notifyPedidoHandler = require('../api/notify-pedido');
 const salesMonitorHandler = require('../api/sales-monitor');
+const systemStatusHandler = require('../api/system-status');
 const { handleIncomingMessage, fetchHistoricalDailySummary } = require('../lib/bot-shared');
 
 function mockReqRes({ method = 'GET', headers = {}, body = undefined, query = {} } = {}) {
@@ -276,6 +277,39 @@ function makeAuthFetch(role, active = true, extraHandler = null) {
 
         const repSrc = fs.readFileSync(path.join(rootDir, 'js/ui/reportes-pdf.js'), 'utf8');
         assert.ok(!repSrc.includes("url('img/logo-192.png')"), 'js/ui/reportes-pdf.js debe usar ruta absoluta /img/logo-192.png');
+
+        // 8. api/system-status.js: sin SUPABASE_SERVICE_ROLE_KEY no cae a anon key ni devuelve ok: true falso
+        const prevServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+        try {
+            global.fetch = makeAuthFetch('admin', true);
+            const ssNoKey = mockReqRes({
+                method: 'GET',
+                headers: { authorization: 'Bearer tok-admin' }
+            });
+            await systemStatusHandler(ssNoKey.req, ssNoKey.res);
+            assert.strictEqual(ssNoKey.res.getStatus(), 200, 'system-status responde 200 con reporte explícito de configuración faltante');
+            const ssBody = ssNoKey.res.getBody();
+            assert.strictEqual(ssBody.supabase.configured, false, 'system-status no debe caer silenciosamente a anon key');
+            assert.strictEqual(ssBody.supabase.ok, false, 'system-status debe marcar supabase.ok=false si falta service key');
+        } finally {
+            process.env.SUPABASE_SERVICE_ROLE_KEY = prevServiceKey;
+        }
+
+        // 9. Comprobaciones estáticas del segundo bloque de limpieza
+        const initSrc = fs.readFileSync(path.join(rootDir, 'js/app/init.js'), 'utf8');
+        assert.ok(initSrc.includes("document.visibilityState === 'visible' && navigator.onLine !== false"), 'init.js debe limitar reg.update() a pestaña visible y con red');
+        assert.ok((initSrc.match(/if \(refreshing\) return;/g) || []).length >= 3, 'init.js debe proteger reg.waiting, controllerchange e installingWorker con refreshing');
+
+        const cobroSrc = fs.readFileSync(path.join(rootDir, 'js/ui/cobro-facturas.js'), 'utf8');
+        assert.ok(cobroSrc.includes('cleanupInvoiceFit'), 'cobro-facturas.js debe limpiar listeners anteriores al re-renderizar showInvoice');
+
+        const buildSrc = fs.readFileSync(path.join(rootDir, 'scripts/build.js'), 'utf8');
+        assert.ok(buildSrc.includes("path.join('factura', 'index.html')") && buildSrc.includes("path.join('wifi', 'index.html')"), 'build.js debe aplicar branding BRAND a factura y wifi');
+
+        for (const deadFile of ['js/exchange-rate.js', 'js/export.js', 'js/pin-management.js']) {
+            assert.ok(!fs.existsSync(path.join(rootDir, deadFile)), `${deadFile} debe haber sido eliminado`);
+        }
 
         console.log('security-audit-fixes.test.js: OK');
     } finally {

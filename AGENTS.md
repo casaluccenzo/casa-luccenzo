@@ -24,7 +24,7 @@ PWA que funciona sin internet. Lo usan la caja, la cocina y el admin.
   directo en Supabase. Necesitan internet para guardar.
 - **Vercel**: hosting y funciones en `api/` (PDF de cierre, crons, bot de
   Telegram, Gemini).
-- **Precios en Bs y $**: tasa BCV automática (`js/exchange-rate.js`).
+- **Precios en Bs y $**: tasa BCV automática (`js/app/bcv.js`).
   `products.price_bs` = precio fijo en bolívares; si no hay, `products.price` en $.
 
 ## Mapa de carpetas

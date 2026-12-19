@@ -76,7 +76,7 @@ function renderCocina(products, deliverProduct, replenishments = [], salesLog = 
                     ${top3Pastelitos.map((p, idx) => `
                         <div style="display: flex; align-items: center; gap: 0.35rem; background: var(--v-0-0-0-3, rgba(0, 0, 0, 0.3)); padding: 0.35rem 0.6rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.05); min-width: 120px;">
                             <span>${medals[idx]}</span>
-                            <span style="font-weight: 800; color: var(--color-white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100px;">${p.name}</span>
+                            <span style="font-weight: 800; color: var(--color-white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100px;">${escapeHtml(p.name)}</span>
                             <span style="font-weight: 900; color: var(--color-success); margin-left: auto;">${p.soldCount} <span style="font-size: 0.65rem; font-weight: 700; color: var(--color-text-muted);">piezas</span></span>
                         </div>
                     `).join('')}
@@ -91,7 +91,7 @@ function renderCocina(products, deliverProduct, replenishments = [], salesLog = 
             <div class="recipe-container" style="border-color: var(--color-success-border); margin-bottom: 1rem;">
                 <h4 class="recipe-title" style="color: var(--color-success);"><i class="fa-solid fa-truck-fast"></i> En Camino al Local:</h4>
                 <div style="font-size: 0.75rem; color: var(--color-white); line-height: 1.6;">
-                    ${pendingDispatches.map(d => `• <strong>${d.amount}</strong> ${d.unit} de <strong>${d.name}</strong> (Esperando confirmación de caja)`).join('<br>')}
+                    ${pendingDispatches.map(d => `• <strong>${d.amount}</strong> ${escapeHtml(d.unit)} de <strong>${escapeHtml(d.name)}</strong> (Esperando confirmación de caja)`).join('<br>')}
                 </div>
             </div>
         `;
@@ -134,11 +134,11 @@ function renderCocina(products, deliverProduct, replenishments = [], salesLog = 
                             return `
                                 <div style="display: flex; justify-content: space-between; align-items: center; background: var(--v-0-0-0-3, rgba(0, 0, 0, 0.3)); padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); font-size: 0.78rem;">
                                     <div>
-                                        <div style="font-weight: 800; color: var(--color-white);">${item.name}</div>
+                                        <div style="font-weight: 800; color: var(--color-white);">${escapeHtml(item.name)}</div>
                                         <div style="font-size: 0.68rem; color: var(--color-text-muted);">Vendidos hoy: ${sold}</div>
                                     </div>
                                     <span style="font-weight: 900; color: ${item.stock <= item.min ? '#F87171' : 'var(--color-gold)'};">
-                                        ${item.stock} ${item.unit}
+                                        ${item.stock} ${escapeHtml(item.unit)}
                                     </span>
                                 </div>
                             `;
@@ -287,8 +287,8 @@ function renderCocina(products, deliverProduct, replenishments = [], salesLog = 
                 <div class="recipe-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.4rem; font-size: 0.72rem;">
                     ${ingredients.map(ing => `
                         <div class="recipe-item" style="background: var(--v-0-0-0-3, rgba(0, 0, 0, 0.3)); padding: 0.35rem 0.5rem; border-radius: 6px; display: flex; justify-content: space-between;">
-                            <span class="recipe-item-name">${ing.name}:</span>
-                            <span class="recipe-item-val" style="font-weight: 800; color: var(--color-gold);">${ing.amount} ${ing.unit}</span>
+                            <span class="recipe-item-name">${escapeHtml(ing.name)}:</span>
+                            <span class="recipe-item-val" style="font-weight: 800; color: var(--color-gold);">${ing.amount} ${escapeHtml(ing.unit)}</span>
                         </div>
                     `).join('')}
                 </div>

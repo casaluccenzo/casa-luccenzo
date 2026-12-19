@@ -293,7 +293,7 @@ function renderStats(salesLog, expenses = [], products = [], opts = {}) {
                 return `
                     <div class="admin-favorite-item">
                         <div class="admin-favorite-header">
-                            <span class="admin-favorite-name">${index + 1}. ${prodName}</span>
+                            <span class="admin-favorite-name">${index + 1}. ${escapeHtml(prodName)}</span>
                             <span class="admin-favorite-qty">${count} unid.</span>
                         </div>
                         <div class="admin-favorite-bar-bg">
@@ -330,7 +330,7 @@ function renderStats(salesLog, expenses = [], products = [], opts = {}) {
                 return `
                     <div class="admin-favorite-item">
                         <div class="admin-favorite-header">
-                            <span class="admin-favorite-name">${index + 1}. ${prodName}</span>
+                            <span class="admin-favorite-name">${index + 1}. ${escapeHtml(prodName)}</span>
                             <span class="admin-favorite-qty">${count} unid.</span>
                         </div>
                         <div class="admin-favorite-bar-bg">

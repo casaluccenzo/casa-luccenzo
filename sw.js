@@ -15,13 +15,10 @@ const SCRIPTS = [
   'ui/shared.js',
   'storage.js',
   'supabase.js',
-  'exchange-rate.js',
-  'export.js',
   'auth.js',
   'sales.js',
   'analytics.js',
   'inventory.js',
-  'pin-management.js',
   'recipes.js',
   'audio.js',
   'share.js',
@@ -80,6 +77,7 @@ const ASSETS_TO_CACHE = [
   ...SCRIPTS,
   '/img/logo-192.png',
   '/img/logo-512.png',
+  `/img/logo-512.png?v=${APP_VERSION}`,
   '/img/logo-factura.png'
 ];
 

@@ -1,42 +1,45 @@
 # Hoja de ruta de mejoras del POS
 
-Origen: comparación con PosVen (posven.io) del 18/11/2026 y revisión del código en v1.0.51.
+Origen: comparación con PosVen (posven.io) del 18/11/2026 y revisión del código en v1.0.51 (actualizado a v1.0.113).
 Regla: todo se prueba primero en el proyecto Supabase `casa-lucenzo-dev` antes de producción.
 
 ## Lo que ya tenemos (no hace falta copiarlo de PosVen)
 
 - Lectura y escritura directa en Supabase (PowerSync fue retirado en v1.0.65) con cola local de ventas pendientes si falla la red (`v1.0.68`).
 - Facturas con numeración en el servidor (RPC `issue_invoice`, `void_invoice`, `renumber_invoice`…) y notas de entrega (`v1.0.67`).
-- Recetas (`js/recipes.js`), combos, clientes frecuentes, supervisor.
-- Tasa BCV automática con historial, cierres y reportes diarios en PDF (crons de Vercel) y avisos por Telegram (`#112`).
+- Recetas (`js/recipes.js`) con descuento de ingredientes al despachar tanda desde Cocina (`062_despacho_receta.sql`), primer pesaje (`069_ingredient_first_count.sql`) y aviso de recetas faltantes (`v1.0.102`).
+- Combos, clientes frecuentes, supervisor, tabla `customers` para créditos (`068_customer_credit.sql`).
+- Registro de pagos y referencia de Pago Móvil con cuadre en cierre (`065_payment_review.sql`, `066_optional_mobile_reference.sql`, `067_optional_tenders.sql`).
+- Productos ocultables (`057_products_hidden.sql`) y margen bruto visible al crear/editar (`v1.0.101`).
+- Tasa BCV automática (`js/app/bcv.js`) con historial, cierres y reportes diarios en PDF (crons de Vercel) y avisos por Telegram (`#112`).
 - App de escritorio (Electron, `desktop/`) y Android (`android/`).
-- CI con tests, build y `npm audit`; workflow de respaldo (`backup.yml`).
-- 55+ migraciones SQL versionadas, RLS en todas las tablas y alertas de precios en servidor (`050_sale_price_checks.sql`).
+- CI con ESLint, tests, build y `npm audit`; workflow de respaldo (`backup.yml`).
+- 65+ migraciones SQL versionadas, RLS en todas las tablas y alertas de precios en servidor (`050_sale_price_checks.sql`).
 - `js/app.js` y `js/ui.js` ya separados por módulos en `js/app/*.js` y `js/ui/*.js`.
+- Minificación de CSS en build (`scripts/minify-css.js`) y vista independiente `/centro-control` (`v1.0.108`).
+- Limpieza de scripts obsoletos en `tools/` y módulos JS sin uso (`exchange-rate.js`, `export.js`, `pin-management.js`).
 
 ## Mejoras de datos (por prioridad)
 
 1. **Ventas por ticket.** `sales` guarda una fila por unidad vendida, sin cantidad, método de pago, cajero ni cliente.
    Agregar una tabla `orders` como cabecera (cliente, cajero, método de pago, descuento, total) y dejar `sales` como detalle con cantidad.
-2. **Método de pago por venta** y verificación de la referencia de Pago Móvil; cierre de caja cuadrado por forma de pago.
-3. **Tabla `customers`** (nombre, teléfono, cédula/RIF). Hoy `debts.client_name` es texto libre → Cuentas por Cobrar reales.
-4. **Recetas que descuenten `ingredients` al vender** (verificar qué cubre hoy `recipes.js`) y den el costo real.
-5. **Ficha de producto:** SKU o código de barras, foto, impuesto (exento/IVA), estado publicado/oculto, margen visible, categorías como tabla.
+2. **Columna `payment_method` dedicada en `sales`.** El registro de referencias y el cuadre en el cierre ya están implementados (`065`–`067`); falta sacar el método de pago de `sales.name`.
+3. **Extender `customers` a `sales`/`invoices`.** Ya está enlazado a créditos (`debts.customer_id`, `068_customer_credit.sql`).
+4. **Recetas por venta directa (opcional).** Hoy ya descuentan `ingredients` al despachar tanda desde Cocina (`062_despacho_receta.sql`). Evaluar si además hace falta descontar por venta individual en caja.
+5. **Ficha de producto:** ocultar/publicar y margen visible ya están implementados (`v1.0.101`); faltan SKU o código de barras, foto, impuesto (exento/IVA) por ítem y categorías como tabla.
 6. **Descuentos/promociones** con registro propio (quién, cuánto, cuándo).
 7. **Catálogo digital público** desde los productos publicados, conectado a `pedido.html` y WhatsApp.
 8. Detalles: tasa EUR además de USD, buscador de menú (Ctrl+K), aviso claro cuando el rol no tiene acceso.
-9. `expenses` y `replenishments` están vacías en producción: usarlas (gastos/compras → utilidad real) o retirarlas.
+9. ~~`expenses` y `replenishments` vacías~~ — ya están activamente integradas (P&L/Rentabilidad, `fixed_expenses`, `insumo_purchases`, despachos con receta y mermas).
 
 ## Mejoras de código
 
 1. **Migrar `js/app/*.js` y `js/ui/*.js` a módulos ES (`import`/`export`)** (ya fueron partidos por pantalla, falta sacarlos del ámbito global compartido).
-2. **Bundler real (Vite).** `scripts/build.js` hoy solo copia archivos: sin minificar, sin nombres con hash,
-   y supabase-js, bcryptjs y Sentry se cargan desde CDN sin `integrity`. Vite resolvería las tres cosas.
+2. **Bundler real (Vite).** El CSS ya se minifica en `scripts/build.js`, pero JS sigue sin minificar ni hash, y supabase-js, bcryptjs y Sentry se cargan desde CDN sin `integrity` (SRI). Vite resolvería las tres cosas.
 3. **Reforzar validación de ventas en el servidor** (hoy la migración `050_sale_price_checks.sql` registra alertas sin bloquear ventas; evaluar cobertura adicional).
 4. **Componentes gradualmente** (Vue 3, como PosVen, o React), empezando por la pantalla de caja, una vez hechos 1 y 2.
 5. **TypeScript o JSDoc con `// @ts-check`** para detectar errores de tipos antes de publicar.
-6. **Separar caja y panel de administración** (PosVen usa `app.posven.io` para la caja y `posven.io` para el panel).
-7. **Repositorio público:** valorar pasarlo a privado. La anon key es pública por diseño, pero el esquema,
-   la lógica de negocio y las herramientas de `tools/` quedan a la vista de cualquiera.
+6. **Separar caja y panel de administración** (avance parcial: `/centro-control` ya es vista independiente; falta separar el resto del panel admin de `sistema/index.html`).
+7. **Repositorio público:** valorar pasarlo a privado (`tools/` ya fue eliminado). La anon key es pública por diseño, pero el esquema y la lógica de negocio quedan a la vista de cualquiera.
 
 Orden sugerido: código 1–3 y datos 1–3 primero; luego componentes junto con el rediseño de la caja.

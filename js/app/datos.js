@@ -565,7 +565,7 @@ async function loadAndRenderUsersManagement() {
                 const roleKey = (u.role || '').toLowerCase();
                 const roleLabel = roleKey === 'admin' ? 'Admin' : (roleKey === 'cocina' ? 'Cocina' : 'Ventas');
                 const displayName = u.name || u.username;
-                return `<option value="${u.id}">${displayName} (${roleLabel})</option>`;
+                return `<option value="${escapeHtml(u.id)}">${escapeHtml(displayName)} (${roleLabel})</option>`;
             }).join('');
         } else if (profilesFetchFailed) {
             // Distinguish "the fetch failed" from "there are genuinely zero

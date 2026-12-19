@@ -773,6 +773,7 @@ async function showInvoiceModal({ cart = [], clientName = '', clientRif = '', ti
     const inputStyle = 'width: 100%; box-sizing: border-box; background: var(--v-0-0-0-4, rgba(0, 0, 0, 0.4)); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 8px 10px; color: var(--color-white); font-weight: 700; font-size: 0.85rem;';
     const labelStyle = 'display: block; color: var(--color-text-muted); font-weight: 700; margin-bottom: 0.25rem; font-size: 0.72rem; text-transform: uppercase;';
     const isAdmin = () => !!(window.getCurrentRole && window.getCurrentRole() === 'admin');
+    let cleanupInvoiceFit = null;
 
     const showInvoice = async (inv) => {
         await loadQrLib();
@@ -951,15 +952,24 @@ async function showInvoiceModal({ cart = [], clientName = '', clientRif = '', ti
             });
         }
 
+        if (cleanupInvoiceFit) {
+            cleanupInvoiceFit();
+            cleanupInvoiceFit = null;
+        }
         const stage = panel.querySelector('.inv-paper-stage');
         const fit = window.InvoiceRenderer.mount(stage, inv, { origin });
         window.addEventListener('resize', fit);
         const observer = new window.MutationObserver(() => {
             if (!document.body.contains(overlay)) {
-                window.removeEventListener('resize', fit);
-                observer.disconnect();
+                teardown();
+                if (cleanupInvoiceFit === teardown) cleanupInvoiceFit = null;
             }
         });
+        const teardown = () => {
+            window.removeEventListener('resize', fit);
+            observer.disconnect();
+        };
+        cleanupInvoiceFit = teardown;
         observer.observe(document.body, { childList: true });
 
         const text = window.InvoiceRenderer.shareText(inv, origin);

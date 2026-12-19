@@ -1,3 +1,4 @@
+// @ts-check
 // Modal de cierre de jornada.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -269,7 +270,7 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
     const rateInput = document.getElementById('modal-report-bcv-input');
     if (rateInput) {
         rateInput.addEventListener('change', (e) => {
-            const newRate = parseFloat(e.target.value);
+            const newRate = parseFloat(/** @type {HTMLInputElement} */ (e.target).value);
             if (!isNaN(newRate) && newRate > 0) {
                 if (window.currentReportData) {
                     window.currentReportData.rate = newRate;
@@ -288,7 +289,7 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
     // one closed today.
     modalBody.querySelectorAll('.btn-day-client-invoice').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            const group = clientAccounts[parseInt(e.currentTarget.dataset.idx, 10)];
+            const group = clientAccounts[parseInt(/** @type {HTMLElement} */ (e.currentTarget).dataset.idx, 10)];
             if (!group) return;
             showPosReceiptModal({
                 cart: group.items,
@@ -305,7 +306,7 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
 
     modalBody.querySelectorAll('.btn-day-client-whatsapp').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            const group = clientAccounts[parseInt(e.currentTarget.dataset.idx, 10)];
+            const group = clientAccounts[parseInt(/** @type {HTMLElement} */ (e.currentTarget).dataset.idx, 10)];
             if (!group) return;
             let msg = `*CASA LUCCENZO* 🥖\n`;
             msg += `*Ticket de Consumo* 🧾\n`;

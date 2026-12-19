@@ -1,3 +1,4 @@
+// @ts-check
 // Vista Cocina.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -222,7 +223,7 @@ function renderCocina(products, deliverProduct, replenishments = [], salesLog = 
             `;
 
             if (!isDispatched) {
-                const qtyInput = card.querySelector('.input-send-qty');
+                const qtyInput = /** @type {HTMLInputElement | null} */ (card.querySelector('.input-send-qty'));
                 const btnMinus = card.querySelector('.btn-qty-minus');
                 const btnPlus = card.querySelector('.btn-qty-plus');
                 const btnDeliver = card.querySelector('.btn-kitchen-deliver');
@@ -240,7 +241,7 @@ function renderCocina(products, deliverProduct, replenishments = [], salesLog = 
                     btnMinus.addEventListener('click', () => {
                         let cur = parseInt(qtyInput.value, 10) || 1;
                         if (cur > 1) {
-                            qtyInput.value = cur - 1;
+                            qtyInput.value = String(cur - 1);
                             updateBtnText();
                         }
                     });
@@ -249,7 +250,7 @@ function renderCocina(products, deliverProduct, replenishments = [], salesLog = 
                 if (btnPlus && qtyInput) {
                     btnPlus.addEventListener('click', () => {
                         let cur = parseInt(qtyInput.value, 10) || 1;
-                        qtyInput.value = cur + 1;
+                        qtyInput.value = String(cur + 1);
                         updateBtnText();
                     });
                 }

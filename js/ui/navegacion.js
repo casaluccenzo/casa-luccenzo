@@ -1,3 +1,4 @@
+// @ts-check
 // Navegación entre vistas, buscador y barra de categorías.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -143,7 +144,7 @@ function switchView(view) {
     // Teléfono: la barra de pestañas se desliza de lado; centra la pestaña
     // activa para que nunca quede escondida. Solo mueve la barra, no la página.
     const navBar = document.getElementById('switch-nav-bar');
-    const activeTab = navBar && navBar.querySelector('button.active');
+    const activeTab = /** @type {HTMLElement | null} */ (navBar && navBar.querySelector('button.active'));
     if (activeTab && navBar.scrollWidth > navBar.clientWidth) {
         navBar.scrollTo({
             left: activeTab.offsetLeft - (navBar.clientWidth - activeTab.offsetWidth) / 2,
@@ -171,7 +172,7 @@ function renderSearchBar(onSearchChange) {
     `;
 
     document.getElementById('search-input').addEventListener('input', (e) => {
-        onSearchChange(e.target.value);
+        onSearchChange(/** @type {HTMLInputElement} */ (e.target).value);
     });
 }
 
@@ -210,7 +211,7 @@ function getCatalogCategories() {
 function syncCategorySelects(categories) {
     const list = (Array.isArray(categories) && categories.length > 0) ? categories : getCatalogCategories();
     const fill = (id, prefixOptions = [], suffixOptions = []) => {
-        const el = document.getElementById(id);
+        const el = /** @type {HTMLSelectElement | null} */ (document.getElementById(id));
         if (!el) return;
         const prev = el.value;
         el.innerHTML = [
@@ -318,6 +319,7 @@ const QUICK_ADMIN_TABS = [
     { target: 'admin-tab-btn-preferences', label: 'Admin: Preferencias', subtitle: 'Tasa BCV, usuarios y ajustes', keywords: 'preferencias ajustes tasa bcv usuarios pin', icon: 'fa-sliders' }
 ];
 
+/** @param {{ role?: string, products?: any[], bcvRate?: number }} [opts] */
 function buildQuickMenuEntries({ role, products = [], bcvRate = 1 } = {}) {
     const entries = [];
     const rate = Number(bcvRate) > 0 ? Number(bcvRate) : 1;

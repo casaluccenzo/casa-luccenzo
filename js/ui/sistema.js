@@ -1,3 +1,4 @@
+// @ts-check
 // Aviso de actualización y dispositivos activos.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -162,7 +163,7 @@ function renderActiveDevices(sessions, currentDeviceId, onDisconnect, onTrust) {
     // Bind eject button click events
     listDiv.querySelectorAll('.btn-eject-device').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            const devId = e.currentTarget.dataset.id;
+            const devId = /** @type {HTMLElement} */ (e.currentTarget).dataset.id;
             onDisconnect(devId);
         });
     });
@@ -170,8 +171,9 @@ function renderActiveDevices(sessions, currentDeviceId, onDisconnect, onTrust) {
     // Bind trust button click events
     listDiv.querySelectorAll('.btn-trust-device').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            const devId = e.currentTarget.dataset.id;
-            const currentVal = e.currentTarget.dataset.trusted === 'true';
+            const el = /** @type {HTMLElement} */ (e.currentTarget);
+            const devId = el.dataset.id;
+            const currentVal = el.dataset.trusted === 'true';
             onTrust(devId, !currentVal);
         });
     });

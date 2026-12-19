@@ -1,3 +1,4 @@
+// @ts-check
 // Centro de Control del Sistema (solo Admin): estado en vivo de Supabase,
 // Vercel, GitHub, Telegram y asistencia IA integrada con mapa SVG animado.
 //

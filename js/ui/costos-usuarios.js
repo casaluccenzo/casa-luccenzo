@@ -1,3 +1,4 @@
+// @ts-check
 // Selector de cantidad, calculadora de costos y gestión de usuarios.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -18,7 +19,7 @@ function openQuantitySelectorModal(product, currentQty = 0, onConfirm) {
 
     const titleEl = document.getElementById('qty-modal-prod-name');
     const infoEl = document.getElementById('qty-modal-prod-info');
-    const inputEl = document.getElementById('qty-modal-input');
+    const inputEl = /** @type {HTMLInputElement | null} */ (document.getElementById('qty-modal-input'));
     const gridEl = document.getElementById('qty-modal-quick-grid');
     const btnClose = document.getElementById('qty-modal-close');
     const btnCancel = document.getElementById('qty-modal-cancel');
@@ -30,7 +31,7 @@ function openQuantitySelectorModal(product, currentQty = 0, onConfirm) {
     if (infoEl) infoEl.textContent = `$${(product.price || 0).toFixed(2)} • (Bs. ${((product.price || 0) * (window.bcvRate || 1)).toFixed(2)}) • Vitrina: ${product.stock || 0} ${product.unit || 'unid.'}`;
 
     let selectedQty = currentQty > 0 ? currentQty : 1;
-    if (inputEl) inputEl.value = selectedQty;
+    if (inputEl) inputEl.value = String(selectedQty);
 
     // Fast selector numbers grid
     const quickNumbers = [1, 2, 3, 4, 5, 6, 8, 10];
@@ -40,11 +41,11 @@ function openQuantitySelectorModal(product, currentQty = 0, onConfirm) {
             const btn = document.createElement('button');
             const isSelected = num === selectedQty;
             btn.style.cssText = `height: 42px; border-radius: 8px; border: 1.5px solid ${isSelected ? 'var(--color-gold)' : 'rgba(255,255,255,0.12)'}; background: ${isSelected ? 'rgba(243,198,63,0.2)' : 'rgba(255,255,255,0.04)'}; color: ${isSelected ? 'var(--color-gold)' : 'var(--color-white)'}; font-size: 1.1rem; font-weight: 900; cursor: pointer; transition: all 0.15s; font-family: monospace;`;
-            btn.textContent = num;
+            btn.textContent = String(num);
 
             btn.addEventListener('click', () => {
                 selectedQty = num;
-                if (inputEl) inputEl.value = selectedQty;
+                if (inputEl) inputEl.value = String(selectedQty);
                 if (onConfirm) onConfirm(selectedQty);
                 closeModal();
             });
@@ -55,7 +56,7 @@ function openQuantitySelectorModal(product, currentQty = 0, onConfirm) {
 
     const updateValue = (newVal) => {
         selectedQty = Math.max(0, parseInt(newVal) || 0);
-        if (inputEl) inputEl.value = selectedQty;
+        if (inputEl) inputEl.value = String(selectedQty);
     };
 
     if (btnMinus) {
@@ -65,7 +66,7 @@ function openQuantitySelectorModal(product, currentQty = 0, onConfirm) {
         btnPlus.onclick = () => updateValue(selectedQty + 1);
     }
     if (inputEl) {
-        inputEl.oninput = (e) => updateValue(e.target.value);
+        inputEl.oninput = (e) => updateValue(/** @type {HTMLInputElement} */ (e.target).value);
     }
 
     const closeModal = () => {
@@ -157,7 +158,7 @@ function renderCostCalculator(products, costInsumos, onDeleteInsumo) {
     }
 
     // 2. Render Product Selector Dropdown
-    const prodSelect = document.getElementById('cost-calc-product-select');
+    const prodSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('cost-calc-product-select'));
     if (prodSelect && products) {
         const currentSelectedId = prodSelect.value;
         prodSelect.innerHTML = '';
@@ -179,8 +180,8 @@ function renderCostCalculator(products, costInsumos, onDeleteInsumo) {
  */
 function renderCostFinancialResults(products, costInsumos) {
     const resultsContainer = document.getElementById('cost-financial-results-container');
-    const prodSelect = document.getElementById('cost-calc-product-select');
-    const sellPriceInput = document.getElementById('cost-calc-sell-price');
+    const prodSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('cost-calc-product-select'));
+    const sellPriceInput = /** @type {HTMLInputElement | null} */ (document.getElementById('cost-calc-sell-price'));
     if (!resultsContainer || !prodSelect) return;
 
     const selectedProdId = prodSelect.value || (products && products[0] ? products[0].id : null);

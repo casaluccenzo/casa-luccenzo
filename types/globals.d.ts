@@ -39,6 +39,15 @@ interface Window {
     stopSystemControlClock?: () => void;
     renderSystemControlLoading?: (...args: any[]) => any;
     renderSystemControlPanel?: (...args: any[]) => any;
+    shiftOfTimestamp?: (ts: any) => any;
+    currentReportData?: any;
+    deliveryNoteButtonHtml?: (...args: any[]) => string;
+    openDeliveryNote?: (...args: any[]) => any;
+    productCategories?: any[];
 }
 
 declare function escapeHtml(str: any): string;
+declare function showToast(msg: string, icon?: string, duration?: number): void;
+declare function showPosReceiptModal(opts: any): void;
+declare function groupSalesByClientAccounts(...args: any[]): any[];
+declare const PAYMENT_METHOD_ROWS: Array<{ key: string; label: string; icon: string; cssClass: string }>;

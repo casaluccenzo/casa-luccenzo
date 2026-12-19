@@ -1,3 +1,4 @@
+// @ts-check
 // Fiados y pedidos en línea.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -160,7 +161,7 @@ function renderPedidosOnline(pedidos, onConfirm, onRechazar) {
     const sorted = [...pedidos].sort((a, b) => {
         if (a.status === 'pendiente' && b.status !== 'pendiente') return -1;
         if (a.status !== 'pendiente' && b.status === 'pendiente') return 1;
-        return new Date(b.created_at) - new Date(a.created_at);
+        return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
 
     const statusMeta = {
@@ -281,7 +282,7 @@ function updatePedidosBadge(pedidos) {
     if (!badge) return;
     const pendingCount = (pedidos || []).filter(p => p.status === 'pendiente').length;
     if (pendingCount > 0) {
-        badge.innerText = pendingCount;
+        badge.innerText = String(pendingCount);
         badge.classList.remove('hidden');
     } else {
         badge.classList.add('hidden');

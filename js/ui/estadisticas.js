@@ -1,3 +1,4 @@
+// @ts-check
 // Estadísticas por hora, stock crítico, pagos/categorías y analítica de ventas.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -181,7 +182,7 @@ function renderCriticalStockAlerts(products = [], requestReplenishmentCallback) 
 
     if (typeof requestReplenishmentCallback === 'function') {
         container.querySelectorAll('.admin-critical-stock-replenish').forEach(btn => {
-            const product = critical.find(p => String(p.id) === btn.dataset.id);
+            const product = critical.find(p => String(p.id) === /** @type {HTMLElement} */ (btn).dataset.id);
             if (!product) return;
             btn.addEventListener('click', () => {
                 requestReplenishmentCallback(product.id, product.name, product.unit || 'unid.');
@@ -255,15 +256,16 @@ function renderSalePriceAlerts(alerts = [], onReviewed) {
     `;
 
     container.querySelectorAll('.admin-price-alert-ok').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            btn.disabled = true;
-            const ok = typeof onReviewed === 'function' ? await onReviewed(btn.dataset.uuid) : false;
+        const b = /** @type {HTMLButtonElement} */ (btn);
+        b.addEventListener('click', async () => {
+            b.disabled = true;
+            const ok = typeof onReviewed === 'function' ? await onReviewed(b.dataset.uuid) : false;
             if (!ok) {
-                btn.disabled = false;
+                b.disabled = false;
                 showToast('No se pudo marcar como revisada. Revisa la conexión.', 'fa-solid fa-triangle-exclamation');
                 return;
             }
-            renderSalePriceAlerts(alerts.filter(a => a.sale_uuid !== btn.dataset.uuid), onReviewed);
+            renderSalePriceAlerts(alerts.filter(a => a.sale_uuid !== b.dataset.uuid), onReviewed);
         });
     });
 }
@@ -734,7 +736,7 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
             </details>`;
         })()}
     `;
-    const boton = container.querySelector('#resumen-gerencia-ia');
+    const boton = /** @type {HTMLButtonElement | null} */ (container.querySelector('#resumen-gerencia-ia'));
     const informe = container.querySelector('#informe-gerencia');
     if (boton && informe) boton.onclick = async () => {
         boton.disabled = true;

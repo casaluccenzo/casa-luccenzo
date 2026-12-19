@@ -355,3 +355,122 @@ function restoreDefaultProducts() {
         window.UIManager.showToast("🔄 Sistema reiniciado con éxito.", "fa-solid fa-rotate-left");
     }
 }
+
+// ================= CATEGORÍAS EDITABLES (migración 077) =================
+
+function _refreshCategoriesUI() {
+    window.productCategories = productCategories;
+    if (window.StorageManager && window.StorageManager.saveCategories) {
+        window.StorageManager.saveCategories(productCategories);
+    }
+    if (window.UIManager) {
+        if (typeof window.UIManager.syncCategorySelects === 'function') {
+            window.UIManager.syncCategorySelects(productCategories);
+        }
+        if (typeof window.UIManager.renderCategoriesManager === 'function') {
+            window.UIManager.renderCategoriesManager(productCategories, products, {
+                onRename: handleRenameCategory,
+                onMove: handleMoveCategory,
+                onDelete: handleDeleteCategory
+            });
+        }
+    }
+    renderAllViews();
+}
+
+async function handleAddCategory(e) {
+    e.preventDefault();
+    if (currentRole !== 'admin') {
+        window.UIManager.showToast('🔒 Solo el Administrador puede crear categorías.', 'fa-solid fa-lock');
+        return;
+    }
+    const nameEl = document.getElementById('new-cat-name');
+    const iconEl = document.getElementById('new-cat-icon');
+    const orderEl = document.getElementById('new-cat-order');
+    const name = nameEl ? nameEl.value.trim() : '';
+    if (!name) return;
+    const slug = window.StorageManager.slugifyCategory(name);
+    if (!slug) {
+        window.UIManager.showToast('⚠️ Escribe un nombre válido para la categoría.', 'fa-solid fa-triangle-exclamation');
+        return;
+    }
+    if (!Array.isArray(productCategories) || productCategories.length === 0) {
+        productCategories = window.StorageManager.loadCategories();
+    }
+    if (productCategories.some(c => c.slug === slug)) {
+        window.UIManager.showToast(`⚠️ Ya existe la categoría "${name}".`, 'fa-solid fa-triangle-exclamation');
+        return;
+    }
+    const cat = {
+        slug,
+        name: name.slice(0, 80),
+        icon: (iconEl && iconEl.value.trim()) ? iconEl.value.trim().slice(0, 12) : '📦',
+        sort_order: orderEl && orderEl.value !== '' ? (parseInt(orderEl.value, 10) || 60) : ((productCategories.length + 1) * 10),
+        active: true
+    };
+    productCategories.push(cat);
+    productCategories.sort((a, b) => (Number(a.sort_order) || 50) - (Number(b.sort_order) || 50) || a.name.localeCompare(b.name));
+    if (window.SupabaseManager && window.SupabaseManager.isConfigured() && navigator.onLine) {
+        await window.SupabaseManager.upsertProductCategory(cat);
+    }
+    if (nameEl) nameEl.value = '';
+    if (iconEl) iconEl.value = '';
+    if (orderEl) orderEl.value = '';
+    _refreshCategoriesUI();
+    window.UIManager.showToast(`🏷️ Categoría "${cat.name}" creada.`, 'fa-solid fa-tag');
+    logActivity('Categoría Creada', `${cat.icon} ${cat.name} (${cat.slug})`);
+}
+
+async function handleRenameCategory(slug) {
+    if (currentRole !== 'admin') return;
+    const cat = (productCategories || []).find(c => c.slug === slug);
+    if (!cat) return;
+    const nextName = prompt(`Nuevo nombre para "${cat.name}":`, cat.name);
+    if (nextName === null) return;
+    const trimmed = nextName.trim();
+    if (!trimmed) return;
+    cat.name = trimmed.slice(0, 80);
+    if (window.SupabaseManager && window.SupabaseManager.isConfigured() && navigator.onLine) {
+        await window.SupabaseManager.upsertProductCategory(cat);
+    }
+    _refreshCategoriesUI();
+    window.UIManager.showToast(`✏️ Categoría actualizada a "${cat.name}".`, 'fa-solid fa-pen');
+}
+
+async function handleMoveCategory(slug, dir) {
+    if (currentRole !== 'admin') return;
+    const list = (productCategories || []).slice().sort((a, b) => (Number(a.sort_order) || 50) - (Number(b.sort_order) || 50) || a.name.localeCompare(b.name));
+    const idx = list.findIndex(c => c.slug === slug);
+    const swapIdx = idx + (dir < 0 ? -1 : 1);
+    if (idx < 0 || swapIdx < 0 || swapIdx >= list.length) return;
+    const tmp = list[idx];
+    list[idx] = list[swapIdx];
+    list[swapIdx] = tmp;
+    list.forEach((c, i) => { c.sort_order = (i + 1) * 10; });
+    productCategories = list;
+    if (window.SupabaseManager && window.SupabaseManager.isConfigured() && navigator.onLine) {
+        await Promise.all([
+            window.SupabaseManager.upsertProductCategory(list[idx]),
+            window.SupabaseManager.upsertProductCategory(list[swapIdx])
+        ]);
+    }
+    _refreshCategoriesUI();
+}
+
+async function handleDeleteCategory(slug) {
+    if (currentRole !== 'admin') return;
+    const cat = (productCategories || []).find(c => c.slug === slug);
+    if (!cat) return;
+    const usedCount = (products || []).filter(p => (p.category || 'pastelitos') === slug).length;
+    if (usedCount > 0) {
+        window.UIManager.showToast(`⚠️ No puedes borrar "${cat.name}": ${usedCount} producto(s) la usan.`, 'fa-solid fa-triangle-exclamation');
+        return;
+    }
+    if (!confirm(`¿Eliminar la categoría "${cat.name}"?`)) return;
+    productCategories = productCategories.filter(c => c.slug !== slug);
+    if (window.SupabaseManager && window.SupabaseManager.isConfigured() && navigator.onLine) {
+        await window.SupabaseManager.deleteProductCategory(slug);
+    }
+    _refreshCategoriesUI();
+    window.UIManager.showToast(`🗑️ Categoría "${cat.name}" eliminada.`, 'fa-solid fa-trash');
+}

@@ -189,17 +189,49 @@ function forSale(products) {
  *   (different deployments of this same codebase carry different catalogs -- e.g. a
  *   location that doesn't sell "dulces" shouldn't show that pill at all).
  */
+const DEFAULT_CATALOG_CATEGORIES = [
+    { slug: 'pastelitos', name: 'Pastelitos', icon: '🥐', sort_order: 10, active: true },
+    { slug: 'empanadas', name: 'Empanadas', icon: '🥟', sort_order: 20, active: true },
+    { slug: 'minis', name: 'Minis', icon: '🥐', sort_order: 30, active: true },
+    { slug: 'bebidas', name: 'Bebidas', icon: '🥤', sort_order: 40, active: true },
+    { slug: 'dulces', name: 'Dulces', icon: '🍬', sort_order: 50, active: true }
+];
+
+function getCatalogCategories() {
+    const src = (typeof window !== 'undefined' && Array.isArray(window.productCategories) && window.productCategories.length > 0)
+        ? window.productCategories
+        : DEFAULT_CATALOG_CATEGORIES;
+    return src
+        .filter(c => c && c.slug && c.name && c.active !== false)
+        .slice()
+        .sort((a, b) => (Number(a.sort_order) || 50) - (Number(b.sort_order) || 50) || String(a.name).localeCompare(String(b.name)));
+}
+
+function syncCategorySelects(categories) {
+    const list = (Array.isArray(categories) && categories.length > 0) ? categories : getCatalogCategories();
+    const fill = (id, prefixOptions = [], suffixOptions = []) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = [
+            ...prefixOptions.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`),
+            ...list.map(c => `<option value="${escapeHtml(c.slug)}">${escapeHtml(c.name)}</option>`),
+            ...suffixOptions.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`)
+        ].join('');
+        if (prev && Array.from(el.options).some(o => o.value === prev)) {
+            el.value = prev;
+        }
+    };
+    fill('new-category');
+    fill('edit-prod-category');
+    fill('settings-products-cat', [{ value: '', label: 'Todas' }], [{ value: '__ocultos', label: '🙈 Ocultos' }]);
+}
+
 function renderCategoryFilterBar(activeCategory, onCategoryChange, products) {
     const container = document.getElementById('category-filter-container');
     if (!container) return;
 
-    const allCategories = [
-        { id: 'pastelitos', name: 'Pastelitos' },
-        { id: 'empanadas', name: 'Empanadas' },
-        { id: 'minis', name: 'Minis' },
-        { id: 'bebidas', name: 'Bebidas' },
-        { id: 'dulces', name: 'Dulces' }
-    ];
+    const allCategories = getCatalogCategories().map(c => ({ id: c.slug, name: c.name }));
     // Solo las categorías con algo que la caja vende: una categoría oculta
     // (Combos.HIDDEN) sigue con su pestaña si tiene productos en keepInPos
     // (Dulces: cajas y Porción de Tres Leches).

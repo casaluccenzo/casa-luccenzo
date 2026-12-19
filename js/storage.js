@@ -652,7 +652,63 @@ function saveUsers(users) {
 }
 
 // Expose to window namespace
+const CATEGORIES_KEY = 'casa_lucenzo_categories';
+const DEFAULT_CATEGORIES = [
+    { slug: 'pastelitos', name: 'Pastelitos', icon: '🥐', sort_order: 10, active: true },
+    { slug: 'empanadas', name: 'Empanadas', icon: '🥟', sort_order: 20, active: true },
+    { slug: 'minis', name: 'Minis', icon: '🥐', sort_order: 30, active: true },
+    { slug: 'bebidas', name: 'Bebidas', icon: '🥤', sort_order: 40, active: true },
+    { slug: 'dulces', name: 'Dulces', icon: '🍬', sort_order: 50, active: true }
+];
+
+function slugifyCategory(name) {
+    return String(name || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(0, 40);
+}
+
+function loadCategories() {
+    try {
+        const raw = localStorage.getItem(CATEGORIES_KEY);
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+                return parsed
+                    .filter(c => c && c.slug && c.name)
+                    .sort((a, b) => (Number(a.sort_order) || 50) - (Number(b.sort_order) || 50) || String(a.name).localeCompare(String(b.name)));
+            }
+        }
+    } catch (e) {}
+    return DEFAULT_CATEGORIES.map(c => ({ ...c }));
+}
+
+function saveCategories(list) {
+    try {
+        const clean = (Array.isArray(list) ? list : [])
+            .filter(c => c && c.slug && c.name)
+            .map(c => ({
+                slug: String(c.slug).trim().toLowerCase(),
+                name: String(c.name).trim(),
+                icon: String(c.icon || '📦').trim() || '📦',
+                sort_order: Number.isFinite(Number(c.sort_order)) ? Number(c.sort_order) : 50,
+                active: c.active !== false
+            }))
+            .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+        localStorage.setItem(CATEGORIES_KEY, JSON.stringify(clean));
+    } catch (e) {
+        console.error('Failed to save categories', e);
+    }
+}
+
 window.StorageManager = {
+    DEFAULT_CATEGORIES,
+    slugifyCategory,
+    loadCategories,
+    saveCategories,
     DEFAULT_PRODUCTS,
     DEFAULT_INGREDIENTS,
     DEFAULT_USERS,

@@ -274,6 +274,23 @@ async function loadAllDataFromSupabase() {
         ingredients = window.StorageManager.loadIngredients();
     }
 
+    // Categorías editables (migración 077)
+    if (window.SupabaseManager && typeof window.SupabaseManager.fetchProductCategories === 'function') {
+        const supCats = await window.SupabaseManager.fetchProductCategories().catch(() => null);
+        if (Array.isArray(supCats) && supCats.length > 0) {
+            productCategories = supCats;
+            window.StorageManager.saveCategories(productCategories);
+        } else {
+            productCategories = window.StorageManager.loadCategories();
+        }
+    } else {
+        productCategories = window.StorageManager.loadCategories();
+    }
+    window.productCategories = productCategories;
+    if (window.UIManager && typeof window.UIManager.syncCategorySelects === 'function') {
+        window.UIManager.syncCategorySelects(productCategories);
+    }
+
     // Refresco general (al abrir, cada 3 min, al volver a la app): puede reusar
     // la semana de ventas del Resumen si se bajó hace < 60 s y no cambió nada.
     renderAllViews({ statsMaxAgeMs: 60 * 1000 });
@@ -290,6 +307,11 @@ function loadAllDataFromLocalStorage() {
     debts = window.StorageManager.loadDebts();
     replenishments = window.StorageManager.loadReplenishments();
     ingredients = window.StorageManager.loadIngredients();
+    productCategories = window.StorageManager.loadCategories ? window.StorageManager.loadCategories() : [];
+    window.productCategories = productCategories;
+    if (window.UIManager && typeof window.UIManager.syncCategorySelects === 'function') {
+        window.UIManager.syncCategorySelects(productCategories);
+    }
     
     const bcvPrefs = window.StorageManager.loadBcvPreferences();
     bcvRate = bcvPrefs.bcvRate || 732.48;

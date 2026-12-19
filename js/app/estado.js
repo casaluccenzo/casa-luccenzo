@@ -11,6 +11,7 @@
 // Fixed-Bs promo and combos (js/combos.js, loaded before this file; required in tests).
 const Combos = (typeof window !== 'undefined' && window.Combos) || (typeof require === 'function' ? require('./combos') : null);
 let products = [];
+let productCategories = [];
 let salesLog = [];
 let expenses = [];
 let debts = [];

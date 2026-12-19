@@ -39,12 +39,13 @@ async function checkSupabaseStatus(supabaseUrl, serviceKey) {
     const range = col => `${col}=gte.${encodeURIComponent(from)}&${col}=lt.${encodeURIComponent(to)}`;
 
     try {
-        const [products, ingredients, todaySales, todayInvoices, priceAlerts] = await Promise.all([
+        const [products, ingredients, todaySales, todayInvoices, priceAlerts, todayOrders] = await Promise.all([
             db.rawGet('products?select=id,name,category,stock,cost,cost_usd,hidden&order=stock.asc'),
             db.rawGet('ingredients?select=id,name,stock,unit,count_pending&order=name.asc'),
             db.rawGetAll(`sales?select=price,voided_at&${range('timestamp')}&voided_at=is.null`),
             db.rawGet(`invoices?select=number,status,total_usd&${range('issued_at')}`),
-            db.rawGet('sale_price_alerts?select=id&limit=50')
+            db.rawGet('sale_price_alerts?select=id&limit=50'),
+            db.rawGetAll(`orders?select=id,status,total_usd&${range('sale_timestamp')}&status=neq.voided`).catch(() => [])
         ]);
 
         const latencyMs = Date.now() - start;
@@ -73,6 +74,10 @@ async function checkSupabaseStatus(supabaseUrl, serviceKey) {
 
         const salesArr = Array.isArray(todaySales) ? todaySales : [];
         const todaySalesUsd = salesArr.reduce((sum, s) => sum + (Number(s.price) || 0), 0);
+        const ordersArr = Array.isArray(todayOrders) ? todayOrders : [];
+        const todayOrdersCount = ordersArr.length;
+        const todayOrdersUsd = ordersArr.reduce((sum, o) => sum + (Number(o.total_usd) || 0), 0);
+        const todayAvgTicketUsd = todayOrdersCount > 0 ? Math.round((todayOrdersUsd / todayOrdersCount) * 100) / 100 : 0;
         const invoicesArr = Array.isArray(todayInvoices) ? todayInvoices : [];
         const activeInvoicesToday = invoicesArr.filter(i => i.status !== 'anulada').length;
 
@@ -83,6 +88,8 @@ async function checkSupabaseStatus(supabaseUrl, serviceKey) {
             todayDate: today,
             todaySalesCount: salesArr.length,
             todaySalesUsd: Math.round(todaySalesUsd * 100) / 100,
+            todayOrdersCount,
+            todayAvgTicketUsd,
             todayInvoicesCount: activeInvoicesToday,
             priceAlertsCount: Array.isArray(priceAlerts) ? priceAlerts.length : 0,
             negativeStockCount: negativeStock.length,

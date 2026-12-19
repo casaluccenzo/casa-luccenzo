@@ -1358,18 +1358,27 @@ async function fetchInvoicesSince(sinceIso) {
  * (js/clientes-frecuentes.js): las facturas con cédula real y las cuentas cuyo
  * nombre lleva "[Nombre - V-123]". Solo lectura. null si no se pudo consultar.
  */
-async function fetchOrders(fromIso = null, toIso = null) {
+async function fetchOrders(fromIso = null, toIso = null, limit = null) {
     if (!client) return [];
     try {
-        const rows = await fetchAllPages(offset => {
+        const buildQuery = (from, to) => {
             let query = client.from('orders')
                 .select('*')
                 .order('sale_timestamp', { ascending: false })
                 .order('id', { ascending: true });
             if (fromIso) query = query.gte('sale_timestamp', fromIso);
             if (toIso) query = query.lt('sale_timestamp', toIso);
-            return query.range(offset, offset + POSTGREST_PAGE_SIZE - 1);
-        });
+            return query.range(from, to);
+        };
+        const maxRows = Number(limit);
+        let rows;
+        if (maxRows > 0) {
+            const { data, error } = await buildQuery(0, maxRows - 1);
+            if (error) throw error;
+            rows = data || [];
+        } else {
+            rows = await fetchAllPages(offset => buildQuery(offset, offset + POSTGREST_PAGE_SIZE - 1));
+        }
         return rows.map(o => ({
             ...o,
             subtotal_usd: toNum(o.subtotal_usd),

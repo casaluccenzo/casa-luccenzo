@@ -422,8 +422,9 @@ const ANALYTICS_CATEGORY_LABELS = {
  * @param {Array} products Product catalog (for names/categories/max stock)
  * @param {number} targetWeekday Day (0=Domingo..6=Sábado) to build the prep recommendation for
  * @param {string} targetLabel Human label for that day, e.g. "Hoy" or "Mañana"
+ * @param {Object} [opts] { ordersSummary, recentOrders } desde public.orders
  */
-function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = new Date().getDay(), targetLabel = 'Hoy') {
+function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = new Date().getDay(), targetLabel = 'Hoy', opts = {}) {
     const container = document.getElementById('admin-analytics-container');
     if (!container) return;
 
@@ -434,6 +435,10 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
     }
 
     const resumen = AM.indicadoresDireccion(salesHistory);
+    const ticketStats = typeof AM.normalizeOrdersSummary === 'function'
+        ? AM.normalizeOrdersSummary(opts && opts.ordersSummary, salesHistory)
+        : null;
+    const recentOrders = Array.isArray(opts && opts.recentOrders) ? opts.recentOrders.slice(0, 40) : [];
     const lealtad = AM.fidelizacion(salesHistory);
     const avisos = AM.alertasOperacion(resumen, products);
     const dailyTotals = AM.aggregateSalesByDay(salesHistory);
@@ -540,6 +545,96 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
         </div>
     `).join('') : `<div style="font-size: 11px; color: var(--color-text-muted); text-align: center; padding: 1rem 0;">Sin historial suficiente para ese día todavía.</div>`;
 
+    const hasTickets = Boolean(ticketStats && ticketStats.orders_count > 0);
+    const ticketKpiLabel = hasTickets ? 'Ticket promedio' : 'Cuenta promedio';
+    const ticketKpiVal = hasTickets ? ticketStats.avg_ticket_usd : resumen.ticket;
+    const ticketKpiSub = hasTickets
+        ? `${ticketStats.paid_count} pagados`
+            + (ticketStats.open_count > 0 ? ` · ${ticketStats.open_count} abiertas` : '')
+            + (ticketStats.voided_count > 0 ? ` · ${ticketStats.voided_count} anulados` : '')
+            + (ticketStats.avg_ticket_bs > 0 ? ` · Bs ${Math.round(ticketStats.avg_ticket_bs).toLocaleString('es-VE')}` : '')
+        : `${resumen.cuentas} cuentas agrupadas por fecha y hora exactas`;
+
+    const pmRows = (ticketStats && Array.isArray(ticketStats.by_payment_method)) ? ticketStats.by_payment_method : [];
+    const pmTotalUsd = pmRows.reduce((sum, m) => sum + (Number(m.total_usd) || 0), 0);
+    const pmHtml = pmRows.length > 0 ? pmRows.map(m => {
+        const known = typeof PAYMENT_METHOD_ROWS !== 'undefined'
+            ? PAYMENT_METHOD_ROWS.find(r => r.key === m.method)
+            : null;
+        let icon = '•';
+        let cssClass = 'fill-other';
+        if (known) {
+            icon = known.icon;
+            cssClass = known.cssClass;
+        } else if (m.method === 'Sin cobrar') {
+            icon = '⏳';
+            cssClass = 'fill-open';
+        } else if (m.method === 'Deuda / Crédito') {
+            icon = '🤝';
+            cssClass = 'fill-other';
+        }
+        const totalUsd = Number(m.total_usd) || 0;
+        const ordersCount = Number(m.orders_count) || 0;
+        const pct = pmTotalUsd > 0 ? (totalUsd / pmTotalUsd) * 100 : 0;
+        const avgMethod = ordersCount > 0 ? totalUsd / ordersCount : 0;
+        return `
+            <div>
+                <div class="progress-widget-row">
+                    <span class="progress-widget-label">${icon} ${escapeHtml(m.method)} (${ordersCount} tkt)</span>
+                    <span class="progress-widget-value">$${totalUsd.toFixed(2)} (${pct.toFixed(0)}%) · prom. $${avgMethod.toFixed(2)}</span>
+                </div>
+                <div class="progress-widget-bar-bg">
+                    <div class="progress-widget-bar-fill ${cssClass}" style="width: ${pct}%;"></div>
+                </div>
+            </div>
+        `;
+    }).join('') : `<div style="font-size: 11px; color: var(--color-text-muted); text-align: center; padding: 1rem 0;">Sin tickets registrados en este rango.</div>`;
+
+    const orderStatusMeta = status => {
+        if (status === 'paid') return { label: 'Pagado', color: '#34D399' };
+        if (status === 'voided') return { label: 'Anulado', color: '#F87171' };
+        return { label: 'Abierta', color: '#FBBF24' };
+    };
+    const recentOrdersHtml = recentOrders.length > 0 ? `
+        <details class="rent-note" style="margin-top: 0.75rem;">
+            <summary style="cursor: pointer; font-weight: 800; color: var(--color-gold);">🧾 Últimos ${recentOrders.length} tickets del período</summary>
+            <div style="overflow-x: auto; margin-top: 0.5rem;">
+                <table class="rent-table">
+                    <thead>
+                        <tr>
+                            <th style="text-align: left;">Fecha / Hora</th>
+                            <th style="text-align: left;">Estado</th>
+                            <th style="text-align: left;">Método</th>
+                            <th>Ítems</th>
+                            <th>Total $</th>
+                            <th class="hide-sm">Total Bs</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${recentOrders.map(o => {
+                            const st = orderStatusMeta(o.status);
+                            const when = o.sale_timestamp
+                                ? new Date(o.sale_timestamp).toLocaleString('es-VE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Caracas' })
+                                : '—';
+                            const method = o.payment_method || (o.status === 'paid' ? 'Sin método' : 'Sin cobrar');
+                            const totalBs = Number(o.total_bs) || 0;
+                            return `
+                                <tr>
+                                    <td style="text-align: left; white-space: nowrap;">${escapeHtml(when)}</td>
+                                    <td style="text-align: left; color: ${st.color}; font-weight: 700;">${st.label}</td>
+                                    <td style="text-align: left;">${escapeHtml(method)}</td>
+                                    <td style="text-align: right;">${Number(o.items_count) || 0}</td>
+                                    <td style="text-align: right; font-weight: 700;">$${Number(o.total_usd || 0).toFixed(2)}</td>
+                                    <td class="hide-sm" style="text-align: right;">${totalBs > 0 ? 'Bs ' + Math.round(totalBs).toLocaleString('es-VE') : '—'}</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    ` : '';
+
     container.innerHTML = `
         <h3>Resumen del período</h3>
         <section class="rent-note">
@@ -552,7 +647,7 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
         </section>
         <div class="rent-kpis">
           <div class="rent-kpi"><div class="rent-kpi-label">Ventas de productos</div><strong>$${resumen.ventas.toFixed(2)}</strong><div class="rent-kpi-sub">Sin abonos ni envíos</div></div>
-          <div class="rent-kpi"><div class="rent-kpi-label">Cuenta promedio</div><strong>$${resumen.ticket.toFixed(2)}</strong><div class="rent-kpi-sub">${resumen.cuentas} cuentas agrupadas por fecha y hora exactas</div></div>
+          <div class="rent-kpi"><div class="rent-kpi-label">${ticketKpiLabel}</div><strong>$${ticketKpiVal.toFixed(2)}</strong><div class="rent-kpi-sub">${escapeHtml(ticketKpiSub)}</div></div>
           <div class="rent-kpi"><div class="rent-kpi-label">Mayor actividad</div><strong>${resumen.pico == null ? '—' : resumen.pico + ':00 h'}</strong><div class="rent-kpi-sub">Por cuentas · Caracas</div></div>
           <div class="rent-kpi"><div class="rent-kpi-label">Resultado bruto parcial</div><strong>$${resumen.bruto.toFixed(2)}</strong><div class="rent-kpi-sub">Solo con costo y tasa históricos</div></div>
         </div>
@@ -573,6 +668,10 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
                 ${weekdayHtml}
             </div>
             <div style="background: rgba(10, 20, 38, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 1rem;">
+                <div style="font-size: 10px; font-weight: 900; color: var(--color-gold); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem;">💳 Métodos de pago (por tickets)</div>
+                ${pmHtml}
+            </div>
+            <div style="background: rgba(10, 20, 38, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 1rem;">
                 <div style="font-size: 10px; font-weight: 900; color: var(--color-gold); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem;">🏆 Sabores más vendidos</div>
                 ${rankingHtml}
             </div>
@@ -584,10 +683,11 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
                 ${insumos.length ? '<details><summary>Insumos estimados para los faltantes</summary><p>Solo incluye recetas disponibles. No descuenta inventario.</p>' + insumos.map(i => '<div>' + escapeHtml(i.name) + ' · ' + i.amount + ' ' + i.unit + '</div>').join('') + '</details>' : ''}
             </div>
         </div>
+        ${recentOrdersHtml}
     `;
     const boton = container.querySelector('#resumen-gerencia-ia');
     const informe = container.querySelector('#informe-gerencia');
-    boton.onclick = async () => {
+    if (boton && informe) boton.onclick = async () => {
         boton.disabled = true;
         informe.textContent = 'Preparando informe…';
         try {
@@ -597,6 +697,10 @@ function renderSalesAnalytics(salesHistory = [], products = [], targetWeekday = 
                 faltanCostosOTasaUsd: +resumen.pendientes.toFixed(2), bajoCosto: resumen.negativas,
                 horaPicoCaracas: resumen.pico, productosNegativos: products.filter(p => !p.hidden && p.stock < 0).length,
                 clientesIdentificados: lealtad.identificados, recurrentes: lealtad.recurrentes };
+            if (hasTickets) {
+                indicadores.ticketPromedioUsd = +ticketStats.avg_ticket_usd.toFixed(2);
+                indicadores.ticketsPagados = ticketStats.paid_count;
+            }
             const res = await fetch('/api/gemini', {
                 method: 'POST', signal: window.AbortSignal.timeout(20000),
                 headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + sesion.access_token },

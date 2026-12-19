@@ -167,3 +167,22 @@ Promise.all([renderPdf(rep), renderPdf(day), renderPdf(amOnly), renderPdf(withDe
     assert.strictEqual(Combos.isIvaExemptSale({ productId: 'malta' }), false);
     assert.strictEqual(Combos.ivaExemptUsdOf([{ productId: 'papelon_con_limon', price: 1.5, quantity: 2 }, { productId: 'malta', price: 1, quantity: 1 }]), 3);
 }
+
+// Columna dedicada sales.payment_method (migración 072): retrocompatible sin sufijo en name.
+{
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const withCol = buildReport({
+        date: '2026-12-19', bcvRate: R, productCategories: { pollo: 'pastelitos' },
+        sales: [{ product_id: 'pollo', name: 'Pollo [Pedro]', price: P, timestamp: '2026-12-19T14:00:00.000Z', bcv_rate: R, payment_method: 'Pago Móvil' }]
+    });
+    assert.strictEqual(withCol.accounts[0].paid, true, 'payment_method explícito debe marcar la cuenta pagada');
+    assert.strictEqual(withCol.accounts[0].method, 'Pago Móvil', 'payment_method explícito debe usarse sin depender de sales.name');
+
+    const mig072 = fs.readFileSync(path.join(__dirname, '..', 'supabase/migrations/072_sales_payment_method.sql'), 'utf8');
+    assert.ok(mig072.includes('DROP CONSTRAINT IF EXISTS sales_payment_method_check'), '072 debe quitar el CHECK heredado');
+    assert.ok(mig072.includes('EXCEPTION WHEN OTHERS'), '072 debe atrapar errores en el trigger para nunca rechazar ventas');
+    assert.ok(mig072.includes("SET search_path = ''"), '072 debe fijar search_path vacío');
+    assert.ok(mig072.includes('trg_sales_sync_payment_method'), '072 debe crear trg_sales_sync_payment_method');
+    assert.ok(mig072.includes('idx_sales_location_payment_method'), '072 debe crear idx_sales_location_payment_method');
+}

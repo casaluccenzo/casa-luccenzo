@@ -1,3 +1,4 @@
+// @ts-check
 // Exportación de reportes a PDF (cierre, por hora, analítica, P&L).
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el

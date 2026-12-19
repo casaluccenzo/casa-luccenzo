@@ -1,3 +1,4 @@
+// @ts-check
 // Resumen: KPIs, estadísticas, actividad reciente y conversión rápida.
 //
 // Antes formaba parte de js/ui.js. Script clásico (no módulo ES): comparte el
@@ -416,7 +417,7 @@ function getRecentActivityIcon(action) {
 // hora exacta con segundos ya vive en la tabla completa de "Registros".
 function formatRecentActivityTime(date) {
     const now = new Date();
-    const diffMs = now - date;
+    const diffMs = now.getTime() - new Date(date).getTime();
     const diffMin = Math.floor(diffMs / 60000);
 
     if (diffMin < 1) return 'Justo ahora';

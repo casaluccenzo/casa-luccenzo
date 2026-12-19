@@ -1,12 +1,12 @@
 {
   "name": "casa-lucenzo",
-  "version": "1.0.119",
+  "version": "1.0.120",
   "description": "Sistema de gestión de inventario y caja para Casa Lucenzo.",
   "main": "index.html",
   "scripts": {
     "dev": "node scripts/devserver.js",
     "build": "node scripts/build.js",
-    "test": "node tests/intl-cache.test.js && node tests/script-order.test.js && node tests/unit.test.js && node tests/sale-price-rules.test.js && node tests/build.test.js && node tests/day-report.test.js && node tests/delivery-note.test.js && node tests/pending-sales.test.js && node tests/offline-mutations.test.js && node tests/customers-directory.test.js && node tests/orders-tickets.test.js && node tests/quick-menu-eur.test.js && node tests/server-clock.test.js && node tests/payment-methods.test.js && node tests/day-close-offline.test.js && node tests/sale-tiles.test.js && node tests/control-operativo.test.js && node tests/v103-rescue.test.js && node tests/system-status.test.js && node tests/security-audit-fixes.test.js",
+    "test": "node tests/intl-cache.test.js && node tests/script-order.test.js && node tests/unit.test.js && node tests/sale-price-rules.test.js && node tests/build.test.js && node tests/day-report.test.js && node tests/delivery-note.test.js && node tests/pending-sales.test.js && node tests/offline-mutations.test.js && node tests/customers-directory.test.js && node tests/orders-tickets.test.js && node tests/quick-menu-eur.test.js && node tests/product-catalog-fields.test.js && node tests/server-clock.test.js && node tests/payment-methods.test.js && node tests/day-close-offline.test.js && node tests/sale-tiles.test.js && node tests/control-operativo.test.js && node tests/v103-rescue.test.js && node tests/system-status.test.js && node tests/security-audit-fixes.test.js",
     "lint": "eslint .",
     "generate:qr": "node scripts/generate-qr.js",
     "version": "node scripts/sync-desktop-version.js && git add desktop/package.json",

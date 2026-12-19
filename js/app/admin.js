@@ -593,9 +593,19 @@ function initAdminDashboardListeners() {
             const maxValRaw = parseInt(document.getElementById('edit-prod-max').value);
             const maxVal = isNaN(maxValRaw) ? 0 : Math.max(0, maxValRaw);
             const minVal = parseInt(document.getElementById('edit-prod-min').value) || 0;
+            const skuEl = document.getElementById('edit-prod-sku');
+            const newSku = skuEl && skuEl.value.trim() ? skuEl.value.trim() : null;
+            const taxExemptEl = document.getElementById('edit-prod-tax-exempt');
+            const newTaxExempt = !!(taxExemptEl && taxExemptEl.checked);
+            const imgUrlEl = document.getElementById('edit-prod-image-url');
+            const newImageUrl = imgUrlEl ? sanitizeLocalProductImageUrl(imgUrlEl.value) : (product.image_url || null);
 
             if (!newName) {
                 alert("El nombre no puede estar vacío.");
+                return;
+            }
+            if (newSku && products.some(p => p.id !== product.id && p.sku && p.sku.trim().toLowerCase() === newSku.toLowerCase())) {
+                alert(`El SKU "${newSku}" ya está asignado a otro producto.`);
                 return;
             }
 
@@ -611,6 +621,9 @@ function initAdminDashboardListeners() {
             product.price_bs = newPriceBs > 0 ? newPriceBs : null;
             product.category = newCategory;
             product.min = minVal;
+            product.sku = newSku;
+            product.tax_exempt = newTaxExempt;
+            product.image_url = newImageUrl;
 
             // Typing a higher stock here is how the day's batch gets loaded, so
             // it has to move the baseline exactly like any other load -- this
@@ -643,6 +656,56 @@ function initAdminDashboardListeners() {
             window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
             window.UIManager.showToast("✏️ Producto editado correctamente.", "fa-solid fa-pen-to-square");
             logActivity("Producto Editado", `Editado: ${product.name} (Stock: ${stockVal}, Max: ${maxVal}, Precio: $${newPrice.toFixed(2)}${product.price_bs ? `, Precio fijo: Bs.${product.price_bs.toFixed(2)}` : ''}, Costo: Bs.${newCost.toFixed(2)}, Cat: ${newCategory})`);
+        });
+    }
+
+    // Foto del producto (subida a Supabase Storage product-images + preview en vivo)
+    const btnUploadPhoto = document.getElementById('btn-edit-prod-upload-photo');
+    const photoFileInput = document.getElementById('edit-prod-photo-file');
+    const btnClearPhoto = document.getElementById('btn-edit-prod-clear-photo');
+    const photoUrlInput = document.getElementById('edit-prod-image-url');
+    if (btnUploadPhoto && photoFileInput) {
+        btnUploadPhoto.addEventListener('click', () => {
+            photoFileInput.value = '';
+            photoFileInput.click();
+        });
+        photoFileInput.addEventListener('change', async () => {
+            const file = photoFileInput.files && photoFileInput.files[0];
+            if (!file) return;
+            const prodId = document.getElementById('edit-prod-id')?.value || 'producto';
+            if (!window.SupabaseManager?.isConfigured?.() || !navigator.onLine) {
+                window.UIManager.showToast('⚠️ Necesitas conexión para subir fotos.', 'fa-solid fa-wifi');
+                return;
+            }
+            const status = document.getElementById('edit-prod-image-status');
+            if (status) status.textContent = 'Subiendo foto…';
+            btnUploadPhoto.disabled = true;
+            try {
+                const compressed = await compressProductImage(file);
+                const result = await window.SupabaseManager.uploadProductImage(prodId, compressed);
+                if (!result || !result.ok) {
+                    const msg = result?.error?.message || 'No se pudo subir la imagen.';
+                    window.UIManager.showToast(`⚠️ ${msg}`, 'fa-solid fa-triangle-exclamation');
+                    if (status) status.textContent = msg;
+                    return;
+                }
+                if (photoUrlInput) photoUrlInput.value = result.url;
+                renderEditProductImagePreview(result.url);
+                window.UIManager.showToast('📸 Foto subida. Pulsa "Guardar Cambios" para aplicarla.', 'fa-solid fa-image');
+            } finally {
+                btnUploadPhoto.disabled = false;
+            }
+        });
+    }
+    if (btnClearPhoto) {
+        btnClearPhoto.addEventListener('click', () => {
+            if (photoUrlInput) photoUrlInput.value = '';
+            renderEditProductImagePreview('');
+        });
+    }
+    if (photoUrlInput) {
+        photoUrlInput.addEventListener('input', () => {
+            renderEditProductImagePreview(photoUrlInput.value);
         });
     }
 

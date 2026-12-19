@@ -1622,6 +1622,41 @@ Puedo ayudarte a revisar ventas, verificar stock, agregar gastos o modificar pre
                         </div>
                     </div>
 
+                    <div class="form-field">
+                        <label class="form-label with-icon">
+                            <i class="fa-solid fa-barcode" style="color: #93C5FD;"></i> SKU / CÓDIGO DE BARRAS (opcional)
+                        </label>
+                        <input type="text" id="edit-prod-sku" maxlength="64" placeholder="Ej: PAS-MEC-01 o código de barras" class="form-input" style="height: 38px; font-size: 0.85rem; background: var(--v-0-0-0-3, rgba(0, 0, 0, 0.3)); border: 1px solid rgba(255,255,255,0.15); border-radius: var(--radius-md); color: var(--color-white); padding: 0 0.75rem;">
+                    </div>
+
+                    <label class="form-field" style="display: flex; align-items: flex-start; gap: 0.55rem; cursor: pointer; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: var(--radius-md); padding: 0.6rem 0.75rem;">
+                        <input type="checkbox" id="edit-prod-tax-exempt" style="margin-top: 0.15rem; width: 16px; height: 16px; accent-color: var(--color-gold);">
+                        <span style="display: flex; flex-direction: column; gap: 2px;">
+                            <strong style="font-size: 0.78rem; color: var(--color-white);">Exento de IVA (0%)</strong>
+                            <span class="field-hint">Si está marcado, este ítem no calcula IVA 16% en carrito ni factura.</span>
+                        </span>
+                    </label>
+
+                    <div class="form-field">
+                        <label class="form-label with-icon">
+                            <i class="fa-solid fa-image" style="color: var(--color-gold);"></i> FOTO DEL PRODUCTO (opcional)
+                        </label>
+                        <div class="edit-prod-photo-row">
+                            <img id="edit-prod-image-preview" class="edit-prod-photo-preview hidden" alt="Vista previa">
+                            <div style="display: flex; flex-wrap: wrap; gap: 0.45rem; flex: 1; min-width: 0;">
+                                <input type="file" id="edit-prod-photo-file" accept="image/jpeg,image/png,image/webp" class="hidden">
+                                <button type="button" id="btn-edit-prod-upload-photo" class="btn-action-small" style="min-height: 34px;">
+                                    <i class="fa-solid fa-upload"></i> Subir foto
+                                </button>
+                                <button type="button" id="btn-edit-prod-clear-photo" class="btn-action-small" style="min-height: 34px; opacity: 0.85;">
+                                    <i class="fa-solid fa-xmark"></i> Quitar
+                                </button>
+                                <span id="edit-prod-image-status" class="field-hint" style="width: 100%;"></span>
+                            </div>
+                        </div>
+                        <input type="text" id="edit-prod-image-url" placeholder="https://... o /img/... (opcional)" class="form-input" style="margin-top: 0.45rem; height: 36px; font-size: 0.8rem; background: var(--v-0-0-0-3, rgba(0, 0, 0, 0.3)); border: 1px solid rgba(255,255,255,0.15); border-radius: var(--radius-md); color: var(--color-white); padding: 0 0.75rem;">
+                    </div>
+
                     <!-- Color-Coded Metrics: Stock (Green), Max (Gold), Alert Min (Amber) with Stepper (-) and (+) buttons -->
                     <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.25rem;">
                         <!-- Stock Field (Green accent) -->

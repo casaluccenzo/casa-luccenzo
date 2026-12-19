@@ -312,10 +312,13 @@ function renderLocal(products, adjustStock, activeCategory = 'todos', searchQuer
             return cat === activeCategory;
         });
 
-    // Apply search filter
+    // Apply search filter (name or SKU / barcode)
     if (searchQuery.trim() !== '') {
         const query = searchQuery.toLowerCase().trim();
-        filteredProducts = filteredProducts.filter(p => window.Combos.matchesName(p.name, query));
+        filteredProducts = filteredProducts.filter(p =>
+            window.Combos.matchesName(p.name, query) ||
+            (p.sku && String(p.sku).toLowerCase().includes(query))
+        );
     }
 
     // Algunos productos van de primeros en su pestaña (ver Combos.POS_FIRST).
@@ -364,7 +367,11 @@ function renderLocal(products, adjustStock, activeCategory = 'todos', searchQuer
         const cartQty = cartItem ? cartItem.quantity : 0;
         const cartQtyDisplay = cartQty > 0 ? cartQty : '';
 
+        const safeThumb = (window.SupabaseManager && typeof window.SupabaseManager.sanitizeImageUrl === 'function')
+            ? window.SupabaseManager.sanitizeImageUrl(product.image_url)
+            : null;
         card.innerHTML = `
+            ${safeThumb ? `<img src="${escapeHtml(safeThumb)}" class="product-thumb" alt="" loading="lazy" onerror="this.remove()">` : ''}
             <div class="product-info">
                 <div class="product-header-row">
                     <h3 class="product-name" title="${escapeHtml(product.name)}">${escapeHtml(product.name)}</h3>

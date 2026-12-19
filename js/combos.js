@@ -248,11 +248,18 @@
         return (items || []).reduce((sum, it) => sum + (isExtraSale(it) ? (parseFloat(it.price) || 0) * (it.quantity || 1) : 0), 0);
     }
 
-    /** ¿Esta venta (o línea de cuenta) es de un producto fuera de IVA (papelón)? */
-    function isIvaExemptSale(sale) {
+    /** ¿Esta venta (o línea de cuenta) es de un producto fuera de IVA (tax_exempt o papelón)? */
+    function isIvaExemptSale(sale, catalog) {
         if (!sale || typeof sale !== 'object') return false;
+        if (sale.tax_exempt === true || sale.taxExempt === true) return true;
         const id = sale.productId || sale.product_id;
-        if (!id || !IVA_EXEMPT.productIds.includes(id)) return false;
+        if (!id) return false;
+        const list = Array.isArray(catalog) ? catalog : (Array.isArray(root.products) ? root.products : null);
+        if (list) {
+            const prod = list.find(p => p && p.id === id);
+            if (prod && prod.tax_exempt === true) return true;
+        }
+        if (!IVA_EXEMPT.productIds.includes(id)) return false;
         const ts = sale.timestamp ? new Date(sale.timestamp).getTime() : NaN;
         return isNaN(ts) || ts >= new Date(IVA_EXEMPT.since).getTime();
     }

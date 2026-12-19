@@ -296,6 +296,45 @@ async function fetchPedidosOnline() {
 
 // ================= DATA MUTATORS =================
 
+function sanitizeImageUrl(url) {
+    if (typeof url !== 'string') return null;
+    const trimmed = url.trim();
+    if (!trimmed || /\s/.test(trimmed)) return null;
+    for (let i = 0; i < trimmed.length; i++) {
+        const code = trimmed.charCodeAt(i);
+        if (code < 0x20 || code === 0x7f) return null;
+    }
+    if (trimmed.startsWith('/img/')) return trimmed;
+    if (/^https:\/\/[^/]+/i.test(trimmed)) return trimmed;
+    if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(trimmed)) return trimmed;
+    return null;
+}
+
+async function uploadProductImage(productId, file) {
+    if (!client) return { ok: false, error: new Error('Supabase no configurado.') };
+    if (!file) return { ok: false, error: new Error('Archivo de imagen inválido.') };
+    const safeId = String(productId || 'producto')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]/g, '_')
+        .slice(0, 60) || 'producto';
+    const mime = String(file.type || 'image/jpeg').toLowerCase();
+    const ext = mime.includes('png') ? 'png' : (mime.includes('webp') ? 'webp' : 'jpg');
+    const storagePath = `products/${safeId}-${Date.now()}.${ext}`;
+    try {
+        const { error: uploadErr } = await client.storage
+            .from('product-images')
+            .upload(storagePath, file, { upsert: true, contentType: mime });
+        if (uploadErr) return { ok: false, error: uploadErr };
+        const { data } = client.storage.from('product-images').getPublicUrl(storagePath);
+        const url = sanitizeImageUrl(data && data.publicUrl);
+        if (!url) return { ok: false, error: new Error('URL pública inválida.') };
+        return { ok: true, url };
+    } catch (e) {
+        console.error('Supabase uploadProductImage failed:', e);
+        return { ok: false, error: e };
+    }
+}
+
 async function upsertProduct(product) {
     const initialStock = (product.initial_stock !== undefined && product.initial_stock !== null) ? product.initial_stock : (product.stock || 0);
     if (!client) return;
@@ -314,9 +353,24 @@ async function upsertProduct(product) {
         updated_at: new Date().toISOString()
     };
     if ('cost_usd' in product) payload.cost_usd = product.cost_usd > 0 ? product.cost_usd : null;
+    if ('sku' in product) payload.sku = (typeof product.sku === 'string' && product.sku.trim()) ? product.sku.trim() : null;
+    if ('image_url' in product) payload.image_url = sanitizeImageUrl(product.image_url);
+    if ('tax_exempt' in product) payload.tax_exempt = product.tax_exempt === true;
     try {
         const { error } = await client.from('products').upsert(payload);
-        if (error) throw error;
+        if (error) {
+            const msg = String(error.message || '');
+            const missingCatalogCol = error.code === 'PGRST204' || error.code === '42703' || /\b(sku|image_url|tax_exempt)\b/i.test(msg);
+            if (missingCatalogCol && ('sku' in payload || 'image_url' in payload || 'tax_exempt' in payload)) {
+                delete payload.sku;
+                delete payload.image_url;
+                delete payload.tax_exempt;
+                const retry = await client.from('products').upsert(payload);
+                if (retry.error) throw retry.error;
+                return;
+            }
+            throw error;
+        }
     } catch (e) {
         console.error("Supabase upsertProduct failed:", e);
     }
@@ -2294,6 +2348,8 @@ window.SupabaseManager = {
     fetchIngredients,
     fetchPedidosOnline,
     updatePedidoStatus,
+    sanitizeImageUrl,
+    uploadProductImage,
     upsertProduct,
     resetPastelitoCapacity,
     deleteProduct,

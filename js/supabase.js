@@ -1358,9 +1358,26 @@ async function fetchInvoicesSince(sinceIso) {
  * (js/clientes-frecuentes.js): las facturas con cédula real y las cuentas cuyo
  * nombre lleva "[Nombre - V-123]". Solo lectura. null si no se pudo consultar.
  */
+async function fetchCustomerDirectory() {
+    if (!client) return null;
+    try {
+        const { data, error } = await client.rpc('cl_customer_directory');
+        if (error) throw error;
+        return Array.isArray(data) ? data : null;
+    } catch (err) {
+        console.warn('fetchCustomerDirectory fallback:', err && err.message ? err.message : err);
+        return null;
+    }
+}
+
 async function fetchKnownClients() {
     if (!client) return null;
     try {
+        // Vía rápida (migración 073): directorio pre-agregado en public.customers.
+        const dir = await fetchCustomerDirectory();
+        if (Array.isArray(dir) && dir.length > 0) {
+            return { customers: dir, invoices: [], sales: [] };
+        }
         const invoices = await fetchAllPages(offset => client.from('invoices')
             .select('client_name, client_rif, sale_timestamp')
             .neq('client_rif', 'V-00000000')
@@ -2268,6 +2285,7 @@ window.SupabaseManager = {
     fetchDeliveryNotes,
     markDeliveryNoteDelivered,
     voidDeliveryNote,
+    fetchCustomerDirectory,
     fetchKnownClients,
     subscribeToChanges,
     getSalesFilterTime: currentSalesExpensesFilterTime,

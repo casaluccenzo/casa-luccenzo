@@ -62,15 +62,42 @@
             if (!key) return;
             const ts = String(e.ts || '');
             let c = byKey.get(key);
-            if (!c) { c = { key, rif: prettyRif(e.rif), name: '', nameTs: '', visits: new Set(), lastTs: '' }; byKey.set(key, c); }
-            if (ts) c.visits.add(ts.slice(0, 19));
+            if (!c) {
+                c = {
+                    key, rif: prettyRif(e.rif), name: '', nameTs: '',
+                    visits: new Set(), explicitVisits: 0, lastTs: '',
+                    phone: '', email: '', address: '', customerId: null
+                };
+                byKey.set(key, c);
+            }
+            if (Number(e.visits) > 0) {
+                c.explicitVisits = Math.max(c.explicitVisits, Number(e.visits));
+            } else if (ts) {
+                c.visits.add(ts.slice(0, 19));
+            }
             if (ts > c.lastTs) c.lastTs = ts;
             const name = String(e.name || '').replace(/\s+/g, ' ').trim();
             if (name && !isGenericName(name) && (!c.name || ts >= c.nameTs)) { c.name = name; c.nameTs = ts; }
+            if (e.phone && !c.phone) c.phone = String(e.phone);
+            if (e.email && !c.email) c.email = String(e.email);
+            if (e.address && !c.address) c.address = String(e.address);
+            if (e.customerId && !c.customerId) c.customerId = e.customerId;
         });
         return [...byKey.values()]
             .filter(c => c.name)
-            .map(c => ({ name: c.name, rif: c.rif, visits: Math.max(1, c.visits.size), lastTs: c.lastTs }))
+            .map(c => {
+                const base = {
+                    name: c.name,
+                    rif: c.rif,
+                    visits: Math.max(1, c.explicitVisits, c.visits.size),
+                    lastTs: c.lastTs
+                };
+                if (c.phone) base.phone = c.phone;
+                if (c.email) base.email = c.email;
+                if (c.address) base.address = c.address;
+                if (c.customerId) base.customerId = c.customerId;
+                return base;
+            })
             .sort((a, b) => (b.visits - a.visits) || (b.lastTs > a.lastTs ? 1 : b.lastTs < a.lastTs ? -1 : 0));
     }
 
@@ -88,9 +115,22 @@
         }).slice(0, limit);
     }
 
-    /** Entradas a partir de facturas ({client_name, client_rif, sale_timestamp}) y ventas ({name, timestamp}). */
-    function entriesFrom(invoices, sales) {
+    /** Entradas a partir de facturas ({client_name, client_rif, sale_timestamp}), ventas ({name, timestamp}) y directorio `customers`. */
+    function entriesFrom(invoices, sales, customers) {
         const out = [];
+        (customers || []).forEach(c => {
+            if (!c) return;
+            out.push({
+                name: c.name,
+                rif: c.document || c.rif,
+                ts: c.last_ts || c.created_at || '',
+                visits: Number(c.visits) || 1,
+                phone: c.phone || '',
+                email: c.email || '',
+                address: c.address || '',
+                customerId: c.id || null
+            });
+        });
         (invoices || []).forEach(inv => out.push({ name: inv.client_name, rif: inv.client_rif, ts: inv.sale_timestamp }));
         (sales || []).forEach(s => {
             const c = parseSaleClient(s.name);
@@ -151,7 +191,7 @@
             remote = await sm.fetchKnownClients();
         }
         if (remote) {
-            const list = buildDirectory([...entriesFrom(remote.invoices, remote.sales), ...local]);
+            const list = buildDirectory([...entriesFrom(remote.invoices, remote.sales, remote.customers), ...local]);
             writeCache(list);
             return list;
         }

@@ -24,7 +24,7 @@ Regla: todo se prueba primero en el proyecto Supabase `casa-lucenzo-dev` antes d
 1. **Ventas por ticket.** `sales` guarda una fila por unidad vendida, sin cantidad, método de pago, cajero ni cliente.
    Agregar una tabla `orders` como cabecera (cliente, cajero, método de pago, descuento, total) y dejar `sales` como detalle con cantidad.
 2. **Columna `payment_method` dedicada en `sales`.** El registro de referencias y el cuadre en el cierre ya están implementados (`065`–`067`). La migración `072_sales_payment_method.sql` ya está aplicada en producción y dev, y cableada en caja, cola offline y reportes PDF.
-3. **Extender `customers` a `sales`/`invoices`.** Ya está enlazado a créditos (`debts.customer_id`, `068_customer_credit.sql`).
+3. **Tabla `customers` unificada.** Enlazada a créditos (`068_customer_credit.sql`), facturas y ventas (`073_customers_directory_and_links.sql`, aplicada en producción) con trigger automático en facturas y RPC rápida `cl_customer_directory()`.
 4. **Recetas por venta directa (opcional).** Hoy ya descuentan `ingredients` al despachar tanda desde Cocina (`062_despacho_receta.sql`). Evaluar si además hace falta descontar por venta individual en caja.
 5. **Ficha de producto:** ocultar/publicar y margen visible ya están implementados (`v1.0.101`); faltan SKU o código de barras, foto, impuesto (exento/IVA) por ítem y categorías como tabla.
 6. **Descuentos/promociones** con registro propio (quién, cuánto, cuándo).

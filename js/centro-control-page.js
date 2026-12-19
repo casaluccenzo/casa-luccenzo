@@ -1,3 +1,4 @@
+// @ts-check
 // Controlador de la vista independiente en pantalla completa del Centro de Control
 // (sistema/centro-control.html). Reutiliza la sesión Admin de Supabase del POS,
 // consulta /api/system-status con auto-refresco cada 60s e integra el chat IA.
@@ -14,10 +15,10 @@
     const authView = document.getElementById('cc-fs-auth-view');
     const dashView = document.getElementById('cc-fs-dashboard-view');
     const loginForm = document.getElementById('cc-fs-login-form');
-    const usernameInput = document.getElementById('cc-fs-username');
-    const passwordInput = document.getElementById('cc-fs-password');
+    const usernameInput = /** @type {HTMLInputElement | null} */ (document.getElementById('cc-fs-username'));
+    const passwordInput = /** @type {HTMLInputElement | null} */ (document.getElementById('cc-fs-password'));
     const authErrorEl = document.getElementById('cc-fs-auth-error');
-    const loginSubmitBtn = document.getElementById('cc-fs-login-submit');
+    const loginSubmitBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('cc-fs-login-submit'));
     const refreshBtn = document.getElementById('cc-fs-refresh-btn');
     const autoBtn = document.getElementById('cc-fs-auto-btn');
     const autoLabel = document.getElementById('cc-fs-auto-label');
@@ -31,8 +32,8 @@
     const aiCloseBtn = document.getElementById('cc-fs-ai-close');
     const aiMessages = document.getElementById('cc-fs-ai-messages');
     const aiForm = document.getElementById('cc-fs-ai-form');
-    const aiInput = document.getElementById('cc-fs-ai-input');
-    const aiSendBtn = document.getElementById('cc-fs-ai-send');
+    const aiInput = /** @type {HTMLInputElement | null} */ (document.getElementById('cc-fs-ai-input'));
+    const aiSendBtn = /** @type {HTMLButtonElement | null} */ (document.getElementById('cc-fs-ai-send'));
 
     function safeEscape(str) {
         if (typeof escapeHtml === 'function') return escapeHtml(str);

@@ -1,3 +1,4 @@
+// @ts-check
 // Supabase Integration & Offline Queue Sync Manager
 
 let client = null;
@@ -614,12 +615,13 @@ async function insertSale(sale) {
 // Reintenta las ventas pendientes de este equipo. Las que el usuario deshizo
 // mientras seguían pendientes (lápida en deleted_sales_uuids) se descartan
 // en vez de subirse. Devuelve { sent, remaining }.
+let _flushSalesRunning = null;
 async function flushPendingSales() {
     if (!client || !window.StorageManager || !window.StorageManager.loadPendingSales) {
         return { sent: 0, remaining: 0 };
     }
-    if (flushPendingSales._running) return flushPendingSales._running;
-    flushPendingSales._running = (async () => {
+    if (_flushSalesRunning) return _flushSalesRunning;
+    _flushSalesRunning = (async () => {
         const deleted = new Set(window.StorageManager.loadDeletedSalesUuids() || []);
         const pending = window.StorageManager.loadPendingSales();
         const undone = pending.filter(s => deleted.has(s.uuid)).map(s => s.uuid);
@@ -650,18 +652,19 @@ async function flushPendingSales() {
         return { sent: confirmed.length, remaining };
     })();
     try {
-        return await flushPendingSales._running;
+        return await _flushSalesRunning;
     } finally {
-        flushPendingSales._running = null;
+        _flushSalesRunning = null;
     }
 }
 
+let _flushMutationsRunning = null;
 async function flushPendingMutations() {
     if (!client || !window.StorageManager || !window.StorageManager.loadPendingMutations) {
         return { sent: 0, remaining: 0 };
     }
-    if (flushPendingMutations._running) return flushPendingMutations._running;
-    flushPendingMutations._running = (async () => {
+    if (_flushMutationsRunning) return _flushMutationsRunning;
+    _flushMutationsRunning = (async () => {
         const ops = window.StorageManager.loadPendingMutations();
         if (ops.length === 0) return { sent: 0, remaining: 0 };
 
@@ -711,9 +714,9 @@ async function flushPendingMutations() {
         return { sent: doneIds.length, remaining: ops.length - doneIds.length };
     })();
     try {
-        return await flushPendingMutations._running;
+        return await _flushMutationsRunning;
     } finally {
-        flushPendingMutations._running = null;
+        _flushMutationsRunning = null;
     }
 }
 
@@ -1603,7 +1606,7 @@ async function getUserProfile(userId) {
 /**
  * Sets a quick 4-digit PIN for the logged-in user via RPC (hashed on server)
  * @param {string} pin 4-digit PIN string
- * @returns {object} { success: boolean, error: object }
+ * @returns {Promise<object>} { success: boolean, error: object }
  */
 async function setQuickPin(pin) {
     if (!client) return { success: false, error: new Error("Supabase client no configurado.") };
@@ -1619,9 +1622,9 @@ async function setQuickPin(pin) {
 
 /**
  * Sets a quick 4-digit PIN for any user (Admin authority) via RPC
- * @param {string} targetUserId Target user UUID
+ * @param {string} targetUserIdOrUsername Target user UUID
  * @param {string} pin 4-digit PIN string
- * @returns {object} { success: boolean, error: object }
+ * @returns {Promise<object>} { success: boolean, error: object }
  */
 async function setUserPinByAdmin(targetUserIdOrUsername, pin) {
     if (!client || !targetUserIdOrUsername) return { success: false, error: new Error("Supabase client o usuario no especificado.") };
@@ -1675,7 +1678,7 @@ async function setUserPinByAdmin(targetUserIdOrUsername, pin) {
  * those columns would silently fail under RLS for any non-admin user.
  * @param {string} userId User UUID
  * @param {string} pin 4-digit PIN string
- * @returns {boolean} True if PIN is correct
+ * @returns {Promise<boolean>} True if PIN is correct
  */
 async function verifyQuickPin(userId, pin) {
     if (!userId || !pin) return false;
@@ -1974,7 +1977,7 @@ async function fetchPnlData(startISO, endISO) {
 /**
  * Fetch sales and expenses for a specific date range (single day)
  * @param {string} dateStr Date string in YYYY-MM-DD format
- * @returns {Object|null} { sales, expenses } for that day
+ * @returns {Promise<Object|null>} { sales, expenses } for that day
  */
 async function fetchDayReport(dateStr) {
     if (!client) return null;
@@ -2062,7 +2065,7 @@ async function fetchSavedDayReports(days = 30) {
 /**
  * Fetch list of unique days with sales activity in the last N days
  * @param {number} days Number of days to look back (default 30)
- * @returns {Array} Array of date strings with activity
+ * @returns {Promise<Array>} Array of date strings with activity
  */
 async function fetchReportDays(days = 30) {
     if (!client) return [];
@@ -2106,7 +2109,7 @@ async function fetchReportDays(days = 30) {
  *   to fetch the entire sales history with no date cutoff (used by the
  *   "Todo el historial" range, so weekday averages account for every week
  *   the business has been open, not just a recent window).
- * @returns {Array} Sale rows with productId normalized from product_id
+ * @returns {Promise<Array>} Sale rows with productId normalized from product_id
  */
 async function fetchSalesHistory(days) {
     if (!client) return [];
@@ -2138,7 +2141,7 @@ async function fetchSalesHistory(days) {
 
 /**
  * Fetch all active sessions
- * @returns {Array} List of session rows
+ * @returns {Promise<Array>} List of session rows
  */
 async function fetchActiveSessions() {
     if (!client) return [];
@@ -2157,7 +2160,7 @@ async function fetchActiveSessions() {
  * @param {string} deviceId Unique client identifier
  * @param {string} deviceName User Agent string
  * @param {string} role App role
- * @returns {boolean} Success state
+ * @returns {Promise<boolean>} Success state
  */
 async function registerSession(deviceId, deviceName, role) {
     if (!client) return false;
@@ -2266,7 +2269,7 @@ async function insertActivityLog(role, action, details, actorName) {
 
 /**
  * Fetches recent activity logs
- * @returns {Array} List of logs
+ * @returns {Promise<Array>} List of logs
  */
 async function fetchActivityLogs() {
     if (!client) {

@@ -31,6 +31,14 @@ interface Window {
     electronAPI?: any;
     __openAbout?: () => void;
     webkitAudioContext?: typeof AudioContext;
+    StorageManager?: any;
+    UIManager?: any;
+    supabase?: any;
+    updateSyncStatusUI?: () => void;
+    parseUTCTimestamp?: (ts: any) => Date;
+    stopSystemControlClock?: () => void;
+    renderSystemControlLoading?: (...args: any[]) => any;
+    renderSystemControlPanel?: (...args: any[]) => any;
 }
 
 declare function escapeHtml(str: any): string;

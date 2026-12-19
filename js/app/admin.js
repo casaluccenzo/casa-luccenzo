@@ -193,7 +193,19 @@ function initAdminDashboardListeners() {
     tabProductsBtn.addEventListener('click', () => {
         activateTab(tabProductsBtn, panelProducts);
         window.UIManager.renderSettingsProducts(products, editProductPrompt, deleteProduct);
+        if (window.UIManager.renderCategoriesManager) {
+            window.UIManager.renderCategoriesManager(productCategories, products, {
+                onRename: handleRenameCategory,
+                onMove: handleMoveCategory,
+                onDelete: handleDeleteCategory
+            });
+        }
     });
+
+    const addCatForm = document.getElementById('add-category-form');
+    if (addCatForm) {
+        addCatForm.addEventListener('submit', handleAddCategory);
+    }
 
     if (tabSystemHealthBtn && panelSystemHealth) {
         tabSystemHealthBtn.addEventListener('click', () => {

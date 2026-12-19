@@ -486,6 +486,17 @@
                 const { data: cfg } = await client.from('app_config').select('bcv_rate').limit(1);
                 const rate = cfg && cfg[0] ? parseFloat(cfg[0].bcv_rate) : 0;
                 window._pedidoRate = rate;
+                try {
+                    const { data: cats } = await client.from('product_categories').select('slug, name, icon, sort_order, active').order('sort_order');
+                    if (Array.isArray(cats)) {
+                        cats.forEach(c => {
+                            if (c && c.slug && c.name) {
+                                CATEGORY_LABEL[c.slug] = c.name;
+                                if (c.icon) CATEGORY_ICON[c.slug] = c.icon;
+                            }
+                        });
+                    }
+                } catch (_) {}
                 if (data.some(p => p.price_bs > 0)) {
                     data.forEach(p => {
                         const bs = window.Combos ? window.Combos.fixedBsPrice(p) : parseFloat(p.price_bs);

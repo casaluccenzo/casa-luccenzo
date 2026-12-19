@@ -1125,6 +1125,17 @@
                                 </div>
                             </div>
                         </div>
+
+                        <details id="admin-categories-manager" class="rent-note" style="margin-top: 0.75rem;">
+                            <summary style="cursor: pointer; font-weight: 800; color: var(--color-gold);">🏷️ Gestionar categorías</summary>
+                            <form id="add-category-form" style="display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.65rem 0;">
+                                <input id="new-cat-name" type="text" required maxlength="80" placeholder="Nombre (ej: Jugos)" class="form-input" style="flex: 2 1 150px; min-height: 36px;">
+                                <input id="new-cat-icon" type="text" maxlength="12" placeholder="Emoji (🥤)" class="form-input" style="flex: 0 1 90px; min-height: 36px; text-align: center;">
+                                <input id="new-cat-order" type="number" min="1" max="999" placeholder="Orden" class="form-input" style="flex: 0 1 80px; min-height: 36px; text-align: center;">
+                                <button type="submit" class="btn-action-small" style="min-height: 36px; padding: 0 0.9rem;">Agregar</button>
+                            </form>
+                            <div id="admin-categories-list"></div>
+                        </details>
                     </div>
                 </div>
 

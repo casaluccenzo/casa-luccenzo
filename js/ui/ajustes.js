@@ -59,6 +59,7 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
 
     _settingsListState = { products, edit: editProduct, del: deleteProduct };
     _wireSettingsFilters();
+    if (typeof syncCategorySelects === 'function') syncCategorySelects();
 
     // Solo cambia lo que se muestra: no toca precios ni datos.
     const term = _normSearch((document.getElementById('settings-products-search') || {}).value);
@@ -84,11 +85,8 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
         const item = document.createElement('div');
         item.className = "settings-product-item";
 
-        let catLabel = 'Pastelitos';
-        if (p.category === 'empanadas') catLabel = 'Empanadas';
-        if (p.category === 'minis') catLabel = 'Minis';
-        if (p.category === 'bebidas') catLabel = 'Bebidas';
-        if (p.category === 'dulces') catLabel = 'Dulces';
+        const catMeta = (typeof getCatalogCategories === 'function' ? getCatalogCategories() : []).find(c => c.slug === p.category);
+        let catLabel = catMeta ? catMeta.name : (p.category || 'Pastelitos');
         const hidden = isHidden(p);
         if (hidden) catLabel += p.hidden === true ? ' (🙈 oculto)' : ' (oculto, no se vende)';
         // Solo los ocultos a mano (products.hidden) se vuelven a mostrar desde
@@ -135,6 +133,45 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
 
         container.appendChild(item);
     });
+}
+
+function renderCategoriesManager(categories, products = [], callbacks = {}) {
+    const container = document.getElementById('admin-categories-list');
+    if (!container) return;
+    const list = (Array.isArray(categories) && categories.length > 0 ? categories : (typeof getCatalogCategories === 'function' ? getCatalogCategories() : []))
+        .slice()
+        .sort((a, b) => (Number(a.sort_order) || 50) - (Number(b.sort_order) || 50) || String(a.name).localeCompare(String(b.name)));
+    if (list.length === 0) {
+        container.innerHTML = '<div style="font-size:12px;opacity:.7;padding:0.5rem 0;">Sin categorías registradas.</div>';
+        return;
+    }
+    container.innerHTML = list.map((c, idx) => {
+        const count = (products || []).filter(p => (p.category || 'pastelitos') === c.slug).length;
+        return `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;padding:0.45rem 0.6rem;border-bottom:1px solid rgba(255,255,255,0.06);">
+                <div style="min-width:0;display:flex;align-items:center;gap:0.45rem;">
+                    <span>${escapeHtml(c.icon || '📦')}</span>
+                    <strong style="font-size:0.82rem;color:#fff;">${escapeHtml(c.name)}</strong>
+                    <span style="font-size:0.72rem;color:var(--color-text-muted);">${count} prod.</span>
+                </div>
+                <div style="display:flex;gap:0.25rem;">
+                    <button type="button" class="btn-settings-action" data-cat-up="${escapeHtml(c.slug)}" ${idx === 0 ? 'disabled' : ''} title="Subir">↑</button>
+                    <button type="button" class="btn-settings-action" data-cat-down="${escapeHtml(c.slug)}" ${idx === list.length - 1 ? 'disabled' : ''} title="Bajar">↓</button>
+                    <button type="button" class="btn-settings-action edit" data-cat-edit="${escapeHtml(c.slug)}" title="Renombrar"><i class="fa-solid fa-pen" style="font-size:10px;"></i></button>
+                    <button type="button" class="btn-settings-action delete" data-cat-del="${escapeHtml(c.slug)}" title="Eliminar"><i class="fa-solid fa-trash-can" style="font-size:10px;"></i></button>
+                </div>
+            </div>`;
+    }).join('');
+    if (callbacks.onMove) {
+        container.querySelectorAll('[data-cat-up]').forEach(b => b.addEventListener('click', () => callbacks.onMove(b.dataset.catUp, -1)));
+        container.querySelectorAll('[data-cat-down]').forEach(b => b.addEventListener('click', () => callbacks.onMove(b.dataset.catDown, 1)));
+    }
+    if (callbacks.onRename) {
+        container.querySelectorAll('[data-cat-edit]').forEach(b => b.addEventListener('click', () => callbacks.onRename(b.dataset.catEdit)));
+    }
+    if (callbacks.onDelete) {
+        container.querySelectorAll('[data-cat-del]').forEach(b => b.addEventListener('click', () => callbacks.onDelete(b.dataset.catDel)));
+    }
 }
 
 /**

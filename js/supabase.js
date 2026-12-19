@@ -1486,6 +1486,53 @@ async function fetchDiscountsSummary(fromIso = null, toIso = null) {
     }
 }
 
+async function fetchProductCategories() {
+    if (!client) return null;
+    try {
+        const { data, error } = await client.from('product_categories')
+            .select('slug, name, icon, sort_order, active')
+            .order('sort_order', { ascending: true })
+            .order('name', { ascending: true });
+        if (error) throw error;
+        return Array.isArray(data) ? data : null;
+    } catch (err) {
+        console.warn('fetchProductCategories fallback:', err && err.message ? err.message : err);
+        return null;
+    }
+}
+
+async function upsertProductCategory(cat) {
+    if (!client || !cat || !cat.slug || !cat.name) return false;
+    try {
+        const payload = {
+            slug: String(cat.slug).trim().toLowerCase(),
+            name: String(cat.name).trim().slice(0, 80),
+            icon: String(cat.icon || '📦').trim().slice(0, 12) || '📦',
+            sort_order: Number.isFinite(Number(cat.sort_order)) ? Number(cat.sort_order) : 50,
+            active: cat.active !== false,
+            updated_at: new Date().toISOString()
+        };
+        const { error } = await client.from('product_categories').upsert(payload, { onConflict: 'location_id,slug' });
+        if (error) throw error;
+        return true;
+    } catch (err) {
+        console.warn('upsertProductCategory failed:', err && err.message ? err.message : err);
+        return false;
+    }
+}
+
+async function deleteProductCategory(slug) {
+    if (!client || !slug) return false;
+    try {
+        const { error } = await client.from('product_categories').delete().eq('slug', String(slug).trim().toLowerCase());
+        if (error) throw error;
+        return true;
+    } catch (err) {
+        console.warn('deleteProductCategory failed:', err && err.message ? err.message : err);
+        return false;
+    }
+}
+
 async function fetchOrdersSummary(fromIso = null, toIso = null) {
     if (!client) return null;
     try {
@@ -2432,6 +2479,9 @@ window.SupabaseManager = {
     voidDeliveryNote,
     fetchOrders,
     fetchOrdersSummary,
+    fetchProductCategories,
+    upsertProductCategory,
+    deleteProductCategory,
     insertSaleDiscount,
     fetchDiscountsSummary,
     fetchCustomerDirectory,

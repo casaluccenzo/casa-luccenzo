@@ -21,8 +21,7 @@ Regla: todo se prueba primero en el proyecto Supabase `casa-lucenzo-dev` antes d
 
 ## Mejoras de datos (por prioridad)
 
-1. **Ventas por ticket.** `sales` guarda una fila por unidad vendida, sin cantidad, método de pago, cajero ni cliente.
-   Agregar una tabla `orders` como cabecera (cliente, cajero, método de pago, descuento, total) y dejar `sales` como detalle con cantidad.
+1. **Ventas por ticket (`public.orders`).** Implementada en `074_orders_tickets.sql` (aplicada en producción con **1.818 tickets** y **7.903/7.903** ventas enlazadas). Incluye triggers a prueba de fallos, RLS multi-sede y RPC `cl_orders_summary(p_from, p_to)`. Próximo paso: mostrar ticket promedio y listado por ticket en el panel de Estadísticas.
 2. **Columna `payment_method` dedicada en `sales`.** El registro de referencias y el cuadre en el cierre ya están implementados (`065`–`067`). La migración `072_sales_payment_method.sql` ya está aplicada en producción y dev, y cableada en caja, cola offline y reportes PDF.
 3. **Tabla `customers` unificada.** Enlazada a créditos (`068_customer_credit.sql`), facturas y ventas (`073_customers_directory_and_links.sql`, aplicada en producción) con trigger automático en facturas y RPC rápida `cl_customer_directory()`.
 4. **Recetas por venta directa (opcional).** Hoy ya descuentan `ingredients` al despachar tanda desde Cocina (`062_despacho_receta.sql`). Evaluar si además hace falta descontar por venta individual en caja.

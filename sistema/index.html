@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <script src="https://browser.sentry-cdn.com/7.100.0/bundle.min.js" crossorigin="anonymous"></script>
+    <script src="https://browser.sentry-cdn.com/7.100.0/bundle.min.js" integrity="sha384-gw+TSBS4ZHA7oW+78VfB13ulUzfbTmv1vljzb6UpQm7b2q7Bn5SKZQR7+/sH6n3q" crossorigin="anonymous"></script>
     <script>
         // Vercel runs scripts/build.js to replace __SENTRY_DSN__ in production;
         // the fallback below applies when serving unbuilt source locally via
@@ -43,7 +43,7 @@
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">
     <!-- FontAwesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous">
     
     <!-- Link to Modular Custom CSS Styles -->
     <link rel="stylesheet" href="/css/main.css?v=__APP_VERSION__">
@@ -55,7 +55,7 @@
     <!-- server-clock.js antes que todo: corrige new Date()/Date.now() si el reloj
          del equipo está mal (ver el comentario del archivo). -->
     <script src="/js/server-clock.js?v=__APP_VERSION__"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" crossorigin="anonymous"></script>
     <!-- Plan B, Task 10: bcryptjs, pure JS/zero deps, for local PIN
          verification (js/supabase.js:verifyQuickPin). Verified in a real
          browser that its UMD build exposes window.bcrypt via a plain
@@ -63,7 +63,7 @@
          bcrypt.compareSync() correctly validates a real hash pgcrypto's
          crypt(pin, gen_salt('bf')) produced -- same bcrypt spec on both
          sides. Used by js/supervisor.js. -->
-    <script src="https://cdn.jsdelivr.net/npm/bcryptjs@3.0.3/umd/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bcryptjs@3.0.3/umd/index.js" integrity="sha384-f1NR6kH8ccNxh9nal5W5FdbK0m8WrusZnHAjvzvDCiCkCakNyhvNL1tRfXfpv/0M" crossorigin="anonymous"></script>
     <!-- shared.js first: it owns escapeHtml/showToast, used by every module below -->
     <!-- intl-cache.js primero: reusa los formateadores de números/fechas (solo velocidad, mismo texto) -->
     <script src="/js/intl-cache.js?v=__APP_VERSION__"></script>

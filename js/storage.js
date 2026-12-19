@@ -527,6 +527,63 @@ function removePendingSales(uuids) {
     }
 }
 
+// Cola persistente de mutaciones offline (renombrar/cobrar cuentas existentes,
+// anular ventas y registrar movimientos de stock). Evita que un corte breve de
+// red descarte cambios silenciosamente cuando el siguiente sync lee el servidor.
+const PENDING_MUTATIONS_KEY = 'casa_lucenzo_pending_mutations';
+const PENDING_MUTATIONS_MAX = 1000;
+
+function loadPendingMutations() {
+    try {
+        const saved = localStorage.getItem(PENDING_MUTATIONS_KEY);
+        const list = saved ? JSON.parse(saved) : [];
+        return Array.isArray(list) ? list : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function addPendingMutations(ops) {
+    const list = (Array.isArray(ops) ? ops : [ops]).filter(op => op && op.id && op.kind && op.payload);
+    if (list.length === 0) return;
+    try {
+        const byKey = new Map();
+        const applyOp = (op) => {
+            const uuid = op.payload && op.payload.uuid;
+            if (op.kind === 'void_sale' && uuid) {
+                byKey.delete(`upsert:${uuid}`);
+                byKey.set(`void:${uuid}`, op);
+            } else if (op.kind === 'upsert_sale' && uuid) {
+                if (byKey.has(`void:${uuid}`)) return;
+                byKey.set(`upsert:${uuid}`, op);
+            } else {
+                byKey.set(op.id, op);
+            }
+        };
+        loadPendingMutations().forEach(applyOp);
+        list.forEach(applyOp);
+        const merged = Array.from(byKey.values()).slice(-PENDING_MUTATIONS_MAX);
+        localStorage.setItem(PENDING_MUTATIONS_KEY, JSON.stringify(merged));
+    } catch (e) {
+        console.error("Failed to save pending mutations", e);
+    }
+}
+
+function removePendingMutations(ids) {
+    const set = new Set((ids || []).filter(Boolean));
+    if (set.size === 0) return;
+    try {
+        const kept = loadPendingMutations().filter(op => op && !set.has(op.id));
+        if (kept.length === 0) {
+            localStorage.removeItem(PENDING_MUTATIONS_KEY);
+        } else {
+            localStorage.setItem(PENDING_MUTATIONS_KEY, JSON.stringify(kept));
+        }
+    } catch (e) {
+        console.error("Failed to remove pending mutations", e);
+    }
+}
+
 const CONSUMED_REPLENISHMENTS_KEY = 'casa_lucenzo_consumed_replenishment_uuids';
 
 /**
@@ -609,6 +666,9 @@ window.StorageManager = {
     loadPendingSales,
     addPendingSales,
     removePendingSales,
+    loadPendingMutations,
+    addPendingMutations,
+    removePendingMutations,
     loadExpenses,
     saveExpenses,
     clearExpenses,

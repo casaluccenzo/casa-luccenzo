@@ -379,16 +379,35 @@ async function updateProductCost(id, costBs, costUsd = null) {
 async function insertStockMovement({ productId, delta, type, sourceUuid = null, deviceId = null, note = null }) {
     const id = crypto.randomUUID ? crypto.randomUUID() : 'sm_' + Math.random().toString(36).substring(2) + Date.now().toString(36);
     const createdAt = new Date().toISOString();
-    if (!client) return;
     const payload = {
         id, product_id: productId, delta, type, source_uuid: sourceUuid,
         device_id: deviceId, created_at: createdAt, note
     };
+    const enqueue = () => {
+        if (window.StorageManager && window.StorageManager.addPendingMutations) {
+            window.StorageManager.addPendingMutations({
+                id: `sm:${id}`,
+                kind: 'stock_movement',
+                payload,
+                createdAt
+            });
+        }
+    };
+    if (!client) {
+        enqueue();
+        return false;
+    }
     try {
         const { error } = await client.from('stock_movements').insert(payload);
-        if (error) throw error;
+        if (error) {
+            if (error.code === '23505') return true;
+            throw error;
+        }
+        return true;
     } catch (e) {
-        console.error("Supabase insertStockMovement failed:", e);
+        console.error("Supabase insertStockMovement failed; enqueued for retry:", e);
+        enqueue();
+        return false;
     }
 }
 
@@ -439,6 +458,7 @@ async function deleteProduct(id) {
 // first or it gets silently NULLed on an update.
 
 function salePayload(sale) {
+    const pm = sale.payment_method || sale.paymentMethod;
     return {
         uuid: sale.uuid,
         product_id: sale.productId,
@@ -447,7 +467,8 @@ function salePayload(sale) {
         timestamp: sale.timestamp,
         bcv_rate: sale.bcvRate || sale.bcv_rate || window.bcvRate || null,
         cost_at_sale: (sale.cost !== undefined && sale.cost !== null) ? sale.cost
-            : ((sale.cost_at_sale !== undefined && sale.cost_at_sale !== null) ? sale.cost_at_sale : null)
+            : ((sale.cost_at_sale !== undefined && sale.cost_at_sale !== null) ? sale.cost_at_sale : null),
+        ...(pm ? { payment_method: String(pm).trim() } : {})
     };
 }
 
@@ -552,6 +573,7 @@ async function flushPendingSales() {
         const toSend = pending.filter(s => !deleted.has(s.uuid));
         if (toSend.length === 0) {
             notifyPendingSalesChanged();
+            try { await flushPendingMutations(); } catch (e) { console.warn('flushPendingMutations warning:', e); }
             return { sent: 0, remaining: 0 };
         }
         let confirmed = [];
@@ -570,6 +592,7 @@ async function flushPendingSales() {
                 window.UIManager.showToast(`✅ ${confirmed.length} venta(s) guardadas sin conexión ya se enviaron al servidor.`, "fa-solid fa-cloud-arrow-up");
             }
         }
+        try { await flushPendingMutations(); } catch (e) { console.warn('flushPendingMutations warning:', e); }
         return { sent: confirmed.length, remaining };
     })();
     try {
@@ -579,31 +602,120 @@ async function flushPendingSales() {
     }
 }
 
+async function flushPendingMutations() {
+    if (!client || !window.StorageManager || !window.StorageManager.loadPendingMutations) {
+        return { sent: 0, remaining: 0 };
+    }
+    if (flushPendingMutations._running) return flushPendingMutations._running;
+    flushPendingMutations._running = (async () => {
+        const ops = window.StorageManager.loadPendingMutations();
+        if (ops.length === 0) return { sent: 0, remaining: 0 };
+
+        const doneIds = [];
+        const upsertOps = ops.filter(op => op.kind === 'upsert_sale' && op.payload && op.payload.uuid);
+        if (upsertOps.length > 0) {
+            try {
+                const { error } = await client.from('sales').upsert(upsertOps.map(op => op.payload));
+                if (!error) {
+                    upsertOps.forEach(op => doneIds.push(op.id));
+                } else {
+                    for (const op of upsertOps) {
+                        const { error: rowErr } = await client.from('sales').upsert([op.payload]);
+                        if (!rowErr) doneIds.push(op.id);
+                    }
+                }
+            } catch (e) {
+                console.warn('No se pudieron subir renombrados pendientes:', e);
+            }
+        }
+
+        const voidOps = ops.filter(op => op.kind === 'void_sale' && op.payload && op.payload.uuid);
+        for (const op of voidOps) {
+            try {
+                const { error } = await client.from('sales')
+                    .update({ voided_at: op.payload.voided_at, void_reason: op.payload.void_reason || null })
+                    .eq('uuid', op.payload.uuid);
+                if (!error) doneIds.push(op.id);
+            } catch (e) {
+                console.warn('No se pudo subir anulación pendiente:', e);
+            }
+        }
+
+        const stockOps = ops.filter(op => op.kind === 'stock_movement' && op.payload && op.payload.id);
+        for (const op of stockOps) {
+            try {
+                const { error } = await client.from('stock_movements').insert(op.payload);
+                if (!error || error.code === '23505') doneIds.push(op.id);
+            } catch (e) {
+                console.warn('No se pudo subir movimiento de stock pendiente:', e);
+            }
+        }
+
+        if (doneIds.length > 0) {
+            window.StorageManager.removePendingMutations(doneIds);
+        }
+        return { sent: doneIds.length, remaining: ops.length - doneIds.length };
+    })();
+    try {
+        return await flushPendingMutations._running;
+    } finally {
+        flushPendingMutations._running = null;
+    }
+}
+
 async function upsertSales(sales) {
-    if (!Array.isArray(sales) || sales.length === 0) return;
+    if (!Array.isArray(sales) || sales.length === 0) return true;
     // Si alguna sigue pendiente de subir (hecha sin conexión), actualizar
     // también su copia en la cola para que no se suba con el nombre viejo.
+    let toUpsert = sales.filter(Boolean);
     if (window.StorageManager && window.StorageManager.loadPendingSales) {
         const pendingUuids = new Set(window.StorageManager.loadPendingSales().map(s => s.uuid));
         const renamed = sales.filter(s => s && pendingUuids.has(s.uuid));
         if (renamed.length > 0) window.StorageManager.addPendingSales(renamed);
+        toUpsert = sales.filter(s => s && !pendingUuids.has(s.uuid));
     }
-    if (!client) return;
+    if (toUpsert.length === 0) return true;
+
     // Partial-column upsert on purpose: PostgREST only SETs the columns
     // listed here on conflict, it does not null out the rest -- exactly what
     // a rename (the only caller of this Supabase-direct path) needs.
-    const basePayloads = sales.map(sale => ({
-        uuid: sale.uuid,
-        product_id: sale.productId,
-        name: sale.name,
-        price: sale.price,
-        timestamp: sale.timestamp
-    }));
+    const basePayloads = toUpsert.map(sale => {
+        const pm = sale.payment_method || sale.paymentMethod;
+        return {
+            uuid: sale.uuid,
+            product_id: sale.productId,
+            name: sale.name,
+            price: sale.price,
+            timestamp: sale.timestamp,
+            ...(pm ? { payment_method: String(pm).trim() } : {})
+        };
+    });
+    const enqueueUpserts = () => {
+        if (window.StorageManager && window.StorageManager.addPendingMutations) {
+            const nowIso = new Date().toISOString();
+            window.StorageManager.addPendingMutations(basePayloads.map(p => ({
+                id: `upsert:${p.uuid}`,
+                kind: 'upsert_sale',
+                payload: p,
+                createdAt: nowIso
+            })));
+        }
+    };
+    if (!client) {
+        enqueueUpserts();
+        return false;
+    }
     try {
         const { error } = await client.from('sales').upsert(basePayloads);
         if (error) throw error;
+        if (window.StorageManager && window.StorageManager.removePendingMutations) {
+            window.StorageManager.removePendingMutations(basePayloads.map(p => `upsert:${p.uuid}`));
+        }
+        return true;
     } catch (e) {
-        console.error("Supabase upsertSales batch failed:", e);
+        console.error("Supabase upsertSales batch failed; enqueued for retry:", e);
+        enqueueUpserts();
+        return false;
     }
 }
 
@@ -615,13 +727,34 @@ async function upsertSales(sales) {
 // workaround for the "cannot UPSERT a view" limit -- plain UPDATE already
 // works against PowerSync's local views.
 async function voidSale(uuid, reason) {
+    if (!uuid) return false;
     const nowIso = new Date().toISOString();
-    if (!client) return;
+    const payload = { uuid, voided_at: nowIso, void_reason: reason || null };
+    const enqueueVoid = () => {
+        if (window.StorageManager && window.StorageManager.addPendingMutations) {
+            window.StorageManager.addPendingMutations({
+                id: `void:${uuid}`,
+                kind: 'void_sale',
+                payload,
+                createdAt: nowIso
+            });
+        }
+    };
+    if (!client) {
+        enqueueVoid();
+        return false;
+    }
     try {
         const { error } = await client.from('sales').update({ voided_at: nowIso, void_reason: reason || null }).eq('uuid', uuid);
         if (error) throw error;
+        if (window.StorageManager && window.StorageManager.removePendingMutations) {
+            window.StorageManager.removePendingMutations([`void:${uuid}`, `upsert:${uuid}`]);
+        }
+        return true;
     } catch (e) {
-        console.error("Supabase voidSale failed:", e);
+        console.error("Supabase voidSale failed; enqueued for retry:", e);
+        enqueueVoid();
+        return false;
     }
 }
 
@@ -1781,7 +1914,7 @@ async function fetchSalesHistory(days) {
 
         const rows = await fetchAllPages(offset => {
             let query = client.from('sales')
-                .select('product_id, name, price, timestamp, cost_at_sale, bcv_rate')
+                .select('product_id, name, price, timestamp, cost_at_sale, bcv_rate, payment_method')
                 .is('voided_at', null)
                 .order('timestamp', { ascending: true }).order('uuid', { ascending: true })
                 .range(offset, offset + POSTGREST_PAGE_SIZE - 1);
@@ -2102,6 +2235,7 @@ window.SupabaseManager = {
     insertSale,
     insertSales,
     flushPendingSales,
+    flushPendingMutations,
     upsertSales,
     voidSale,
     voidSalesByTimestamp,

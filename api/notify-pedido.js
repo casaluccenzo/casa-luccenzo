@@ -1,4 +1,18 @@
-const { sendTelegramMessage, getTelegramAdminChatIds } = require('../lib/bot-shared');
+const { SupabaseRest, sendTelegramMessage, getTelegramAdminChatIds } = require('../lib/bot-shared');
+
+async function verifyPedidoExistsInDb(order) {
+    const supabaseUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!supabaseUrl || !serviceKey) return true;
+
+    const sinceIso = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const db = new SupabaseRest(supabaseUrl, serviceKey);
+    const rows = await db.rawGet(
+        `pedidos_online?select=id,total,created_at&customer_phone=eq.${encodeURIComponent(order.customer_phone)}&customer_name=eq.${encodeURIComponent(order.customer_name)}&created_at=gte.${encodeURIComponent(sinceIso)}&order=created_at.desc&limit=5`
+    );
+    if (!Array.isArray(rows) || rows.length === 0) return false;
+    return rows.some(r => Math.abs(Number(r.total) - order.total) < 0.02);
+}
 
 const VALID_PAYMENT_METHODS = ['Pago Móvil', 'Transferencia'];
 const MAX_ITEMS = 50;
@@ -103,6 +117,11 @@ module.exports = async (req, res) => {
 
     if (!isValidOrderPayload(req.body)) {
         return res.status(400).json({ error: 'Datos de pedido inválidos.' });
+    }
+
+    const exists = await verifyPedidoExistsInDb(req.body);
+    if (!exists) {
+        return res.status(403).json({ error: 'Pedido no encontrado.' });
     }
 
     // Avisos por Telegram desde el 21/11/2026 (antes WhatsApp).

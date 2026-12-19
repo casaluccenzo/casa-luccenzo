@@ -1,3 +1,4 @@
+// @ts-check
 // Factura formato carta estilo talonario (las mismas casillas de la
 // libreta de la imprenta, con el logo): un solo dibujo para la caja
 // (sistema/) y para la página pública de verificación (factura/), así lo que
@@ -147,7 +148,7 @@
 
     function dateParts(iso) {
         const d = new Date(iso);
-        if (isNaN(d)) return { fecha: '', hora: '' };
+        if (isNaN(d.getTime())) return { fecha: '', hora: '' };
         const fecha = d.toLocaleDateString('es-VE', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-');
         const hora = d.toLocaleTimeString('es-VE', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: true });
         return { fecha, hora };

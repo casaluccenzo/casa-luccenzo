@@ -5,6 +5,7 @@ const assert = require('assert');
 const { injectVersion } = require('../scripts/inject-version');
 const { minifyCss } = require('../scripts/minify-css');
 const { minifyJs } = require('../scripts/minify-js');
+const { resolveHtmlPartialsFile } = require('../scripts/html-partials');
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iv-'));
 fs.mkdirSync(path.join(tmp, 'sistema'), { recursive: true });
@@ -67,5 +68,10 @@ assert.ok(jsMin.includes('function renderGlobalDemo(orderItem)'), 'minifyJs must
 assert.ok(jsMin.includes('https://www.casalucenzo.com/?a=1&b=2'), 'minifyJs must preserve URLs');
 assert.ok(jsMin.includes('?.') && jsMin.includes('??'), 'minifyJs must preserve modern ES2020 syntax');
 assert.ok(jsMin.length < jsSample.length, 'minifyJs must reduce size');
+
+// Verificar que el partial del panel admin se resuelve correctamente sin dejar directivas crudas
+const composedSistema = resolveHtmlPartialsFile(path.join(__dirname, '..', 'sistema', 'index.html'));
+assert.ok(composedSistema.includes('id="view-admin-dashboard"'), 'composed sistema/index.html must include #view-admin-dashboard');
+assert.ok(!composedSistema.includes('<!-- @include'), 'composed sistema/index.html must not leave @include directives');
 
 console.log('build.test.js: OK');

@@ -49,6 +49,15 @@ assetsToCopy.forEach(asset => {
 const { injectVersion } = require('./inject-version');
 const { minifyCss } = require('./minify-css');
 const { minifyJs } = require('./minify-js');
+const { resolveHtmlPartialsFile } = require('./html-partials');
+const sistemaIndexPath = path.join(destDir, 'sistema', 'index.html');
+if (fs.existsSync(sistemaIndexPath)) {
+    fs.writeFileSync(sistemaIndexPath, resolveHtmlPartialsFile(sistemaIndexPath), 'utf8');
+}
+const sistemaPartialsDir = path.join(destDir, 'sistema', 'partials');
+if (fs.existsSync(sistemaPartialsDir)) {
+    fs.rmSync(sistemaPartialsDir, { recursive: true, force: true });
+}
 const appVersion = require('../package.json').version;
 injectVersion(destDir, appVersion);
 console.log(`🏷️  Versión ${appVersion} inyectada en www/`);

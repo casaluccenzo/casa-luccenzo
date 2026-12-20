@@ -12,6 +12,7 @@ interface Window {
     RecipeCalculator?: any;
     SalesManager?: any;
     Combos?: any;
+    addHabitualToCart?: (habitualId: string, flavorIds: string[]) => void;
     PAYMENT_METHOD_ROWS?: Array<{ key: string; label: string; icon: string; cssClass: string }>;
     bcvRate?: number;
     bcvEurRate?: number;

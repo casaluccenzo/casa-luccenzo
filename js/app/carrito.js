@@ -62,6 +62,40 @@ function addComboToCart(comboId, flavorIds) {
 }
 window.addComboToCart = addComboToCart;
 
+const HABITUAL_CLIENT_KEY = 'casa_lucenzo_habitual_client';
+
+/**
+ * Pedido habitual de un cliente fijo (Combos.HABITUALES): los pasteles elegidos
+ * y la bebida van a la cuenta igual que tocarlos uno por uno en la vitrina
+ * (precio normal de venta suelta, mismo descuento de stock). Guarda el nombre
+ * y RIF en sessionStorage para pre-llenar el cobro.
+ * @param {string} habitualId
+ * @param {string[]} flavorIds
+ */
+function addHabitualToCart(habitualId, flavorIds) {
+    const h = Combos && Array.isArray(Combos.HABITUALES) ? Combos.HABITUALES.find(x => x.id === habitualId) : null;
+    if (!h) return;
+    const ids = [...(flavorIds || []), h.drinkId];
+    if (ids.some(id => !products.some(p => p.id === id))) {
+        window.UIManager.showToast(`⚠️ Falta un producto del pedido de ${h.name}. Revisa los productos.`, 'fa-solid fa-triangle-exclamation');
+        return;
+    }
+    ids.forEach(id => adjustStock(id, -1, null));
+    sessionStorage.setItem(HABITUAL_CLIENT_KEY, JSON.stringify({ name: h.name, rif: h.rif || '' }));
+    window.UIManager.showToast(`⭐ Pedido de ${h.name} en la cuenta. Al cobrar ya sale su nombre${h.rif ? ' y RIF' : ''}.`, 'fa-solid fa-circle-check');
+}
+window.addHabitualToCart = addHabitualToCart;
+
+/** Nombre y RIF del cliente habitual cuyo pedido está en la cuenta, o null. */
+function readHabitualClient() {
+    try {
+        const v = JSON.parse(sessionStorage.getItem(HABITUAL_CLIENT_KEY) || 'null');
+        return v && v.name ? v : null;
+    } catch (_) {
+        return null;
+    }
+}
+
 /**
  * Adds one pastel for the staff to the active cart, at cost with no IVA (see
  * Combos.staffBsPrice). It keeps its own cart line ("Pollo · Consumo
@@ -491,6 +525,7 @@ async function handleClearCart() {
             sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
         }
         sessionStorage.removeItem('casa_lucenzo_editing_client_name');
+        sessionStorage.removeItem(HABITUAL_CLIENT_KEY);
 
         currentCart = [];
         localStorage.removeItem('casa_lucenzo_current_cart');
@@ -545,10 +580,13 @@ async function handleCheckoutCart(opts) {
     // vinieron (js/clientes-frecuentes.js).
     // Al modificar una cuenta el nombre viene como "Nombre - V-123": la cédula va en su casilla.
     const defaultMatch = defaultName.match(/^(.*?)\s+-\s+([VJEGP]-[\d.\-\s]+)$/i);
+    const habitual = defaultName ? null : readHabitualClient();
+    const initialClientName = defaultMatch ? defaultMatch[1] : (defaultName || (habitual ? habitual.name : ''));
+    const initialClientRif = defaultMatch ? defaultMatch[2].trim() : (habitual ? habitual.rif : '');
     const clientData = await window.UIManager.promptClientData(
-        defaultMatch ? defaultMatch[1] : defaultName,
+        initialClientName,
         salesLog,
-        defaultMatch ? defaultMatch[2].trim() : ''
+        initialClientRif
     );
     if (clientData === null) return; // Cancelled
 
@@ -594,6 +632,7 @@ async function handleCheckoutCart(opts) {
         sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
     }
     sessionStorage.removeItem('casa_lucenzo_editing_client_name');
+    sessionStorage.removeItem(HABITUAL_CLIENT_KEY);
     salesLog.push(...newSales);
     window.StorageManager.saveSalesLog(salesLog);
     const discountLines = currentCart.filter(it => it && it.discountMeta && it.discountMeta.amountUsd > 0);

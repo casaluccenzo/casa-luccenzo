@@ -58,6 +58,15 @@
         // intactos. Para volver a ofrecerlos, poner `combos: false`.
         combos: true };
 
+    // Pedido habitual de clientes fijos: un toque en la Vitrina pone sus
+    // pasteles (elige los sabores del día) y su bebida en la cuenta, cada uno
+    // a su precio NORMAL de venta suelta (no es combo, no cambia precios), y
+    // deja el nombre y la cédula/RIF listos para cobrar.
+    // `drinkId`: products.id de la bebida.
+    const HABITUALES = [
+        { id: 'maploca', name: 'Maploca', rif: 'J-000244995', pasteles: 3, drinkId: 'malta' }
+    ];
+
     // Papelón con limón desde el 19/11/2026: se cobra a Bs 1.200 fijo
     // (products.price_bs, sin variar con la tasa) y va FUERA de IVA: no entra
     // en la base imponible ni en la factura talonario, igual que el delivery.
@@ -297,6 +306,6 @@
         return cleanReason ? `${prefix}: ${cleanReason}` : prefix;
     }
 
-    root.Combos = { PROMO, matchesName, comboPreview, IVA_EXEMPT, POS_FIRST, isIvaExemptSale, ivaExemptUsdOf, posOrder, COMBOS, STAFF, DELIVERY, EXTRA, DISCOUNT, isDiscountSale, discountUsdOf, formatDiscountName, isExtraSale, cleanExtraName, parseAmount, extraUsdOf, isDeliverySale, parseDeliveryUsd, deliveryUsdOf, caracasWeekday, isPromoDay, fixedBsPrice, comboCategory, comboProducts, comboPastelBsPrice, findDrink, comboBsToday, staffBsPrice, isStaffSale, HIDDEN, visibleCombos, isHiddenCategory, isHiddenFromSale, isHiddenOnWeb };
+    root.Combos = { PROMO, matchesName, comboPreview, IVA_EXEMPT, POS_FIRST, isIvaExemptSale, ivaExemptUsdOf, posOrder, COMBOS, HABITUALES, STAFF, DELIVERY, EXTRA, DISCOUNT, isDiscountSale, discountUsdOf, formatDiscountName, isExtraSale, cleanExtraName, parseAmount, extraUsdOf, isDeliverySale, parseDeliveryUsd, deliveryUsdOf, caracasWeekday, isPromoDay, fixedBsPrice, comboCategory, comboProducts, comboPastelBsPrice, findDrink, comboBsToday, staffBsPrice, isStaffSale, HIDDEN, visibleCombos, isHiddenCategory, isHiddenFromSale, isHiddenOnWeb };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.Combos;
 })(typeof window !== 'undefined' ? window : globalThis);

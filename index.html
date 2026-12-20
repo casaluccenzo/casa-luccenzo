@@ -619,7 +619,7 @@
     <script src="/js/navidad.js?v=__APP_VERSION__" defer></script>
     <script src="/js/combos.js?v=__APP_VERSION__"></script>
     <script src="/js/pedido-delivery.js?v=__APP_VERSION__"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" crossorigin="anonymous"></script>
     <script>
     (function () {
         const form = document.getElementById('order-form');
@@ -651,6 +651,7 @@
         const fabCount = document.getElementById('fab-cart-count');
         let selectedPago = 'Pago Móvil';
         let selectedEntrega = 'delivery';
+        let currentOrderTotalUsd = 0;
         const deliveryFields = document.getElementById('delivery-fields');
         const addressInput = document.getElementById('c-address');
         const referenceInput = document.getElementById('c-reference');
@@ -685,6 +686,31 @@
             openPedidoModal();
         }
 
+        function copyPagoMovilText(text, btn) {
+            const done = () => {
+                const prev = btn.textContent;
+                btn.textContent = '✅ Datos copiados';
+                setTimeout(() => { btn.textContent = prev; }, 2000);
+            };
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+            } else {
+                fallbackCopy(text, done);
+            }
+        }
+        function fallbackCopy(text, done) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (_) {}
+            ta.remove();
+            done();
+        }
+
         function renderPaymentInfo() {
             const info = PAYMENT_INFO[selectedPago];
             if (selectedPago === 'Pago Móvil') {
@@ -693,7 +719,14 @@
                        <div class="pi-row"><span>Titular</span><strong>${info.titular}</strong></div>
                        <div class="pi-row"><span>RIF</span><strong>${info.rif}</strong></div>
                        <div class="pi-row"><span>Teléfono</span><strong>${info.telefono}</strong></div>
+                       <button type="button" class="btn-copy-pagomovil" style="margin-top:0.55rem;width:100%;padding:0.45rem 0.7rem;border-radius:8px;border:1px solid rgba(201,162,74,0.45);background:rgba(201,162,74,0.12);color:#e4cd93;font-weight:700;font-size:0.78rem;cursor:pointer;">📋 Copiar datos de Pago Móvil</button>
                        <div class="pi-hint">Al enviar el pedido te abrimos WhatsApp con estos datos para que nos mandes el comprobante.</div>`;
+                const copyBtn = paymentInfoPanel.querySelector('.btn-copy-pagomovil');
+                if (copyBtn && window.PedidoDelivery && typeof window.PedidoDelivery.buildPagoMovilCopyText === 'function') {
+                    copyBtn.addEventListener('click', () => {
+                        copyPagoMovilText(window.PedidoDelivery.buildPagoMovilCopyText(currentOrderTotalUsd, window._pedidoRate), copyBtn);
+                    });
+                }
             } else {
                 paymentInfoPanel.innerHTML = info.banco
                     ? `<div class="pi-title">Datos para Transferencia</div>
@@ -713,7 +746,10 @@
                 totalQty += qty;
                 total += qty * parseFloat(row.dataset.price);
             });
-            totalEl.textContent = '$' + total.toFixed(2);
+            currentOrderTotalUsd = total;
+            totalEl.textContent = (window.PedidoDelivery && typeof window.PedidoDelivery.formatOrderTotal === 'function')
+                ? window.PedidoDelivery.formatOrderTotal(total, window._pedidoRate)
+                : ('$' + total.toFixed(2));
             fabCount.textContent = totalQty;
             fabCount.classList.toggle('show', totalQty > 0);
             const nameOk = document.getElementById('c-name').value.trim().length > 0;
@@ -798,6 +834,7 @@
                 }
 
                 renderProducts(data);
+                recalc();
                 loadingEl.style.display = 'none';
                 form.style.display = 'block';
 

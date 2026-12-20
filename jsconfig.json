@@ -49,6 +49,7 @@
     "js/combos.js",
     "js/delivery-note.js",
     "js/desktop.js",
+    "js/el-puno.js",
     "js/intl-cache.js",
     "js/inventory.js",
     "js/invoice.js",

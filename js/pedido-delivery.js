@@ -60,6 +60,41 @@
         return `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(buildWhatsappText(order))}`;
     }
 
-    root.PedidoDelivery = { WHATSAPP, PAGO_MOVIL, DELIVERY_NOTE, MAX_TEXT, clean, buildWhatsappText, whatsappUrl };
+    /**
+     * Formatea el total del pedido en USD y, si hay tasa BCV válida, también en Bs.
+     * @param {number} usd
+     * @param {number} rate
+     * @returns {string}
+     */
+    function formatOrderTotal(usd, rate) {
+        const n = Number(usd) || 0;
+        const r = Number(rate) || 0;
+        if (n > 0 && r > 0) {
+            return `$${n.toFixed(2)} · Bs ${Math.round(n * r).toLocaleString('es-VE')}`;
+        }
+        return `$${n.toFixed(2)}`;
+    }
+
+    /**
+     * Arma el texto listo para pegar en el banco con los datos de Pago Móvil.
+     * @param {number} usd
+     * @param {number} rate
+     * @returns {string}
+     */
+    function buildPagoMovilCopyText(usd, rate) {
+        const lines = [
+            `Banco: ${PAGO_MOVIL.banco}`,
+            `RIF: ${PAGO_MOVIL.rif}`,
+            `Teléfono: ${PAGO_MOVIL.telefono}`
+        ];
+        const n = Number(usd) || 0;
+        const r = Number(rate) || 0;
+        if (n > 0 && r > 0) {
+            lines.push(`Monto: Bs ${Math.round(n * r).toLocaleString('es-VE')}`);
+        }
+        return lines.join('\n');
+    }
+
+    root.PedidoDelivery = { WHATSAPP, PAGO_MOVIL, DELIVERY_NOTE, MAX_TEXT, clean, buildWhatsappText, whatsappUrl, formatOrderTotal, buildPagoMovilCopyText };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.PedidoDelivery;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -61,6 +61,26 @@ function verifyBuild(wwwDir, expectedVersion) {
     if (cssContent.includes('@import')) {
         throw new Error(`verifyBuild: css/${cssBundle} aún contiene @import sin inlinear`);
     }
+    if (!cssContent.includes('el-puno-menu-banner')) {
+        throw new Error(`verifyBuild: css/${cssBundle} no incluye estilos de el-puno.css`);
+    }
+
+    const sriChecks = [
+        ['sistema/index.html', html, 4],
+        ['index.html', read('index.html'), 1],
+        ['pedido.html', read('pedido.html'), 1],
+        ['factura/index.html', read('factura/index.html'), 2],
+        ['sistema/centro-control.html', read('sistema/centro-control.html'), 2]
+    ];
+    for (const [rel, content, minSri] of sriChecks) {
+        if (String(content).includes('__APP_VERSION__')) {
+            throw new Error(`verifyBuild: ${rel} aún contiene el placeholder __APP_VERSION__`);
+        }
+        const sriCount = (String(content).match(/integrity="sha384-/g) || []).length;
+        if (sriCount < Number(minSri)) {
+            throw new Error(`verifyBuild: ${rel} requiere >= ${minSri} integrity="sha384-" (hallados: ${sriCount})`);
+        }
+    }
 
     const clockContent = read('js/server-clock.js');
     new vm.Script(clockContent, { filename: 'js/server-clock.js' });

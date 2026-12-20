@@ -60,7 +60,7 @@ async function runSmoke(baseUrl, expectedVersion) {
 
     const pedidoPage = await fetchText(`${base}/pedido.html`);
     if (pedidoPage.status !== 200) throw new Error(`/pedido.html HTTP ${pedidoPage.status}`);
-    if (!pedidoPage.text.includes('integrity="sha384-"')) throw new Error('/pedido.html sin SRI integrity="sha384-"');
+    if (!pedidoPage.text.includes('integrity="sha384-')) throw new Error('/pedido.html sin SRI integrity="sha384-"');
     if (!pedidoPage.text.includes('formatOrderTotal')) throw new Error('/pedido.html sin formatOrderTotal');
     checks.push('/pedido.html HTTP 200 (SRI + total Bs)');
 

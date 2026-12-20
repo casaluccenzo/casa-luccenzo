@@ -200,6 +200,37 @@
         return fromCache(local);
     }
 
-    root.ClientesFrecuentes = { fold, rifKey, prettyRif, isGenericName, parseSaleClient, buildDirectory, search, entriesFrom, load, CACHE_KEY };
+    /**
+     * Formatea una celda CSV compatible con Excel y segura frente a inyección de
+     * fórmulas (`=`, `+`, `-`, `@`, `\t`, `\r`).
+     * @param {unknown} value
+     * @returns {string}
+     */
+    function formatCsvCell(value) {
+        let s = value == null ? '' : String(value);
+        if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    /**
+     * Genera un CSV UTF-8 (con BOM para Excel) del directorio de clientes.
+     * @param {Array<Record<string, any>>} directory
+     * @returns {string}
+     */
+    function buildCustomersCsv(directory) {
+        const headers = ['Nombre', 'Cédula/RIF', 'Teléfono', 'Correo', 'Dirección', 'Visitas', 'Última Visita'];
+        const rows = (directory || []).map(c => [
+            c.name || '',
+            c.rif || c.document || '',
+            c.phone || '',
+            c.email || '',
+            c.address || '',
+            Number(c.visits) > 0 ? Number(c.visits) : 1,
+            String(c.lastTs || c.last_ts || '').slice(0, 10)
+        ]);
+        return '\uFEFF' + [headers, ...rows].map(r => r.map(formatCsvCell).join(',')).join('\r\n');
+    }
+
+    root.ClientesFrecuentes = { fold, rifKey, prettyRif, isGenericName, parseSaleClient, buildDirectory, search, entriesFrom, load, formatCsvCell, buildCustomersCsv, CACHE_KEY };
     if (typeof module !== 'undefined' && module.exports) module.exports = root.ClientesFrecuentes;
 })(typeof window !== 'undefined' ? window : globalThis);

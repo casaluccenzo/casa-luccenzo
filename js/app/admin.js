@@ -107,12 +107,28 @@ function initAdminDashboardListeners() {
         adminSidebarBackdrop.addEventListener('click', closeAdminSidebarDrawer);
     }
 
+    function syncAdminTabUrl(tabId) {
+        try {
+            if (typeof window === 'undefined' || !window.location || !window.history || typeof window.history.replaceState !== 'function') return;
+            if (typeof isAdminEntryRoute === 'function' && !isAdminEntryRoute()) return;
+            if (!tabId || (typeof ADMIN_TABS_WHITELIST !== 'undefined' && !ADMIN_TABS_WHITELIST.includes(tabId))) return;
+            if (typeof window.URLSearchParams !== 'function') return;
+            const params = new window.URLSearchParams(window.location.search || '');
+            params.set('tab', tabId);
+            const next = `${window.location.pathname}?${params.toString()}${window.location.hash || ''}`;
+            window.history.replaceState(null, '', next);
+        } catch (_) { /* navegación restringida: ignorar */ }
+    }
+
     function activateTab(btn, panel) {
         triggerHaptic(10);
         allTabBtns.forEach(b => b.classList.remove('active'));
         allPanels.forEach(p => p.classList.remove('active'));
         btn.classList.add('active');
         panel.classList.add('active');
+        if (btn && btn.id && btn.id.startsWith('admin-tab-btn-')) {
+            syncAdminTabUrl(btn.id.replace('admin-tab-btn-', ''));
+        }
         if (typeof panelSystemHealth !== 'undefined' && panel !== panelSystemHealth && typeof stopSystemControlClock === 'function') {
             stopSystemControlClock();
         }
@@ -136,6 +152,50 @@ function initAdminDashboardListeners() {
         btnRefreshAnalytics.addEventListener('click', () => {
             triggerHaptic(10);
             loadAndRenderAnalytics(true);
+        });
+    }
+
+    const btnExportCustomersCsv = /** @type {HTMLButtonElement | null} */ (document.getElementById('btn-export-customers-csv'));
+    if (btnExportCustomersCsv) {
+        btnExportCustomersCsv.addEventListener('click', async () => {
+            if (!window.ClientesFrecuentes || typeof window.ClientesFrecuentes.buildCustomersCsv !== 'function') return;
+            triggerHaptic(10);
+            btnExportCustomersCsv.disabled = true;
+            try {
+                const localEntries = window.ClientesFrecuentes.entriesFrom([], typeof salesLog !== 'undefined' ? salesLog : []);
+                let directory = [];
+                if (window.SupabaseManager && window.SupabaseManager.isConfigured() && typeof window.SupabaseManager.fetchCustomerDirectory === 'function') {
+                    const remoteDir = await window.SupabaseManager.fetchCustomerDirectory();
+                    if (Array.isArray(remoteDir) && remoteDir.length > 0) {
+                        directory = window.ClientesFrecuentes.buildDirectory([
+                            ...window.ClientesFrecuentes.entriesFrom([], [], remoteDir),
+                            ...localEntries
+                        ]);
+                    }
+                }
+                if (!directory.length) {
+                    directory = await window.ClientesFrecuentes.load(typeof salesLog !== 'undefined' ? salesLog : []);
+                }
+                if (!directory.length) {
+                    window.UIManager.showToast('ℹ️ No hay clientes registrados para exportar.', 'fa-solid fa-circle-info');
+                    return;
+                }
+                const csv = window.ClientesFrecuentes.buildCustomersCsv(directory);
+                const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `clientes-casa-lucenzo-${new Date().toISOString().slice(0, 10)}.csv`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                window.UIManager.showToast(`✅ CSV descargado (${directory.length} clientes).`, 'fa-solid fa-file-csv');
+            } catch (err) {
+                console.error('Exportar clientes CSV:', err);
+                window.UIManager.showToast('⚠️ No se pudo exportar la base de clientes.', 'fa-solid fa-triangle-exclamation');
+            } finally {
+                btnExportCustomersCsv.disabled = false;
+            }
         });
     }
 

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, protocol, net, ipcMain } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, shell } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -7,6 +7,7 @@ const { pathToFileURL } = require('node:url');
 const APP_VERSION = require('./package.json').version;
 const { initUpdater } = require('./updater');
 const { buildMenu } = require('./menu');
+const { resolveAppFilePath, isSafeExternalUrl } = require('./routes');
 
 // www/ está al lado de main.js en dev; en resources/ cuando está empaquetado.
 const WWW_DIR = app.isPackaged
@@ -36,11 +37,8 @@ if (!app.requestSingleInstanceLock()) {
 
     protocol.handle('app', (request) => {
       const { pathname } = new URL(request.url);
-      let rel = decodeURIComponent(pathname).replace(/^\/+/, '');
-      if (rel === '' || rel.endsWith('/')) rel += 'sistema/index.html';
-      const filePath = path.normalize(path.join(WWW_DIR, rel));
-      // Anti path-traversal: el archivo tiene que quedar dentro de WWW_DIR
-      if (filePath !== WWW_DIR && !filePath.startsWith(WWW_DIR + path.sep)) {
+      const filePath = resolveAppFilePath(WWW_DIR, pathname);
+      if (!filePath) {
         return new Response('Not found', { status: 404 });
       }
       return net.fetch(pathToFileURL(filePath).toString());
@@ -55,6 +53,16 @@ if (!app.requestSingleInstanceLock()) {
         nodeIntegration: false,
         sandbox: true,
         preload: path.join(__dirname, 'preload.js')
+      }
+    });
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (isSafeExternalUrl(url)) shell.openExternal(url);
+      return { action: 'deny' };
+    });
+    win.webContents.on('will-navigate', (e, url) => {
+      if (!url.startsWith(`${APP_ORIGIN}/`)) {
+        e.preventDefault();
+        if (isSafeExternalUrl(url)) shell.openExternal(url);
       }
     });
     win.once('ready-to-show', () => { win.maximize(); win.show(); });

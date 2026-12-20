@@ -23,6 +23,7 @@
     "api/sales-monitor.js",
     "api/system-status.js",
     "api/telegram-webhook.js",
+    "desktop/routes.js",
     "lib/api-auth.js",
     "lib/bot-shared.js",
     "lib/day-report.js",

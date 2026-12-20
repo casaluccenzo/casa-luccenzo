@@ -91,6 +91,14 @@ if (fs.existsSync(cssBuildDir)) {
 // own default assets/strings ship untouched.
 const brand = process.env.BRAND;
 if (brand) {
+    // EL PUÑO: js/el-puno.js solo ofrece "dejar el menú de El Puño" si el
+    // deploy es el de El Puño (su propia base), nunca en el de Casa Lucenzo.
+    const sistemaForBrand = path.join(destDir, 'sistema', 'index.html');
+    if (fs.existsSync(sistemaForBrand)) {
+        const brandHtml = fs.readFileSync(sistemaForBrand, 'utf8')
+            .replace('<head>', `<head>\n    <script>window.APP_BRAND = ${JSON.stringify(brand)};</script>`);
+        fs.writeFileSync(sistemaForBrand, brandHtml, 'utf8');
+    }
     const brandDir = path.join(srcDir, 'img', 'brands', brand);
     if (fs.existsSync(brandDir)) {
         for (const f of fs.readdirSync(brandDir)) {

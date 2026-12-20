@@ -61,7 +61,8 @@ const SCRIPTS = [
   'app/bcv.js',
   'app/init.js',
   'app/admin.js',
-  'desktop.js'
+  'desktop.js',
+  'el-puno.js' // EL PUÑO: página oculta /el-puno/, aparte del sistema normal
 ].map(file => `/js/${file}?v=${APP_VERSION}`);
 
 const ASSETS_TO_CACHE = [

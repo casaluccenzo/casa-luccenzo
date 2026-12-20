@@ -5,3 +5,5 @@
 @import url('variables.css?v=__APP_VERSION__');
 @import url('layout.css?v=__APP_VERSION__');
 @import url('components.css?v=__APP_VERSION__');
+/* EL PUÑO: página oculta /el-puno/, aparte del sistema normal */
+@import url('el-puno.css?v=__APP_VERSION__');

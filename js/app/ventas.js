@@ -138,6 +138,8 @@ function invoiceDataForAccount(accountSales, fallbackRate) {
  * queda en cola y sale al volver la conexión.
  */
 async function autoIssueInvoice(timestamp, { quiet = false } = {}) {
+    // EL PUÑO (página oculta /el-puno/): no lleva facturas.
+    if (window.EL_PUNO_MODE) return null;
     if (!window.SupabaseManager || !window.SupabaseManager.isConfigured() || !window.InvoiceRenderer) return null;
     const data = invoiceDataForAccount(salesLog.filter(s => s.timestamp === timestamp), bcvRate);
     if (data.skip) {

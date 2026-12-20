@@ -2,6 +2,17 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <script>
+        // ===== EL PUÑO GUAYANÉS: página oculta /el-puno/ (APARTE del sistema normal) =====
+        // Solo se activa entrando por /el-puno/. /sistema/ y /admin quedan igual.
+        // Todo lo de El Puño está en js/el-puno.js y css/el-puno.css; para darlo de
+        // baja o pasarlo a su propio repo: borrar esos dos archivos, este bloque,
+        // las líneas marcadas "EL PUÑO" y las rutas /el-puno de vercel.json.
+        if (/^\/el-puno(\/|$)/.test(location.pathname)) {
+            window.EL_PUNO_MODE = true;
+            document.documentElement.classList.add('el-puno-mode');
+        }
+    </script>
     <script src="https://browser.sentry-cdn.com/7.100.0/bundle.min.js" integrity="sha384-gw+TSBS4ZHA7oW+78VfB13ulUzfbTmv1vljzb6UpQm7b2q7Bn5SKZQR7+/sH6n3q" crossorigin="anonymous"></script>
     <script>
         // Vercel runs scripts/build.js to replace __SENTRY_DSN__ in production;
@@ -119,6 +130,8 @@
     <script src="/js/app/init.js?v=__APP_VERSION__"></script>
     <script src="/js/app/admin.js?v=__APP_VERSION__"></script>
     <script src="/js/desktop.js?v=__APP_VERSION__"></script>
+    <!-- EL PUÑO: página oculta /el-puno/, aparte del sistema normal -->
+    <script src="/js/el-puno.js?v=__APP_VERSION__"></script>
     
     <!-- PWA manifest for android/iOS install support -->
     <link rel="manifest" href="/manifest.json" onerror="this.onerror=null;">

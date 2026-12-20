@@ -1,4 +1,8 @@
 interface Window {
+    /** EL PUÑO: página oculta /el-puno/ (sistema/index.html), aparte del sistema normal. */
+    EL_PUNO_MODE?: boolean;
+    /** BRAND del deploy (scripts/build.js); solo existe con BRAND puesto. */
+    APP_BRAND?: string;
     AuthManager?: any;
     InventoryManager?: any;
     AnalyticsManager?: any;

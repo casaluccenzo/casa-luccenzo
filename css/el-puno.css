@@ -1,0 +1,40 @@
+/* ===== EL PUÑO GUAYANÉS: página oculta /el-puno/ =====
+   APARTE del sistema normal: solo aplica con <html class="el-puno-mode">,
+   que pone sistema/index.html al entrar por /el-puno/. /sistema/ no cambia.
+   Para darlo de baja, borrar este archivo y su @import en main.css.
+
+   El Puño es simple: pastelito y 4 bebidas, Pago Móvil o efectivo en Bs.
+   Se ocultan cambio, pedidos web, créditos, facturas, notas de entrega,
+   delivery, producto extra, combos y el desglose de IVA. Las cuentas
+   (varias ventas a la vez) se quedan. */
+.el-puno-mode #btn-cambio,
+.el-puno-mode #btn-pedidos,
+.el-puno-mode #view-cambio,
+.el-puno-mode #view-pedidos,
+.el-puno-mode #btn-sub-creditos,
+.el-puno-mode #sub-view-creditos,
+.el-puno-mode #combos-bar,
+.el-puno-mode #btn-cart-delivery,
+.el-puno-mode #btn-cart-extra,
+.el-puno-mode .cart-iva-row,
+.el-puno-mode .btn-pos-ticket-client,
+.el-puno-mode .btn-modal-pos,
+.el-puno-mode .btn-delivery-note,
+.el-puno-mode .hist-inv-badge,
+.el-puno-mode .el-puno-hide {
+    display: none !important;
+}
+
+.el-puno-menu-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-gold);
+    border-radius: 10px;
+    background: rgba(212, 175, 55, 0.1);
+    font-size: 0.85rem;
+}

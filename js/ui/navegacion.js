@@ -242,7 +242,7 @@ function renderCategoryFilterBar(activeCategory, onCategoryChange, products) {
         ...allCategories.filter(cat => presentIds.has(cat.id))
     ];
     // Pestaña del personal: solo si algún pastel tiene costo cargado.
-    if (window.Combos && (products || []).some(p => window.Combos.staffBsPrice(p) > 0)) {
+    if (!window.EL_PUNO_MODE && window.Combos && (products || []).some(p => window.Combos.staffBsPrice(p) > 0)) { // EL PUÑO: sin pestaña Personal
         categories.push({ id: 'personal', name: '👥 Personal' });
     }
 

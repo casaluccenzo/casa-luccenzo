@@ -181,6 +181,8 @@ function editProductPrompt(id) {
     if (skuEl) skuEl.value = product.sku || '';
     const taxExemptEl = /** @type {any} */ (document.getElementById('edit-prod-tax-exempt'));
     if (taxExemptEl) taxExemptEl.checked = product.tax_exempt === true;
+    const deductRecipeEl = /** @type {any} */ (document.getElementById('edit-prod-deduct-recipe'));
+    if (deductRecipeEl) deductRecipeEl.checked = product.deduct_recipe_on_sale === true;
     const imgUrlEl = /** @type {any} */ (document.getElementById('edit-prod-image-url'));
     if (imgUrlEl) imgUrlEl.value = product.image_url || '';
     renderEditProductImagePreview(product.image_url || '');

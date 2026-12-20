@@ -100,9 +100,51 @@ function consumoGramos(id, cantidad) {
         [claves[nombre] || nombre, gramos * cantidad]));
 }
 
-// Expose to window namespace
-window.RecipeCalculator = {
+/**
+ * Valida y redondea gramos por unidad de una receta (> 0 y <= 100.000).
+ * Devuelve null si el valor no es utilizable.
+ * @param {unknown} value
+ * @returns {number | null}
+ */
+function normalizeRecipeGrams(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0 || n > 100000) return null;
+    return Math.round(n * 100) / 100;
+}
+
+/**
+ * Calcula el descuento en kg por ingrediente para una venta directa según filas
+ * de `product_recipes` (`[{ ingredient_id, grams_per_unit }]`).
+ * @param {Array<{ ingredient_id?: string, grams_per_unit?: unknown }>} recipeRows
+ * @param {number} [quantity]
+ * @returns {Record<string, number>}
+ */
+function computeDirectSaleDeductionKg(recipeRows, quantity = 1) {
+    const qty = Number(quantity);
+    if (!Array.isArray(recipeRows) || !Number.isFinite(qty) || qty <= 0) return {};
+    /** @type {Record<string, number>} */
+    const out = {};
+    for (const row of recipeRows) {
+        if (!row || !row.ingredient_id) continue;
+        const grams = normalizeRecipeGrams(row.grams_per_unit);
+        if (grams === null) continue;
+        const kg = (grams * qty) / 1000;
+        out[row.ingredient_id] = Math.round(((out[row.ingredient_id] || 0) + kg) * 1e6) / 1e6;
+    }
+    return out;
+}
+
+const RecipeCalculator = {
     missingRecipes: items => items.filter(p => p.max > p.stock && !Object.hasOwn(RECIPES, p.id)),
     consumoGramos,
-    calculateIngredients
+    calculateIngredients,
+    normalizeRecipeGrams,
+    computeDirectSaleDeductionKg
 };
+
+if (typeof window !== 'undefined') {
+    window.RecipeCalculator = RecipeCalculator;
+}
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = RecipeCalculator;
+}

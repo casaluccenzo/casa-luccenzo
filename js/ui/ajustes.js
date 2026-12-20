@@ -102,12 +102,13 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
             : null;
         const skuTag = p.sku ? ` | SKU: ${escapeHtml(p.sku)}` : '';
         const taxTag = p.tax_exempt === true ? ' | Exento IVA' : '';
+        const recipeTag = p.deduct_recipe_on_sale === true ? ' | Receta en venta' : '';
         item.innerHTML = `
             ${safeImg ? `<img src="${escapeHtml(safeImg)}" class="product-thumb" alt="" loading="lazy" onerror="this.style.display='none'">` : ''}
             <div class="settings-product-info">
                 <span class="settings-product-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
                 <span class="settings-product-details">
-                    Precio: $${(p.price || 0).toFixed(2)}${p.price_bs > 0 ? ` (fijo Bs. ${p.price_bs.toFixed(2)})` : ''} | ${catLabel}${skuTag}${taxTag} | Máx: ${p.max} | Alerta: &le;${p.min} | ${escapeHtml(p.unit)}
+                    Precio: $${(p.price || 0).toFixed(2)}${p.price_bs > 0 ? ` (fijo Bs. ${p.price_bs.toFixed(2)})` : ''} | ${catLabel}${skuTag}${taxTag}${recipeTag} | Máx: ${p.max} | Alerta: &le;${p.min} | ${escapeHtml(p.unit)}
                 </span>
             </div>
             <div class="settings-actions">

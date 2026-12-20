@@ -411,6 +411,18 @@ function makeAuthFetch(role, active = true, extraHandler = null) {
         assert.strictEqual((pedidoHtml.match(/integrity="sha384-/g) || []).length, 1, 'pedido.html debe incluir SRI en Supabase CDN');
         assert.strictEqual((facturaHtml.match(/integrity="sha384-/g) || []).length, 2, 'factura/index.html debe incluir SRI en sus 2 CDNs');
 
+        // 13. Dedup de secretsMatch en telegram-webhook, Cache-Control en /api y UX/seguridad en wifi/index.html
+        const tgWebhookJs = fs.readFileSync(path.join(rootDir, 'api/telegram-webhook.js'), 'utf8');
+        assert.ok(tgWebhookJs.includes("require('../lib/api-auth')") && !tgWebhookJs.includes('function secretsMatch('), 'telegram-webhook.js debe reusar secretsMatch de lib/api-auth');
+        const vercelCfg = JSON.parse(fs.readFileSync(path.join(rootDir, 'vercel.json'), 'utf8'));
+        assert.ok(
+            vercelCfg.headers.some(h => h.source === '/api/(.*)' && h.headers.some(kv => kv.key === 'Cache-Control' && kv.value.includes('no-store'))),
+            'vercel.json debe fijar Cache-Control: no-store para /api/(.*)'
+        );
+        const wifiHtml = fs.readFileSync(path.join(rootDir, 'wifi/index.html'), 'utf8');
+        assert.ok(wifiHtml.includes('id="btn-copy-wifi"'), 'wifi/index.html debe incluir #btn-copy-wifi');
+        assert.ok(!/rel="noopener"/.test(wifiHtml), 'wifi/index.html debe usar rel="noopener noreferrer"');
+
         console.log('security-audit-fixes.test.js: OK');
     } finally {
         process.env = prevEnv;

@@ -1,15 +1,8 @@
 // @ts-check
 process.env.TZ = 'America/Caracas';
 
-const crypto = require('crypto');
 const { SupabaseRest, getTelegramAuthorizationLevel, handleIncomingMessage, sendTelegramMessage } = require('../lib/bot-shared');
-
-function secretsMatch(received, expected) {
-    if (typeof received !== 'string' || typeof expected !== 'string') return false;
-    const a = Buffer.from(received);
-    const b = Buffer.from(expected);
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
+const { secretsMatch } = require('../lib/api-auth');
 
 /**
  * Main Vercel Serverless Function Endpoint: /api/telegram-webhook

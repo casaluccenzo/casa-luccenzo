@@ -6,9 +6,21 @@
 //
 // Aquí: el aviso "Dejar el menú de El Puño" para el admin. Con un toque deja
 // en la caja solo estos 5 productos, a precio fijo en Bs, y oculta los demás
-// (ocultar no borra ventas ni precios). Solo sale en el deploy de El Puño
-// (window.APP_BRAND, lo pone scripts/build.js), nunca en el de Casa Lucenzo.
+// (ocultar no borra ventas ni precios). Va contra la base propia de El Puño
+// (window.EL_PUNO_DB), nunca contra la de Casa Lucenzo.
 /* global products: writable, currentRole, bcvRate, adjustStock, activeCategory, searchQuery, logActivity */
+// BASE DE DATOS DE EL PUÑO (otro sistema, aparte de Casa Lucenzo).
+// Por ahora vive en el proyecto de Supabase "casa-lucenzo-dev"
+// (kzthbjjfguivguppqeuq), usado SOLO por El Puño desde el 20/12/2026, hasta
+// pasarlo a una base nueva propia: para mudarlo, cambiar url y key aquí.
+// La key es la publicable (pública por diseño, protegida por RLS).
+if (window.EL_PUNO_MODE) {
+    window.EL_PUNO_DB = {
+        url: 'https://kzthbjjfguivguppqeuq.supabase.co',
+        key: 'sb_publishable_34PJk7x-lmA-M63JH4oRZA_G14TyOU1'
+    };
+}
+
 (function () {
     if (!window.EL_PUNO_MODE) return;
 
@@ -21,8 +33,10 @@
     ];
     const MENU_IDS = new Set(MENU.map(m => m.id));
 
+    // Con su propia base, el aviso puede salir en cualquier deploy: nunca
+    // toca la base de Casa Lucenzo.
     function isElPunoDeploy() {
-        return window.APP_BRAND === 'el-puno-guayanes';
+        return !!window.EL_PUNO_DB;
     }
 
     /** ¿La caja ya tiene exactamente el menú de El Puño? */

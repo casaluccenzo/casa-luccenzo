@@ -399,11 +399,17 @@ function makeAuthFetch(role, active = true, extraHandler = null) {
         assert.ok(mig071.includes('GRANT UPDATE ON public.customers TO authenticated'), '071 debe habilitar UPDATE en customers');
         assert.ok(mig071.includes('idx_debts_location_customer'), '071 debe crear índice idx_debts_location_customer');
 
-        // 12. SRI SHA-384 en CDNs principales
+        // 12. SRI SHA-384 en CDNs principales y páginas públicas
         const sistemaHtml = fs.readFileSync(path.join(rootDir, 'sistema/index.html'), 'utf8');
         const ccHtml = fs.readFileSync(path.join(rootDir, 'sistema/centro-control.html'), 'utf8');
+        const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+        const pedidoHtml = fs.readFileSync(path.join(rootDir, 'pedido.html'), 'utf8');
+        const facturaHtml = fs.readFileSync(path.join(rootDir, 'factura/index.html'), 'utf8');
         assert.strictEqual((sistemaHtml.match(/integrity="sha384-/g) || []).length, 4, 'sistema/index.html debe incluir SRI en sus 4 CDNs');
         assert.strictEqual((ccHtml.match(/integrity="sha384-/g) || []).length, 2, 'sistema/centro-control.html debe incluir SRI en sus 2 CDNs');
+        assert.strictEqual((indexHtml.match(/integrity="sha384-/g) || []).length, 1, 'index.html debe incluir SRI en Supabase CDN');
+        assert.strictEqual((pedidoHtml.match(/integrity="sha384-/g) || []).length, 1, 'pedido.html debe incluir SRI en Supabase CDN');
+        assert.strictEqual((facturaHtml.match(/integrity="sha384-/g) || []).length, 2, 'factura/index.html debe incluir SRI en sus 2 CDNs');
 
         console.log('security-audit-fixes.test.js: OK');
     } finally {

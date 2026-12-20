@@ -1020,6 +1020,13 @@ const SUITES = [
         assert.ok(waRetiro.includes('Retiro en el local') && !waRetiro.includes('Banco Plaza') && !waRetiro.includes('cobra aparte'),
             'PedidoDelivery: retiro sin dirección ni datos de Pago Móvil');
         assert.ok(PedidoDelivery.whatsappUrl(pedidoWeb).startsWith('https://wa.me/584120839311?text='), 'PedidoDelivery: va al WhatsApp de comprobantes');
+        const totalUsdBs = PedidoDelivery.formatOrderTotal(5.5, 40);
+        assert.ok(totalUsdBs.includes('$5.50') && totalUsdBs.includes('Bs'), 'PedidoDelivery: formatOrderTotal incluye USD y Bs');
+        assert.strictEqual(PedidoDelivery.formatOrderTotal(0, 40), '$0.00', 'PedidoDelivery: total 0 solo USD');
+        const copyText = PedidoDelivery.buildPagoMovilCopyText(5, 40);
+        assert.ok(copyText.includes('Banco Plaza') && copyText.includes('J-508183134') && copyText.includes('0412-0839311') && copyText.includes('Monto: Bs'), 'PedidoDelivery: buildPagoMovilCopyText incluye datos y monto');
+        const pedidoPageHtml = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'pedido.html'), 'utf8');
+        assert.ok(pedidoPageHtml.includes('btn-copy-pagomovil') && pedidoPageHtml.includes('formatOrderTotal'), 'pedido.html debe incluir copiar Pago Móvil y total en Bs');
         console.log("✅ TEST PASSED: Pedido web con dirección y Pago Móvil en el WhatsApp");
 
         // Buscador de clientes al cobrar: facturas + cuentas con cédula, sin repetidos.

@@ -93,17 +93,23 @@
 
     function exportCsv() {
         if (!registros.length) return setMsg('No hay registros para descargar.');
-        const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+        const q = (v) => {
+            let s = String(v == null ? '' : v);
+            if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+            return `"${s.replace(/"/g, '""')}"`;
+        };
         const rows = [['Fecha', 'Nombre', 'WhatsApp', 'Red']].concat(
             registros.map(r => [new Date(r.created_at).toLocaleString('es-VE'), r.nombre, r.telefono || '', RED_LABEL[r.red_social] || ''])
         );
         const csv = '﻿' + rows.map(r => r.map(q).join(',')).join('\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        a.href = url;
         a.download = `clientes-wifi-${new Date().toISOString().slice(0, 10)}.csv`;
         document.body.appendChild(a);
         a.click();
         a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     document.addEventListener('DOMContentLoaded', () => {

@@ -77,6 +77,50 @@ const ClientesFrecuentes = require('../js/clientes-frecuentes');
     assert.ok(mig.includes('idx_invoices_location_customer'), '073 debe crear idx_invoices_location_customer');
     assert.ok(mig.includes('idx_sales_location_customer'), '073 debe crear idx_sales_location_customer');
 
+    // 4. Exportación CSV de clientes (BOM UTF-8, escape de comillas y protección contra inyección de fórmulas)
+    assert.strictEqual(ClientesFrecuentes.formatCsvCell('Gina "España"'), '"Gina ""España"""');
+    assert.strictEqual(ClientesFrecuentes.formatCsvCell('=SUM(A1:A2)'), '"\'=SUM(A1:A2)"');
+    assert.strictEqual(ClientesFrecuentes.formatCsvCell('+584121234567'), '"\'+584121234567"');
+    assert.strictEqual(ClientesFrecuentes.formatCsvCell('-100'), '"\'-100"');
+    assert.strictEqual(ClientesFrecuentes.formatCsvCell('@cmd'), '"\'@cmd"');
+    assert.strictEqual(ClientesFrecuentes.formatCsvCell(null), '""');
+
+    const csv = ClientesFrecuentes.buildCustomersCsv([
+        {
+            name: 'Gina España',
+            rif: 'V-20172306',
+            phone: '+584121234567',
+            email: 'gina@example.com',
+            address: 'El Tigre, Anzoátegui',
+            visits: 9,
+            lastTs: '2026-12-18T15:00:00.000Z'
+        },
+        {
+            name: '=HYPERLINK("http://x")',
+            document: 'J-413022826',
+            visits: 0,
+            last_ts: '2026-12-10T10:00:00.000Z'
+        }
+    ]);
+    assert.ok(csv.startsWith('\uFEFF'), 'CSV debe iniciar con BOM UTF-8 para Excel');
+    const lines = csv.slice(1).split('\r\n');
+    assert.strictEqual(lines.length, 3, 'CSV debe tener cabecera + 2 filas');
+    assert.strictEqual(lines[0], '"Nombre","Cédula/RIF","Teléfono","Correo","Dirección","Visitas","Última Visita"');
+    assert.strictEqual(lines[1], '"Gina España","V-20172306","\'+584121234567","gina@example.com","El Tigre, Anzoátegui","9","2026-12-18"');
+    assert.ok(lines[2].startsWith('"\'=HYPERLINK(""http://x"")","J-413022826"'), 'Debe neutralizar fórmulas y usar fallback document');
+    assert.ok(lines[2].endsWith('"1","2026-12-10"'));
+
+    // 5. Cableado en panel admin y sincronización de ?tab= en /admin
+    const adminHtml = fs.readFileSync(path.join(__dirname, '..', 'sistema/partials/admin-dashboard.html'), 'utf8');
+    assert.ok(adminHtml.includes('id="btn-export-customers-csv"'), 'admin-dashboard.html debe incluir #btn-export-customers-csv');
+    const adminJs = fs.readFileSync(path.join(__dirname, '..', 'js/app/admin.js'), 'utf8');
+    assert.ok(adminJs.includes("getElementById('btn-export-customers-csv')"), 'admin.js debe escuchar #btn-export-customers-csv');
+    assert.ok(adminJs.includes('buildCustomersCsv'), 'admin.js debe usar ClientesFrecuentes.buildCustomersCsv');
+    assert.ok(adminJs.includes('function syncAdminTabUrl('), 'admin.js debe sincronizar ?tab= al cambiar de pestaña');
+    assert.ok(adminJs.includes('replaceState'), 'admin.js debe usar history.replaceState');
+    const wifiJs = fs.readFileSync(path.join(__dirname, '..', 'js/wifi.js'), 'utf8');
+    assert.ok(wifiJs.includes('/^[=+\\-@\\t\\r]/'), 'wifi.js exportCsv debe neutralizar fórmulas CSV');
+
     console.log('customers-directory.test.js: OK');
 })().catch(e => {
     console.error(e);

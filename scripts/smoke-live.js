@@ -73,13 +73,20 @@ async function runSmoke(baseUrl, expectedVersion) {
     if (!elPunoPage.text.includes('EL_PUNO_MODE')) throw new Error('/el-puno/ sin EL_PUNO_MODE');
     checks.push('/el-puno/ HTTP 200 (EL_PUNO_MODE)');
 
+    const wifiPage = await fetchText(`${base}/wifi/`);
+    if (wifiPage.status !== 200) throw new Error(`/wifi/ HTTP ${wifiPage.status}`);
+    if (!wifiPage.text.includes('btn-copy-wifi')) throw new Error('/wifi/ sin btn-copy-wifi');
+    checks.push('/wifi/ HTTP 200 (copiar clave)');
+
     const horaResp = await fetchText(`${base}/api/hora`);
     if (horaResp.status !== 200) throw new Error(`/api/hora HTTP ${horaResp.status}`);
+    const horaCc = horaResp.headers.get('cache-control') || '';
+    if (!horaCc.includes('no-store')) throw new Error(`/api/hora sin Cache-Control no-store (recibido: ${horaCc})`);
     const horaJson = JSON.parse(horaResp.text);
     if (typeof horaJson.now !== 'number' || horaJson.now <= 1700000000000) {
         throw new Error(`/api/hora devolvió now inválido: ${horaResp.text}`);
     }
-    checks.push('/api/hora HTTP 200');
+    checks.push('/api/hora HTTP 200 (no-store)');
 
     return checks;
 }

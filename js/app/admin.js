@@ -670,6 +670,8 @@ function initAdminDashboardListeners() {
             const newSku = skuEl && skuEl.value.trim() ? skuEl.value.trim() : null;
             const taxExemptEl = /** @type {any} */ (document.getElementById('edit-prod-tax-exempt'));
             const newTaxExempt = !!(taxExemptEl && taxExemptEl.checked);
+            const deductRecipeEl = /** @type {any} */ (document.getElementById('edit-prod-deduct-recipe'));
+            const newDeductRecipe = !!(deductRecipeEl && deductRecipeEl.checked);
             const imgUrlEl = /** @type {any} */ (document.getElementById('edit-prod-image-url'));
             const newImageUrl = imgUrlEl ? sanitizeLocalProductImageUrl(imgUrlEl.value) : (product.image_url || null);
 
@@ -696,6 +698,7 @@ function initAdminDashboardListeners() {
             product.min = minVal;
             product.sku = newSku;
             product.tax_exempt = newTaxExempt;
+            product.deduct_recipe_on_sale = newDeductRecipe;
             product.image_url = newImageUrl;
 
             // Typing a higher stock here is how the day's batch gets loaded, so

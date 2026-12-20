@@ -89,7 +89,7 @@ jobs:
           if-no-files-found: error
 
       # Después de subir el archivo: un fallo del ensayo nunca impide conservar la copia.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: verificacion
           persist-credentials: false

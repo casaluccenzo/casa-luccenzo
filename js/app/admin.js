@@ -785,6 +785,69 @@ function initAdminDashboardListeners() {
         });
     }
 
+    // Editor inline de ingredientes para productos con receta en venta directa (migración 079).
+    const editDeductRecipeToggle = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-prod-deduct-recipe'));
+    const editRecipesBox = document.getElementById('edit-prod-recipes-box');
+    const btnAddProdRecipe = /** @type {HTMLButtonElement | null} */ (document.getElementById('btn-add-prod-recipe'));
+    const editRecipesList = document.getElementById('edit-prod-recipes-list');
+    if (editDeductRecipeToggle && editRecipesBox) {
+        editDeductRecipeToggle.addEventListener('change', () => {
+            const on = !!editDeductRecipeToggle.checked;
+            editRecipesBox.classList.toggle('hidden', !on);
+            if (on) {
+                const prodId = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-prod-id'))?.value || '';
+                if (prodId && typeof renderEditProductRecipes === 'function') {
+                    renderEditProductRecipes(prodId);
+                }
+            }
+        });
+    }
+    if (btnAddProdRecipe) {
+        btnAddProdRecipe.addEventListener('click', async () => {
+            const prodId = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-prod-id'))?.value || '';
+            const ingSelect = /** @type {HTMLSelectElement | null} */ (document.getElementById('edit-prod-recipe-ingredient'));
+            const gramsInput = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-prod-recipe-grams'));
+            const ingId = ingSelect ? ingSelect.value : '';
+            const grams = window.RecipeCalculator?.normalizeRecipeGrams
+                ? window.RecipeCalculator.normalizeRecipeGrams(gramsInput ? gramsInput.value : '')
+                : null;
+            if (!prodId || !ingId || grams === null) {
+                window.UIManager.showToast('⚠️ Elige un ingrediente y escribe gramos válidos (> 0).', 'fa-solid fa-triangle-exclamation');
+                return;
+            }
+            btnAddProdRecipe.disabled = true;
+            try {
+                const ok = await window.SupabaseManager.upsertProductRecipe(prodId, ingId, grams);
+                if (ok) {
+                    if (gramsInput) gramsInput.value = '';
+                    await renderEditProductRecipes(prodId);
+                    window.UIManager.showToast('✅ Ingrediente guardado en la receta.', 'fa-solid fa-check');
+                } else {
+                    window.UIManager.showToast('⚠️ No se pudo guardar la receta (verifica conexión o si la migración 079 ya está aplicada).', 'fa-solid fa-triangle-exclamation');
+                }
+            } finally {
+                btnAddProdRecipe.disabled = false;
+            }
+        });
+    }
+    if (editRecipesList) {
+        editRecipesList.addEventListener('click', async (e) => {
+            const target = /** @type {any} */ (e.target);
+            const btn = /** @type {HTMLElement | null} */ (target && typeof target.closest === 'function' ? target.closest('[data-del-recipe-ing]') : null);
+            if (!btn) return;
+            const prodId = /** @type {HTMLInputElement | null} */ (document.getElementById('edit-prod-id'))?.value || '';
+            const ingId = btn.getAttribute('data-del-recipe-ing') || '';
+            if (!prodId || !ingId) return;
+            const ok = await window.SupabaseManager.deleteProductRecipe(prodId, ingId);
+            if (ok) {
+                await renderEditProductRecipes(prodId);
+                window.UIManager.showToast('🗑️ Ingrediente quitado de la receta.', 'fa-solid fa-trash');
+            } else {
+                window.UIManager.showToast('⚠️ No se pudo quitar el ingrediente.', 'fa-solid fa-triangle-exclamation');
+            }
+        });
+    }
+
     // Ocultar / volver a mostrar el producto (js/app/productos.js).
     const btnEditProdHidden = document.getElementById('btn-edit-prod-hidden');
     if (btnEditProdHidden) {

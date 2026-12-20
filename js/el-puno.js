@@ -10,16 +10,10 @@
 // (window.EL_PUNO_DB), nunca contra la de Casa Lucenzo.
 /* global products: writable, currentRole, bcvRate, adjustStock, activeCategory, searchQuery, logActivity */
 // BASE DE DATOS DE EL PUÑO (otro sistema, aparte de Casa Lucenzo).
-// Por ahora vive en el proyecto de Supabase "casa-lucenzo-dev"
-// (kzthbjjfguivguppqeuq), usado SOLO por El Puño desde el 20/12/2026, hasta
-// pasarlo a una base nueva propia: para mudarlo, cambiar url y key aquí.
-// La key es la publicable (pública por diseño, protegida por RLS).
-if (window.EL_PUNO_MODE) {
-    window.EL_PUNO_DB = {
-        url: 'https://kzthbjjfguivguppqeuq.supabase.co',
-        key: 'sb_publishable_34PJk7x-lmA-M63JH4oRZA_G14TyOU1'
-    };
-}
+// Pendiente: Gustavo decide qué proyecto de Supabase usa El Puño. Al tenerlo,
+// poner aquí su url y su key publicable (pública por diseño, protegida por
+// RLS). Sin esto, /el-puno/ sigue con la base del deploy.
+window.EL_PUNO_DB = window.EL_PUNO_DB || null;
 
 (function () {
     if (!window.EL_PUNO_MODE) return;

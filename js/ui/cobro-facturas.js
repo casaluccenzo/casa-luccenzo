@@ -389,11 +389,30 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
         });
     });
 
+    // EL PUÑO: con Pago Móvil se pide la referencia del banco (campo grande,
+    // obligatorio). El monto va ya puesto con el total de la cuenta.
+    if (window.EL_PUNO_MODE) {
+        const check = q('#mobile-check');
+        check.hidden = selectedMethod !== 'Pago Móvil';
+        check.classList.add('el-puno-mobile-check');
+        /** @type {HTMLDetailsElement} */ (q('#mobile-check details')).open = true;
+        const summary = q('#mobile-check summary');
+        summary.textContent = '📱 Referencia del Pago Móvil';
+        const hint = q('#mobile-check details > small');
+        if (hint) hint.textContent = 'Escribe el número de referencia que sale en el banco.';
+        q('#mobile-bs').value = totalVES.toFixed(2);
+        const bsLabel = q('#mobile-bs').closest('label');
+        if (bsLabel) bsLabel.classList.add('el-puno-hide');
+        q('#mobile-ref').closest('label').firstChild.textContent = 'Número de referencia ';
+        q('#mobile-seen').closest('label').lastChild.textContent = ' Ya vi el pago en el banco';
+    }
+
     q('#mobile-check').addEventListener('input', event => {
         if (/** @type {HTMLElement} */ (event.target).id !== 'mobile-seen') q('#mobile-seen').checked = false;
     });
     q('.btn-confirm-final-pay').addEventListener('click', async event => {
         const optional = /** @type {HTMLDetailsElement} */ (q('#mobile-check details'));
+        if (window.EL_PUNO_MODE && selectedMethod === 'Pago Móvil') optional.open = true;
         if (selectedMethod === 'Pago Móvil' && optional.open &&
             (/** @type {HTMLInputElement} */ (optional.querySelector('#mobile-ref')).value.trim() || /** @type {HTMLInputElement} */ (optional.querySelector('#mobile-bs')).value.trim() ||
                 /** @type {HTMLInputElement} */ (optional.querySelector('#mobile-seen')).checked)) {
@@ -411,7 +430,9 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
                 await window.SupabaseManager.recordMobile(timestamp, receipt);
             } catch (e) {
                 enabled.forEach(/** @param {any} el */ el => { el.disabled = false; });
-                error.textContent = e.message || 'No se pudo comprobar la referencia. Revisa la conexión.';
+                error.textContent = (window.EL_PUNO_MODE && e.message === 'Revisa la referencia completa.')
+                    ? 'Escribe la referencia del banco (solo números, mínimo 6).'
+                    : (e.message || 'No se pudo comprobar la referencia. Revisa la conexión.');
                 return;
             }
         }

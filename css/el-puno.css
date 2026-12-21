@@ -91,3 +91,23 @@ html.el-puno-simple:not(.el-puno-admin) #btn-settings-toggle,
     font-size: 1rem;
     cursor: pointer;
 }
+
+/* Pago Móvil en El Puño: la referencia del banco, grande y obligatoria. */
+.el-puno-mobile-check summary { font-size: 1.1rem; color: var(--color-gold); }
+.el-puno-mobile-check #mobile-ref {
+    font-size: 1.5rem !important;
+    letter-spacing: 0.08em;
+    padding: 0.75rem !important;
+    border: 2px solid var(--color-gold) !important;
+}
+.el-puno-mobile-check label { font-size: 1rem; font-weight: 700; }
+.el-puno-mobile-check #mobile-seen { width: 1.4rem; height: 1.4rem; vertical-align: middle; }
+.el-puno-mobile-ref {
+    display: inline-block;
+    margin-left: 0.4rem;
+    padding: 0 0.4rem;
+    border-radius: 6px;
+    background: rgba(16, 185, 129, 0.15);
+    color: var(--color-success);
+    font-weight: 800;
+}

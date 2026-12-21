@@ -281,6 +281,38 @@ if (window.EL_PUNO_MODE && !window.EL_PUNO_DB) {
             : '✅ Listo: la caja quedó con el menú de El Puño.', 'fa-solid fa-circle-check');
     }
 
+    // Historial: muestra la referencia del Pago Móvil al lado de cada cuenta
+    // (sale de la tabla mobile_receipts de la base de El Puño).
+    async function showMobileRefs() {
+        const list = document.getElementById('sales-history-list') || document;
+        const items = list.querySelectorAll('.history-item[data-stamp]');
+        if (!items.length || !window.SupabaseManager || !window.SupabaseManager.isConfigured()) return;
+        const client = window.SupabaseManager.getClient && window.SupabaseManager.getClient();
+        if (!client) return;
+        const since = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString();
+        const { data, error } = await client.from('mobile_receipts')
+            .select('sale_timestamp,reference').gte('sale_timestamp', since);
+        if (error || !data) return;
+        const byStamp = new Map(data.map(r => [new Date(r.sale_timestamp).getTime(), r.reference]));
+        items.forEach(/** @param {any} item */ item => {
+            const ref = byStamp.get(new Date(item.dataset.stamp).getTime());
+            const time = item.querySelector('.history-item-time');
+            if (!ref || !time || time.querySelector('.el-puno-mobile-ref')) return;
+            const tag = document.createElement('span');
+            tag.className = 'el-puno-mobile-ref';
+            tag.textContent = `Ref. ${ref}`;
+            time.appendChild(tag);
+        });
+    }
+    const originalRenderHistory = window.UIManager && window.UIManager.renderSalesHistory;
+    if (originalRenderHistory) {
+        window.UIManager.renderSalesHistory = function () {
+            const out = originalRenderHistory.apply(this, arguments);
+            showMobileRefs().catch(e => console.warn('El Puño: referencias', e));
+            return out;
+        };
+    }
+
     // Se revisa cada vez que se pinta la vitrina (al entrar, al cargar datos).
     const originalRenderLocal = window.UIManager && window.UIManager.renderLocal;
     if (originalRenderLocal) {

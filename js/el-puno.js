@@ -11,12 +11,48 @@
 // (window.EL_PUNO_DB), nunca contra la de Casa Lucenzo.
 /* global TextEncoder, applyUserRole, products: writable, currentRole, bcvRate, adjustStock, activeCategory, searchQuery, logActivity */
 // BASE DE DATOS DE EL PUÑO (otro sistema, aparte de Casa Lucenzo).
-// Todavía no tiene base propia: mientras EL_PUNO_DB sea null, /el-puno/ es
-// un DEMO que guarda todo SOLO en el navegador donde se abre (localStorage
-// con prefijo "elpuno:"), sin usuario ni clave. Para conectarlo a su base:
-// poner aquí { url, key } (key publicable) de un proyecto de Supabase propio
-// de El Puño. Nunca la de Casa Lucenzo.
-window.EL_PUNO_DB = window.EL_PUNO_DB || null;
+// Proyecto Supabase propio "el-puno" (cuenta aparte de El Puño). La key es
+// la publicable (pública por diseño, como la de Casa Lucenzo en supabase.js);
+// los permisos los pone RLS en esa base. Se crea con el script
+// supabase/el-puno/base-el-puno.sql. Poner null vuelve al DEMO sin base
+// (todo solo en el navegador). Nunca poner aquí la base de Casa Lucenzo.
+window.EL_PUNO_DB = window.EL_PUNO_DB || {
+    url: 'https://lbdtvjevqbpwndcxqvth.supabase.co',
+    key: 'sb_publishable_xLmKG3e2SWH2ZfsVECESAg_nfMOiaDY'
+};
+
+// Siempre en /el-puno/ (con o sin base): letra grande para adultos mayores,
+// un solo perfil (Ventas), sin ajustes.
+if (window.EL_PUNO_MODE) {
+    try { document.documentElement.classList.add('el-puno-simple'); } catch (e) { /* sin DOM */ }
+    if (typeof document.addEventListener === 'function') {
+        document.addEventListener('DOMContentLoaded', () => {
+            const ventasPill = document.querySelector('.btn-quick-user-pill[data-user="vendedora"]');
+            if (ventasPill) ventasPill.setAttribute('data-user', 'ventas');
+            const userInput = /** @type {any} */ (document.getElementById('login-username-input'));
+            if (userInput) userInput.placeholder = 'ventas';
+        });
+    }
+}
+
+// Al pasar del DEMO a la base propia: borrar UNA vez lo que el demo dejó en
+// este teléfono (claves "elpuno:"), para que no se mezcle con la base.
+if (window.EL_PUNO_MODE && window.EL_PUNO_DB) {
+    try {
+        if (!localStorage.getItem('el_puno_base_propia_v1')) {
+            const P = 'elpuno:';
+            for (const store of [localStorage, sessionStorage]) {
+                const keys = [];
+                for (let i = 0; i < store.length; i++) {
+                    const k = store.key(i);
+                    if (k && k.startsWith(P)) keys.push(k.slice(P.length));
+                }
+                keys.forEach(k => store.removeItem(k));
+            }
+            localStorage.setItem('el_puno_base_propia_v1', '1');
+        }
+    } catch (e) { /* sin almacenamiento */ }
+}
 
 // DEMO: menú ya cargado y un solo perfil (Ventas) con clave local.
 if (window.EL_PUNO_MODE && !window.EL_PUNO_DB) {
@@ -65,15 +101,6 @@ if (window.EL_PUNO_MODE && !window.EL_PUNO_DB) {
         return true;
     };
 
-    // Entrada: solo el botón "Ventas" (usuario "ventas"); sin Admin ni Cocina.
-    if (typeof document.addEventListener === 'function') {
-        document.addEventListener('DOMContentLoaded', () => {
-            const ventasPill = document.querySelector('.btn-quick-user-pill[data-user="vendedora"]');
-            if (ventasPill) ventasPill.setAttribute('data-user', 'ventas');
-            const userInput = /** @type {any} */ (document.getElementById('login-username-input'));
-            if (userInput) userInput.placeholder = 'ventas';
-        });
-    }
 }
 
 (function () {

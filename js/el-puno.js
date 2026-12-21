@@ -45,6 +45,80 @@ if (window.EL_PUNO_MODE) {
     }
 }
 
+// INSTALAR EN EL TELÉFONO: botón grande "Instalar" (Android/Chrome/Edge,
+// usa el aviso del navegador) o pasos cortos en iPhone (Compartir > Agregar
+// a inicio). No sale si ya se abrió instalada o si tocaron "Ahora no".
+if (window.EL_PUNO_MODE && typeof window.addEventListener === 'function') {
+    (function () {
+        const DISMISS_KEY = 'el_puno_instalar_cerrado';
+        let deferredPrompt = null;
+        const isInstalled = () => {
+            try {
+                return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+                    /** @type {any} */ (navigator).standalone === true;
+            } catch (e) { return false; }
+        };
+        const dismissed = () => { try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch (e) { return false; } };
+        const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent || '') ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+        function removeCard() {
+            const old = document.getElementById('el-puno-install');
+            if (old) old.remove();
+        }
+
+        function showCard(mode) {
+            if (isInstalled() || dismissed() || !document.body) return;
+            removeCard();
+            const card = document.createElement('div');
+            card.id = 'el-puno-install';
+            card.className = 'el-puno-install';
+            card.setAttribute('role', 'dialog');
+            card.setAttribute('aria-label', 'Instalar El Puño en este teléfono');
+            card.innerHTML = mode === 'ios'
+                ? `<p class="el-puno-install-title">📲 Tener El Puño en la pantalla del teléfono</p>
+                   <ol class="el-puno-install-steps">
+                     <li>Toca el botón <b>Compartir</b> (el cuadro con la flecha ⬆️) abajo en Safari.</li>
+                     <li>Toca <b>"Agregar a inicio"</b> y luego <b>Agregar</b>.</li>
+                   </ol>
+                   <button type="button" class="el-puno-install-later">Entendido</button>`
+                : `<button type="button" class="el-puno-install-btn">📲 Instalar El Puño en este teléfono</button>
+                   <button type="button" class="el-puno-install-later">Ahora no</button>`;
+            const later = card.querySelector('.el-puno-install-later');
+            if (later) later.addEventListener('click', () => {
+                try { localStorage.setItem(DISMISS_KEY, '1'); } catch (e) { /* sin almacenamiento */ }
+                removeCard();
+            });
+            const install = card.querySelector('.el-puno-install-btn');
+            if (install) install.addEventListener('click', async () => {
+                if (!deferredPrompt) return;
+                const p = deferredPrompt;
+                deferredPrompt = null;
+                try {
+                    p.prompt();
+                    const choice = await p.userChoice;
+                    if (choice && choice.outcome === 'accepted') removeCard();
+                } catch (e) { /* el navegador no dejó: queda el botón */ }
+            });
+            document.body.appendChild(card);
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => showCard('android'));
+            } else {
+                showCard('android');
+            }
+        });
+        window.addEventListener('appinstalled', removeCard);
+        if (typeof document.addEventListener === 'function') {
+            document.addEventListener('DOMContentLoaded', () => { if (isIOS()) showCard('ios'); });
+        }
+    })();
+}
+
 // Al pasar del DEMO a la base propia: borrar UNA vez lo que el demo dejó en
 // este teléfono (claves "elpuno:"), para que no se mezcle con la base.
 if (window.EL_PUNO_MODE && window.EL_PUNO_DB) {

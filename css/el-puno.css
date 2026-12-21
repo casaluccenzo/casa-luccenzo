@@ -40,13 +40,14 @@
 }
 
 /* /el-puno/ (con o sin base propia): letra más grande para que la usen
-   adultos mayores; solo el perfil Ventas, sin ajustes. */
+   adultos mayores; perfiles Ventas y Admin (admin solo para precios y
+   productos, con el engranaje), sin Cocina. */
 html.el-puno-simple {
     font-size: 112.5%;
 }
-.el-puno-simple .btn-quick-user-pill[data-user="admin"],
 .el-puno-simple .btn-quick-user-pill[data-user="cocina"],
-.el-puno-simple #btn-settings-toggle,
+.el-puno-simple #btn-cocina,
+html.el-puno-simple:not(.el-puno-admin) #btn-settings-toggle,
 .el-puno-simple #el-puno-menu-banner {
     display: none !important;
 }

@@ -31,6 +31,16 @@ if (window.EL_PUNO_MODE) {
             if (ventasPill) ventasPill.setAttribute('data-user', 'ventas');
             const userInput = /** @type {any} */ (document.getElementById('login-username-input'));
             if (userInput) userInput.placeholder = 'ventas';
+            // Admin (solo para precios y productos): el engranaje se ve
+            // únicamente con el perfil admin (clase el-puno-admin).
+            const originalApply = window.applyUserRole;
+            if (typeof originalApply === 'function') {
+                window.applyUserRole = function (role) {
+                    const out = originalApply.apply(this, arguments);
+                    document.documentElement.classList.toggle('el-puno-admin', role === 'admin');
+                    return out;
+                };
+            }
         });
     }
 }

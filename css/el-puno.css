@@ -40,11 +40,12 @@
 }
 
 /* DEMO de El Puño (sin base propia todavía, todo en el navegador): letra
-   más grande para que la usen adultos mayores, sin candado ni ajustes. */
+   más grande para que la usen adultos mayores; solo el perfil Ventas, sin ajustes. */
 html.el-puno-demo {
     font-size: 112.5%;
 }
-.el-puno-demo #btn-lock-user,
+.el-puno-demo .btn-quick-user-pill[data-user="admin"],
+.el-puno-demo .btn-quick-user-pill[data-user="cocina"],
 .el-puno-demo #btn-settings-toggle,
 .el-puno-demo #el-puno-menu-banner {
     display: none !important;

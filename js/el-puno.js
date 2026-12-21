@@ -9,7 +9,7 @@
 // en la caja solo estos 5 productos, a precio fijo en Bs, y oculta los demás
 // (ocultar no borra ventas ni precios). Va contra la base propia de El Puño
 // (window.EL_PUNO_DB), nunca contra la de Casa Lucenzo.
-/* global applyUserRole, products: writable, currentRole, bcvRate, adjustStock, activeCategory, searchQuery, logActivity */
+/* global TextEncoder, applyUserRole, products: writable, currentRole, bcvRate, adjustStock, activeCategory, searchQuery, logActivity */
 // BASE DE DATOS DE EL PUÑO (otro sistema, aparte de Casa Lucenzo).
 // Todavía no tiene base propia: mientras EL_PUNO_DB sea null, /el-puno/ es
 // un DEMO que guarda todo SOLO en el navegador donde se abre (localStorage
@@ -18,7 +18,7 @@
 // de El Puño. Nunca la de Casa Lucenzo.
 window.EL_PUNO_DB = window.EL_PUNO_DB || null;
 
-// DEMO: menú ya cargado y entrada directa a la caja, sin clave.
+// DEMO: menú ya cargado y un solo perfil (Ventas) con clave local.
 if (window.EL_PUNO_MODE && !window.EL_PUNO_DB) {
     window.EL_PUNO_DEMO = true;
     try {
@@ -37,17 +37,43 @@ if (window.EL_PUNO_MODE && !window.EL_PUNO_DB) {
             }));
             localStorage.setItem('casa_lucenzo_inventory_modular', JSON.stringify(demoMenu));
         }
-        if (!sessionStorage.getItem('casa_lucenzo_active_role')) {
-            sessionStorage.setItem('casa_lucenzo_active_role', 'local');
-            sessionStorage.setItem('casa_lucenzo_active_user', JSON.stringify({ id: 'demo', username: 'caja', name: 'Caja', role: 'venta', active: true }));
-        }
     } catch (e) { /* sin almacenamiento: el demo arranca vacío */ }
 
-    // En el demo no hay clave: "bloquear" (o la inactividad) vuelve a la caja.
-    /** @type {any} */ (window).lockSession = function () {
+    // Un solo perfil: Ventas. Candado básico sin base de datos: se compara el
+    // SHA-256 de "usuario:clave" (la clave no queda escrita aquí, pero no es
+    // seguridad real; con base propia vuelve el login de Supabase).
+    const DEMO_LOGIN_SHA256 = '10610ee30b92dbf2d29c3a7cd85b996b8bf665ebfdb2758fa5a4dcb216346f3d';
+    const sha256Hex = async (text) => {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+    };
+    /** @type {any} */ (window).handleUserLogin = async function (username, password) {
+        const user = String(username || '').trim().toLowerCase();
+        const pass = String(password || '').trim();
+        let ok;
+        try { ok = (await sha256Hex(`${user}:${pass}`)) === DEMO_LOGIN_SHA256; } catch (e) { ok = false; }
+        if (!ok) {
+            window.UIManager.showToast('❌ Usuario o clave incorrectos.', 'fa-solid fa-circle-xmark');
+            return false;
+        }
+        const demoUser = { id: 'ventas', username: 'ventas', name: 'Ventas', role: 'venta', active: true };
+        sessionStorage.setItem('casa_lucenzo_active_user', JSON.stringify(demoUser));
+        localStorage.setItem('casa_lucenzo_active_user', JSON.stringify(demoUser));
         sessionStorage.setItem('casa_lucenzo_active_role', 'local');
         applyUserRole('local');
+        window.UIManager.showToast('🔓 ¡Bienvenido/a!', 'fa-solid fa-user-check');
+        return true;
     };
+
+    // Entrada: solo el botón "Ventas" (usuario "ventas"); sin Admin ni Cocina.
+    if (typeof document.addEventListener === 'function') {
+        document.addEventListener('DOMContentLoaded', () => {
+            const ventasPill = document.querySelector('.btn-quick-user-pill[data-user="vendedora"]');
+            if (ventasPill) ventasPill.setAttribute('data-user', 'ventas');
+            const userInput = /** @type {any} */ (document.getElementById('login-username-input'));
+            if (userInput) userInput.placeholder = 'ventas';
+        });
+    }
 }
 
 (function () {

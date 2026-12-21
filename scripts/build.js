@@ -158,14 +158,33 @@ if (brand) {
             // dead weight. A client-side redirect (not a vercel.json rule)
             // because vercel.json is shared across every tenant's deploy;
             // this stays scoped to brand.json like everything else here.
-            if (meta.redirectHomeToSistema) {
+            // EL PUÑO: "homePath" manda TODO el dominio de la marca a esa ruta
+            // (p. ej. "/el-puno/", la demo para la familia): "/", "/sistema/",
+            // "/admin" y el ícono instalado del teléfono (start_url del manifest).
+            // Así nadie ve el sistema completo ni el login viejo por accidente.
+            // Para volver al sistema normal en ese dominio: quitar "homePath"
+            // de img/brands/<BRAND>/brand.json.
+            const homePath = typeof meta.homePath === 'string' && /^\/[\w-]+\/$/.test(meta.homePath) ? meta.homePath : null;
+            if (homePath) {
+                const homeRe = `^${homePath.slice(0, -1).replace(/[-/]/g, '\\$&')}(\\/|$)`;
+                const sistemaRedirect = `<script>if(!new RegExp(${JSON.stringify(homeRe)}).test(location.pathname))location.replace(${JSON.stringify(homePath)});</script>`;
+                const sistemaHtml = fs.readFileSync(sistemaForBrand, 'utf8')
+                    .replace('<head>', `<head>\n    ${sistemaRedirect}`);
+                fs.writeFileSync(sistemaForBrand, sistemaHtml, 'utf8');
+                manifest.start_url = homePath;
+                manifest.scope = '/';
+                fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
+                console.log(`↪️  /sistema/ y el ícono instalado van a ${homePath}`);
+            }
+            const homeTarget = homePath || '/sistema/';
+            if (meta.redirectHomeToSistema || homePath) {
                 const indexPath = path.join(destDir, 'index.html');
                 if (fs.existsSync(indexPath)) {
                     let indexContent = fs.readFileSync(indexPath, 'utf8');
-                    const redirectScript = '<script>location.replace("/sistema/");</script>';
+                    const redirectScript = `<script>location.replace(${JSON.stringify(homeTarget)});</script>`;
                     indexContent = indexContent.replace('<head>', `<head>\n    ${redirectScript}`);
                     fs.writeFileSync(indexPath, indexContent, 'utf8');
-                    console.log('↪️  index.html redirige a /sistema/');
+                    console.log(`↪️  index.html redirige a ${homeTarget}`);
                 }
             }
 

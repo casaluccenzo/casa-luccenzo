@@ -838,6 +838,27 @@
                         </span>
                     </label>
 
+                    <label class="form-field" style="display: flex; align-items: flex-start; gap: 0.55rem; cursor: pointer; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); border-radius: var(--radius-md); padding: 0.6rem 0.75rem;">
+                        <input type="checkbox" id="edit-prod-deduct-recipe" style="margin-top: 0.15rem; width: 16px; height: 16px; accent-color: var(--color-gold);">
+                        <span style="display: flex; flex-direction: column; gap: 2px;">
+                            <strong style="font-size: 0.78rem; color: var(--color-white);">Descontar receta en venta directa</strong>
+                            <span class="field-hint">Solo para productos hechos al momento en caja (bebidas, jugos). Los pastelitos ya descuentan insumos al despachar desde Cocina.</span>
+                        </span>
+                    </label>
+
+                    <div id="edit-prod-recipes-box" class="hidden" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(201,162,74,0.28); border-radius: var(--radius-md); padding: 0.65rem 0.75rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                        <div style="display: flex; flex-direction: column; gap: 2px;">
+                            <strong style="font-size: 0.78rem; color: var(--color-gold);">Ingredientes por unidad (g / ml)</strong>
+                            <span id="edit-prod-recipe-status" class="field-hint">Sin ingredientes configurados aún.</span>
+                        </div>
+                        <div id="edit-prod-recipes-list" style="display: flex; flex-direction: column; gap: 0.35rem;"></div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;">
+                            <select id="edit-prod-recipe-ingredient" class="form-input" style="flex: 1; min-width: 120px;"></select>
+                            <input type="number" id="edit-prod-recipe-grams" class="form-input" min="1" max="100000" step="any" placeholder="Gramos" style="width: 96px;">
+                            <button type="button" id="btn-add-prod-recipe" class="btn-action-small">+ Agregar</button>
+                        </div>
+                    </div>
+
                     <div class="form-field">
                         <label class="form-label with-icon">
                             <i class="fa-solid fa-image" style="color: var(--color-gold);"></i> FOTO DEL PRODUCTO (opcional)

@@ -1,3 +1,4 @@
+// @ts-check
 // ===== EL PUÑO GUAYANÉS: página oculta /el-puno/ =====
 // APARTE del sistema normal. Solo hace algo con window.EL_PUNO_MODE (entrar
 // por /el-puno/, ver el bloque al inicio de sistema/index.html). Lo que se
@@ -39,7 +40,7 @@ window.EL_PUNO_DB = window.EL_PUNO_DB || null;
         if (visible.some(p => !MENU_IDS.has(p.id))) return false;
         return MENU.every(m => {
             const p = visible.find(x => x.id === m.id);
-            return p && parseFloat(p.price_bs) === m.priceBs && p.name === m.name;
+            return p && parseFloat(String(p.price_bs)) === m.priceBs && p.name === m.name;
         });
     }
 
@@ -55,7 +56,8 @@ window.EL_PUNO_DB = window.EL_PUNO_DB || null;
         banner.className = 'el-puno-menu-banner';
         banner.innerHTML = `<span>La caja todavía no tiene el menú de El Puño (Pastelito y 4 bebidas).</span>
             <button type="button" class="btn-action-small">Dejar el menú de El Puño</button>`;
-        banner.querySelector('button').addEventListener('click', applyMenu);
+        const bannerBtn = banner.querySelector('button');
+        if (bannerBtn) bannerBtn.addEventListener('click', applyMenu);
         view.prepend(banner);
     }
 

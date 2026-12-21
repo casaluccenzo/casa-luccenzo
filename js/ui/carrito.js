@@ -130,6 +130,7 @@ function renderCombosBar(products) {
     if (!offered.length) {
         bar.innerHTML = '';
         bar.classList.add('hidden');
+        renderHabitualesBar(bar, products);
         return;
     }
     bar.classList.remove('hidden');
@@ -150,6 +151,97 @@ function renderCombosBar(products) {
     bar.querySelectorAll('.btn-combo').forEach(btn => {
         btn.addEventListener('click', () => openComboPicker(btn.getAttribute('data-combo'), products));
     });
+    renderHabitualesBar(bar, products);
+}
+
+/**
+ * Botones de "Pedido habitual" (Combos.HABITUALES): uno por cliente fijo cuya
+ * bebida exista en el catálogo. Al tocarlo abre el selector de sabores y los
+ * agrega a la cuenta a su precio normal de venta suelta.
+ * @param {HTMLElement} bar
+ * @param {Array<any>} products
+ */
+function renderHabitualesBar(bar, products) {
+    const C = window.Combos;
+    if (!C || !Array.isArray(C.HABITUALES)) return;
+    const pasteles = (products || []).filter(p => p.category === 'pastelitos' && !C.isHiddenFromSale(p));
+    const offered = C.HABITUALES.filter(h => pasteles.length > 0 && products.some(p => p.id === h.drinkId));
+    if (!offered.length) return;
+    const section = document.createElement('div');
+    section.className = 'habituales-bar';
+    section.innerHTML = `
+        <div class="combos-bar-title"><i class="fa-solid fa-star"></i> Pedido habitual <span class="habituales-note">precio normal, no es combo</span></div>
+        <div class="combos-bar-list">
+            ${offered.map(h => {
+                const drink = products.find(p => p.id === h.drinkId);
+                return `
+                <button type="button" class="btn-combo btn-habitual" data-habitual="${escapeHtml(h.id)}">
+                    <span class="btn-combo-name">${escapeHtml(h.name)}</span>
+                    <span class="btn-combo-desc">${h.pasteles} ${h.pasteles === 1 ? 'pastel' : 'pasteles'} + ${escapeHtml(drink.name)}</span>
+                </button>`;
+            }).join('')}
+        </div>`;
+    section.querySelectorAll('.btn-habitual').forEach(btn => {
+        btn.addEventListener('click', () => openHabitualPicker(btn.getAttribute('data-habitual'), products));
+    });
+    bar.classList.remove('hidden');
+    bar.appendChild(section);
+}
+
+/**
+ * Selector de sabores para el pedido habitual de un cliente fijo.
+ * @param {string | null} habitualId
+ * @param {Array<any>} products
+ */
+function openHabitualPicker(habitualId, products) {
+    const C = window.Combos;
+    const h = C && Array.isArray(C.HABITUALES) ? C.HABITUALES.find(x => x.id === habitualId) : null;
+    if (!h) return;
+    const pasteles = (products || []).filter(p => p.category === 'pastelitos' && !C.isHiddenFromSale(p));
+    const drink = products.find(p => p.id === h.drinkId);
+    if (!pasteles.length || !drink) return;
+    const picked = [];
+
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+        <div class="modal-content">
+            <div class="modal-header">
+                <strong>⭐ ${escapeHtml(h.name)}</strong>
+                <button type="button" class="btn-combo-close" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-body">
+                <p class="combo-picker-hint"></p>
+                <div class="combo-flavor-grid">
+                    ${pasteles.map(p => `<button type="button" class="btn-combo-flavor" data-id="${escapeHtml(p.id)}">${escapeHtml(p.name)}<small>Quedan ${p.stock}</small></button>`).join('')}
+                </div>
+            </div>
+        </div>`;
+    const hint = overlay.querySelector('.combo-picker-hint');
+    const updateHint = () => {
+        if (!hint) return;
+        const names = picked.map(id => (pasteles.find(p => p.id === id) || {}).name).filter(Boolean);
+        hint.textContent = `Elige ${h.pasteles - picked.length} ${h.pasteles - picked.length === 1 ? 'pastel' : 'pasteles'} más (va con ${drink.name}, precio normal).${names.length ? ` Elegidos: ${names.join(', ')}.` : ''}`;
+    };
+    updateHint();
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+    const closeBtn = overlay.querySelector('.btn-combo-close');
+    if (closeBtn) closeBtn.addEventListener('click', close);
+    overlay.querySelectorAll('.btn-combo-flavor').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-id');
+            if (!id) return;
+            picked.push(id);
+            if (picked.length >= h.pasteles) {
+                close();
+                if (window.addHabitualToCart) window.addHabitualToCart(h.id, picked);
+            } else {
+                updateHint();
+            }
+        });
+    });
+    document.body.appendChild(overlay);
 }
 
 /**

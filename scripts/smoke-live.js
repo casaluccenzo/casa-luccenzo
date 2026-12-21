@@ -54,6 +54,40 @@ async function runSmoke(baseUrl, expectedVersion) {
     if (ccPage.status !== 200) throw new Error(`/centro-control HTTP ${ccPage.status}`);
     checks.push('/centro-control HTTP 200');
 
+    const rootPage = await fetchText(`${base}/`);
+    if (rootPage.status !== 200) throw new Error(`/ HTTP ${rootPage.status}`);
+    checks.push('/ HTTP 200');
+
+    const pedidoPage = await fetchText(`${base}/pedido.html`);
+    if (pedidoPage.status !== 200) throw new Error(`/pedido.html HTTP ${pedidoPage.status}`);
+    if (!pedidoPage.text.includes('integrity="sha384-')) throw new Error('/pedido.html sin SRI integrity="sha384-"');
+    if (!pedidoPage.text.includes('formatOrderTotal')) throw new Error('/pedido.html sin formatOrderTotal');
+    checks.push('/pedido.html HTTP 200 (SRI + total Bs)');
+
+    const facturaPage = await fetchText(`${base}/factura/`);
+    if (facturaPage.status !== 200) throw new Error(`/factura/ HTTP ${facturaPage.status}`);
+    checks.push('/factura/ HTTP 200');
+
+    const elPunoPage = await fetchText(`${base}/el-puno/`);
+    if (elPunoPage.status !== 200) throw new Error(`/el-puno/ HTTP ${elPunoPage.status}`);
+    if (!elPunoPage.text.includes('EL_PUNO_MODE')) throw new Error('/el-puno/ sin EL_PUNO_MODE');
+    checks.push('/el-puno/ HTTP 200 (EL_PUNO_MODE)');
+
+    const wifiPage = await fetchText(`${base}/wifi/`);
+    if (wifiPage.status !== 200) throw new Error(`/wifi/ HTTP ${wifiPage.status}`);
+    if (!wifiPage.text.includes('btn-copy-wifi')) throw new Error('/wifi/ sin btn-copy-wifi');
+    checks.push('/wifi/ HTTP 200 (copiar clave)');
+
+    const horaResp = await fetchText(`${base}/api/hora`);
+    if (horaResp.status !== 200) throw new Error(`/api/hora HTTP ${horaResp.status}`);
+    const horaCc = horaResp.headers.get('cache-control') || '';
+    if (!horaCc.includes('no-store')) throw new Error(`/api/hora sin Cache-Control no-store (recibido: ${horaCc})`);
+    const horaJson = JSON.parse(horaResp.text);
+    if (typeof horaJson.now !== 'number' || horaJson.now <= 1700000000000) {
+        throw new Error(`/api/hora devolvió now inválido: ${horaResp.text}`);
+    }
+    checks.push('/api/hora HTTP 200 (no-store)');
+
     return checks;
 }
 

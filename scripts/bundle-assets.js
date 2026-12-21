@@ -61,7 +61,7 @@ function bundleSistemaAssets(destDir, appVersion) {
         return fs.readFileSync(targetCss, 'utf8') + '\n';
     });
 
-    const minCss = minifyCss(inlinedCss);
+    const minCss = minifyCss(inlinedCss.replace(/\r\n/g, '\n')).replace(/\r\n/g, '\n');
     const cssHash = shortHash(minCss);
     const cssBundleFile = `main.${cssHash}.css`;
     fs.writeFileSync(path.join(cssDir, cssBundleFile), minCss, 'utf8');
@@ -103,11 +103,11 @@ function bundleSistemaAssets(destDir, appVersion) {
         if (!fs.existsSync(scriptPath)) {
             throw new Error(`Script JS no encontrado para bundling: ${s.rel}`);
         }
-        combinedParts.push(`// === ${s.rel} ===\n` + fs.readFileSync(scriptPath, 'utf8'));
+        combinedParts.push(`// === ${s.rel} ===\n` + fs.readFileSync(scriptPath, 'utf8').replace(/\r\n/g, '\n'));
     }
 
     const combinedJs = combinedParts.join('\n;\n');
-    const minifiedJs = minifyJs(combinedJs, 'pos.bundle.js');
+    const minifiedJs = minifyJs(combinedJs, 'pos.bundle.js').replace(/\r\n/g, '\n');
     // Verifica que la concatenación + minificación no produzca colisiones ni SyntaxError.
     new vm.Script(minifiedJs, { filename: 'pos.bundle.js' });
 

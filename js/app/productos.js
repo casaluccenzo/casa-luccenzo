@@ -181,6 +181,15 @@ function editProductPrompt(id) {
     if (skuEl) skuEl.value = product.sku || '';
     const taxExemptEl = /** @type {any} */ (document.getElementById('edit-prod-tax-exempt'));
     if (taxExemptEl) taxExemptEl.checked = product.tax_exempt === true;
+    const deductRecipeEl = /** @type {any} */ (document.getElementById('edit-prod-deduct-recipe'));
+    if (deductRecipeEl) deductRecipeEl.checked = product.deduct_recipe_on_sale === true;
+    const recipesBox = document.getElementById('edit-prod-recipes-box');
+    if (recipesBox) {
+        recipesBox.classList.toggle('hidden', product.deduct_recipe_on_sale !== true);
+        if (product.deduct_recipe_on_sale === true) {
+            renderEditProductRecipes(product.id);
+        }
+    }
     const imgUrlEl = /** @type {any} */ (document.getElementById('edit-prod-image-url'));
     if (imgUrlEl) imgUrlEl.value = product.image_url || '';
     renderEditProductImagePreview(product.image_url || '');
@@ -189,6 +198,63 @@ function editProductPrompt(id) {
     renderEditHiddenButton(product);
 
     document.getElementById('edit-product-modal').classList.remove('hidden');
+}
+
+/**
+ * Renderiza el editor inline de ingredientes (en g/ml por unidad) dentro de #edit-product-modal.
+ * Es retrocompatible: si la tabla `product_recipes` (migración 079) aún no existe en la base,
+ * `fetchProductRecipes` devuelve [] sin romper la edición del producto.
+ * @param {string} productId
+ */
+async function renderEditProductRecipes(productId) {
+    const selectEl = /** @type {HTMLSelectElement | null} */ (document.getElementById('edit-prod-recipe-ingredient'));
+    const listEl = document.getElementById('edit-prod-recipes-list');
+    const statusEl = document.getElementById('edit-prod-recipe-status');
+    if (!selectEl || !listEl || !statusEl) return;
+
+    const kgIngredients = Array.isArray(ingredients)
+        ? ingredients.filter(i => i && i.id && (i.unit === 'kg' || !i.unit))
+        : [];
+    if (kgIngredients.length > 0) {
+        selectEl.innerHTML = kgIngredients
+            .map(i => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.name || i.id)}</option>`)
+            .join('');
+    } else {
+        selectEl.innerHTML = '<option value="" disabled selected>Sin ingredientes en kg</option>';
+    }
+
+    listEl.innerHTML = '<span class="field-hint">Cargando receta…</span>';
+    let rows = [];
+    if (window.SupabaseManager?.isConfigured?.() && typeof window.SupabaseManager.fetchProductRecipes === 'function') {
+        rows = await window.SupabaseManager.fetchProductRecipes(productId);
+    }
+
+    if (!Array.isArray(rows) || rows.length === 0) {
+        listEl.innerHTML = '';
+        statusEl.textContent = 'Sin ingredientes configurados aún.';
+        return;
+    }
+
+    const byId = new Map(kgIngredients.map(i => [i.id, i.name || i.id]));
+    listEl.innerHTML = rows.map(row => {
+        const label = byId.get(row.ingredient_id) || row.ingredient_id;
+        return `
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.78rem; padding: 0.25rem 0.45rem; background: rgba(255,255,255,0.03); border-radius: 6px;">
+                <span style="color: var(--color-white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(label)}</span>
+                <span style="display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0;">
+                    <strong style="color: var(--color-gold);">${Number(row.grams_per_unit)} g</strong>
+                    <button type="button" class="btn-settings-action delete" data-del-recipe-ing="${escapeHtml(row.ingredient_id)}" title="Quitar ingrediente" style="font-size: 11px;">✕</button>
+                </span>
+            </div>
+        `;
+    }).join('');
+
+    const calc = window.RecipeCalculator?.computeDirectSaleDeductionKg
+        ? window.RecipeCalculator.computeDirectSaleDeductionKg(rows, 1)
+        : {};
+    const totalKg = Object.values(calc).reduce((sum, v) => sum + Number(v || 0), 0);
+    const totalG = Math.round(totalKg * 1000 * 100) / 100;
+    statusEl.textContent = `Descuento por unidad: ${totalG} g (${(Math.round(totalKg * 10000) / 10000)} kg).`;
 }
 
 function previewProductMargin(prefix) {

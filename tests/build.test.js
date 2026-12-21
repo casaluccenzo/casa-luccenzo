@@ -131,6 +131,41 @@ assert.ok(bSw.includes(`/css/${bRes.cssBundleFile}?v=\${APP_VERSION}`), 'sw.js m
 assert.ok(!bSw.includes('/css/variables.css') && !bSw.includes('/css/layout.css') && !bSw.includes('/css/components.css'), 'sw.js must drop separate CSS precache entries');
 fs.rmSync(bTmp, { recursive: true, force: true });
 
+// Determinismo de hash entre CRLF (Windows) y LF (Linux/Vercel)
+function makeBundleFixture(eol) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-eol-'));
+    fs.mkdirSync(path.join(dir, 'css'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'js'), { recursive: true });
+    fs.mkdirSync(path.join(dir, 'sistema'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'css', 'variables.css'), `:root { --g: 1; }${eol}.el-puno-menu-banner { display: flex; }${eol}`);
+    fs.writeFileSync(path.join(dir, 'css', 'main.css'), `@import url('variables.css?v=1.0.0');${eol}`);
+    fs.writeFileSync(path.join(dir, 'js', 'server-clock.js'), `window.__clk = 1;${eol}`);
+    const scripts = ['server-clock.js'];
+    for (let i = 1; i <= 10; i++) {
+        const f = `m-${i}.js`;
+        scripts.push(f);
+        fs.writeFileSync(path.join(dir, 'js', f), `function fn${i}() {${eol}  return ${i};${eol}}${eol}`);
+    }
+    fs.writeFileSync(
+        path.join(dir, 'sistema', 'index.html'),
+        `<link rel="stylesheet" href="/css/main.css?v=1.0.0">${eol}` +
+        scripts.map(f => `<script src="/js/${f}?v=1.0.0"></script>`).join(eol) + eol
+    );
+    fs.writeFileSync(
+        path.join(dir, 'sw.js'),
+        `const APP_VERSION = '1.0.0';${eol}` +
+        `const SCRIPTS = [${eol}${scripts.map(f => `  '${f}'`).join(',' + eol)}${eol}].map(file => \`/js/\${file}?v=\${APP_VERSION}\`);${eol}` +
+        `const ASSETS_TO_CACHE = [${eol}  \`/css/main.css?v=\${APP_VERSION}\`,${eol}  \`/css/variables.css?v=\${APP_VERSION}\`,${eol}  \`/css/layout.css?v=\${APP_VERSION}\`,${eol}  \`/css/components.css?v=\${APP_VERSION}\`,${eol}  ...SCRIPTS${eol}];${eol}`
+    );
+    const res = bundleSistemaAssets(dir, '1.0.0');
+    fs.rmSync(dir, { recursive: true, force: true });
+    return res;
+}
+const lfRes = makeBundleFixture('\n');
+const crlfRes = makeBundleFixture('\r\n');
+assert.strictEqual(lfRes.cssBundleFile, crlfRes.cssBundleFile, 'CSS hash must match between LF and CRLF');
+assert.strictEqual(lfRes.jsBundleFile, crlfRes.jsBundleFile, 'JS hash must match between LF and CRLF');
+
 // Verificar headers immutable en vercel.json para los bundles con hash
 const vercel = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8'));
 for (const src of ['/js/pos.bundle.(.*).js', '/css/main.(.*).css']) {
@@ -140,25 +175,36 @@ for (const src of ['/js/pos.bundle.(.*).js', '/css/main.(.*).css']) {
     );
 }
 
-// Verificar que verifyBuild valida una build válida y rechaza parciales sin limpiar o @include crudos
+// Verificar que verifyBuild valida una build válida y rechaza parciales, tokens o SRI faltante
 const vTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-vbuild-'));
 fs.mkdirSync(path.join(vTmp, 'css'), { recursive: true });
 fs.mkdirSync(path.join(vTmp, 'js'), { recursive: true });
 fs.mkdirSync(path.join(vTmp, 'sistema'), { recursive: true });
-fs.writeFileSync(path.join(vTmp, 'css', 'main.12345678.css'), 'body{margin:0}');
+fs.mkdirSync(path.join(vTmp, 'factura'), { recursive: true });
+const sri = (n) => Array(n).fill('<script integrity="sha384-abc"></script>').join('');
+fs.writeFileSync(path.join(vTmp, 'css', 'main.12345678.css'), 'body{margin:0}.el-puno-menu-banner{display:flex}');
 fs.writeFileSync(path.join(vTmp, 'js', 'server-clock.js'), 'window.__c=1;');
 fs.writeFileSync(path.join(vTmp, 'js', 'pos.bundle.abcdef12.js'), 'window.__b=1;');
 fs.writeFileSync(path.join(vTmp, 'sistema', 'index.html'),
     '<link rel="stylesheet" href="/css/main.12345678.css?v=2.0.0">' +
     '<script src="/js/server-clock.js?v=2.0.0"></script>' +
     '<script src="/js/pos.bundle.abcdef12.js?v=2.0.0"></script>' +
-    '<section id="view-admin-dashboard"></section>');
+    '<section id="view-admin-dashboard"></section>' + sri(4));
+fs.writeFileSync(path.join(vTmp, 'index.html'), sri(1));
+fs.writeFileSync(path.join(vTmp, 'pedido.html'), sri(1));
+fs.writeFileSync(path.join(vTmp, 'factura', 'index.html'), sri(2));
+fs.writeFileSync(path.join(vTmp, 'sistema', 'centro-control.html'), sri(2));
 fs.writeFileSync(path.join(vTmp, 'sw.js'),
     "const APP_VERSION='2.0.0';const ASSETS=['/css/main.12345678.css','server-clock.js','pos.bundle.abcdef12.js'];");
 const vOk = verifyBuild(vTmp, '2.0.0');
 assert.strictEqual(vOk.cssBundle, 'main.12345678.css');
 assert.strictEqual(vOk.jsBundle, 'pos.bundle.abcdef12.js');
 assert.throws(() => verifyBuild(vTmp, '9.9.9'), /versión|server-clock/i, 'verifyBuild debe fallar con versión distinta');
+fs.writeFileSync(path.join(vTmp, 'pedido.html'), '__APP_VERSION__' + sri(1));
+assert.throws(() => verifyBuild(vTmp, '2.0.0'), /__APP_VERSION__/i, 'verifyBuild debe rechazar __APP_VERSION__ en pedido.html');
+fs.writeFileSync(path.join(vTmp, 'pedido.html'), '<html></html>');
+assert.throws(() => verifyBuild(vTmp, '2.0.0'), /sha384/i, 'verifyBuild debe rechazar pedido.html sin SRI');
+fs.writeFileSync(path.join(vTmp, 'pedido.html'), sri(1));
 fs.mkdirSync(path.join(vTmp, 'sistema', 'partials'));
 assert.throws(() => verifyBuild(vTmp, '2.0.0'), /partials/i, 'verifyBuild debe rechazar www/sistema/partials');
 fs.rmSync(vTmp, { recursive: true, force: true });

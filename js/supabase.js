@@ -360,15 +360,17 @@ async function upsertProduct(product) {
     if ('sku' in product) payload.sku = (typeof product.sku === 'string' && product.sku.trim()) ? product.sku.trim() : null;
     if ('image_url' in product) payload.image_url = sanitizeImageUrl(product.image_url);
     if ('tax_exempt' in product) payload.tax_exempt = product.tax_exempt === true;
+    if ('deduct_recipe_on_sale' in product) payload.deduct_recipe_on_sale = product.deduct_recipe_on_sale === true;
     try {
         const { error } = await client.from('products').upsert(payload);
         if (error) {
             const msg = String(error.message || '');
-            const missingCatalogCol = error.code === 'PGRST204' || error.code === '42703' || /\b(sku|image_url|tax_exempt)\b/i.test(msg);
-            if (missingCatalogCol && ('sku' in payload || 'image_url' in payload || 'tax_exempt' in payload)) {
+            const missingCatalogCol = error.code === 'PGRST204' || error.code === '42703' || /\b(sku|image_url|tax_exempt|deduct_recipe_on_sale)\b/i.test(msg);
+            if (missingCatalogCol && ('sku' in payload || 'image_url' in payload || 'tax_exempt' in payload || 'deduct_recipe_on_sale' in payload)) {
                 delete payload.sku;
                 delete payload.image_url;
                 delete payload.tax_exempt;
+                delete payload.deduct_recipe_on_sale;
                 const retry = await client.from('products').upsert(payload);
                 if (retry.error) throw retry.error;
                 return;
@@ -1527,6 +1529,57 @@ async function upsertProductCategory(cat) {
     }
 }
 
+async function fetchProductRecipes(productId = null) {
+    if (!client) return [];
+    try {
+        let query = client.from('product_recipes')
+            .select('id, product_id, ingredient_id, grams_per_unit, updated_at')
+            .order('ingredient_id', { ascending: true });
+        if (productId) query = query.eq('product_id', String(productId));
+        const { data, error } = await query;
+        if (error) throw error;
+        return Array.isArray(data) ? data : [];
+    } catch (err) {
+        console.warn('fetchProductRecipes fallback:', err && err.message ? err.message : err);
+        return [];
+    }
+}
+
+async function upsertProductRecipe(productId, ingredientId, gramsPerUnit) {
+    if (!client || !productId || !ingredientId) return false;
+    const grams = Number(gramsPerUnit);
+    if (!Number.isFinite(grams) || grams <= 0 || grams > 100000) return false;
+    try {
+        const payload = {
+            product_id: String(productId),
+            ingredient_id: String(ingredientId),
+            grams_per_unit: Math.round(grams * 100) / 100,
+            updated_at: new Date().toISOString()
+        };
+        const { error } = await client.from('product_recipes').upsert(payload, { onConflict: 'location_id,product_id,ingredient_id' });
+        if (error) throw error;
+        return true;
+    } catch (err) {
+        console.warn('upsertProductRecipe failed:', err && err.message ? err.message : err);
+        return false;
+    }
+}
+
+async function deleteProductRecipe(productId, ingredientId) {
+    if (!client || !productId || !ingredientId) return false;
+    try {
+        const { error } = await client.from('product_recipes')
+            .delete()
+            .eq('product_id', String(productId))
+            .eq('ingredient_id', String(ingredientId));
+        if (error) throw error;
+        return true;
+    } catch (err) {
+        console.warn('deleteProductRecipe failed:', err && err.message ? err.message : err);
+        return false;
+    }
+}
+
 async function deleteProductCategory(slug) {
     if (!client || !slug) return false;
     try {
@@ -2488,6 +2541,9 @@ window.SupabaseManager = {
     fetchProductCategories,
     upsertProductCategory,
     deleteProductCategory,
+    fetchProductRecipes,
+    upsertProductRecipe,
+    deleteProductRecipe,
     insertSaleDiscount,
     fetchDiscountsSummary,
     fetchCustomerDirectory,

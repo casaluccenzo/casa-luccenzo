@@ -38,12 +38,31 @@ const { fetchWithTimeout, sendTelegramMessage, SupabaseRest } = require('../lib/
     assert.strictEqual(isSafeExternalUrl('data:text/html,<script>alert(1)</script>'), false);
     assert.strictEqual(isSafeExternalUrl(''), false);
 
-    // 4. Verificación estática de desktop/main.js
+    // 4. Verificación estática de desktop/main.js y empaquetado desktop/package.json
     const mainJs = fs.readFileSync(path.join(__dirname, '..', 'desktop/main.js'), 'utf8');
     assert.ok(mainJs.includes('resolveAppFilePath'));
     assert.ok(mainJs.includes('setWindowOpenHandler'));
     assert.ok(mainJs.includes('shell.openExternal'));
     assert.ok(mainJs.includes('will-navigate'));
+
+    const rootPkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+    const desktopPkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'desktop/package.json'), 'utf8'));
+    assert.strictEqual(desktopPkg.version, rootPkg.version, 'desktop/package.json debe coincidir en versión con package.json');
+    const buildFiles = desktopPkg.build && desktopPkg.build.files;
+    assert.ok(Array.isArray(buildFiles), 'desktop/package.json build.files debe ser un arreglo');
+    assert.ok(buildFiles.includes('routes.js'), 'desktop/package.json build.files debe incluir routes.js');
+
+    const localRequireRe = /require\(\s*['"]\.\/([^'"]+)['"]\s*\)/g;
+    for (const file of buildFiles) {
+        if (!file.endsWith('.js')) continue;
+        const src = fs.readFileSync(path.join(__dirname, '..', 'desktop', file), 'utf8');
+        let match;
+        while ((match = localRequireRe.exec(src)) !== null) {
+            let target = match[1];
+            if (!target.endsWith('.js') && !target.endsWith('.json')) target += '.js';
+            assert.ok(buildFiles.includes(target), `${file} requiere ./${match[1]}, pero ${target} falta en desktop/package.json build.files`);
+        }
+    }
 
     // 5. fetchWithTimeout, sendTelegramMessage y SupabaseRest.rawGet
     const prevFetch = global.fetch;

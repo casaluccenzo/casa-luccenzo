@@ -29,6 +29,7 @@
       "preload.js",
       "updater.js",
       "menu.js",
+      "routes.js",
       "package.json"
     ],
     "extraResources": [

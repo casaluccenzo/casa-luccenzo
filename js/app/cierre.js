@@ -851,6 +851,14 @@ async function closeDayAndResetLogs() {
     _closeDayInProgress = true;
 
     try {
+        // EL PUÑO: no cerrar con cuentas sin cobrar (se perderían de la caja).
+        if (window.EL_PUNO_MODE && window.ElPuno) {
+            const open = window.ElPuno.openAccounts(salesLog, window.bcvRate || bcvRate);
+            if (open.length) {
+                window.UIManager.showToast('Primero cobra: ' + open.join(', ') + '. Después cierra la caja.', 'fa-solid fa-triangle-exclamation', 10000);
+                return false;
+            }
+        }
         // Ventas hechas sin conexión que aún no llegan al servidor: si se
         // cierra antes de subirlas, quedan fuera del informe del día.
         if (window.SupabaseManager.isConfigured()) {

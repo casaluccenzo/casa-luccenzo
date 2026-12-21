@@ -309,6 +309,7 @@ if (window.EL_PUNO_MODE && !window.EL_PUNO_DB) {
                     timestamp: key,
                     client: m ? m[2] : 'Cliente',
                     method: sale.payment_method || sale.paymentMethod || (m && m[3]) || '',
+                    paid: /\(Pagado/.test(String(sale.name || '')),
                     items: new Map(),
                     total: 0
                 });
@@ -323,9 +324,12 @@ if (window.EL_PUNO_MODE && !window.EL_PUNO_DB) {
         let refs = new Map();
         try { refs = await fetchMobileRefs(since); } catch (e) { /* sin referencias: el resumen sale igual */ }
 
-        const total = list.reduce((sum, g) => sum + g.total, 0);
+        // Cuenta sin cobrar: sin "(Pagado ...)" en el nombre. No suma al total.
+        const isOpen = g => !g.paid;
+        const paidList = list.filter(g => !isOpen(g));
+        const total = paidList.reduce((sum, g) => sum + g.total, 0);
         const byMethod = new Map();
-        list.forEach(g => {
+        paidList.forEach(g => {
             const k = /m[oó]vil/i.test(g.method) ? 'Pago Móvil' : 'Efectivo';
             const cur = byMethod.get(k) || { n: 0, total: 0 };
             byMethod.set(k, { n: cur.n + 1, total: cur.total + g.total });
@@ -338,13 +342,26 @@ if (window.EL_PUNO_MODE && !window.EL_PUNO_DB) {
             const time = new Date(g.timestamp).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Caracas' });
             const items = [...g.items].map(([name, n]) => `${n} ${name}`).join(', ');
             const ref = refs.get(new Date(g.timestamp).getTime());
-            const pay = /m[oó]vil/i.test(g.method) ? `📱 Ref ${ref || 'sin referencia'}` : '💵 Efectivo';
+            const pay = isOpen(g) ? '⏳ Sin cobrar'
+                : /m[oó]vil/i.test(g.method) ? `📱 Ref ${ref || 'sin referencia'}` : '💵 Efectivo';
             lines.push(`${i + 1}. ${time} · ${g.client} · ${bs(g.total)} · ${pay}`, `   ${items}`);
         });
         if (!list.length) lines.push('Sin ventas.');
         return lines.join('\n');
     }
-    window.ElPuno = { buildCloseReport };
+    /** Cuentas sin cobrar de la lista de ventas: ['Carlos (Bs 8.200)', ...]. */
+    function openAccounts(sales, rate) {
+        const groups = new Map();
+        for (const sale of (sales || [])) {
+            if (!sale || !sale.timestamp || /\(Pagado/.test(String(sale.name || ''))) continue;
+            const m = String(sale.name || '').match(/\[(.*)\]/);
+            const g = groups.get(sale.timestamp) || { client: m ? m[1] : 'Cliente', total: 0 };
+            g.total += (Number(sale.price) || 0) * (parseFloat(sale.bcvRate || sale.bcv_rate) || rate || 1);
+            groups.set(sale.timestamp, g);
+        }
+        return [...groups.values()].map(g => `${g.client} (Bs ${Math.round(g.total).toLocaleString('es-VE')})`);
+    }
+    window.ElPuno = { buildCloseReport, openAccounts };
 
     // Historial: muestra la referencia del Pago Móvil al lado de cada cuenta
     // (sale de la tabla mobile_receipts de la base de El Puño).

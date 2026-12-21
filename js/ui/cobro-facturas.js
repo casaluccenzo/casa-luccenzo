@@ -432,11 +432,14 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
                 await waitPendingSaleWrite(timestamp);
                 await window.SupabaseManager.recordMobile(timestamp, { reference: ref, bs: Number(totalVES.toFixed(2)) });
             } catch (e) {
-                submit.disabled = false;
-                error.textContent = /repetida/i.test(e.message || '')
-                    ? 'Esta cuenta ya tiene otra referencia guardada.'
-                    : 'No se pudo guardar la referencia. Revisa el internet y toca otra vez.';
-                return;
+                // Si la referencia de esta cuenta ya quedó guardada en un intento
+                // anterior (se cortó antes de marcarla cobrada), seguir y cobrar.
+                const saved = /repetida/i.test(e.message || '') && await mobileAlreadySaved(timestamp);
+                if (!saved) {
+                    submit.disabled = false;
+                    error.textContent = 'No se pudo guardar la referencia. Revisa el internet y toca otra vez.';
+                    return;
+                }
             }
             const updatedName = q('#pay-client-name-input').value.trim() || 'Cliente';
             closeModal();
@@ -1168,4 +1171,17 @@ async function showInvoiceModal({ cart = [], clientName = '', clientRif = '', ti
         showToast(`🧾 Factura N° ${window.InvoiceRenderer.pad5(invoice.number)} emitida.`, 'fa-solid fa-file-invoice-dollar');
         await showInvoice(invoice);
     });
+}
+
+/** EL PUÑO: ¿la cuenta ya tiene su referencia de Pago Móvil guardada? */
+async function mobileAlreadySaved(timestamp) {
+    try {
+        const client = window.SupabaseManager.getClient && window.SupabaseManager.getClient();
+        if (!client) return false;
+        const { data, error } = await client.from('mobile_receipts').select('reference')
+            .eq('sale_timestamp', timestamp).limit(1);
+        return !error && Array.isArray(data) && data.length > 0;
+    } catch (e) {
+        return false;
+    }
 }

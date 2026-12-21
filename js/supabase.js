@@ -27,7 +27,8 @@ const DEFAULT_SUPABASE_KEY = "__SUPABASE_ANON_KEY__";
 function getSupabaseConfig() {
     // EL PUÑO (página oculta /el-puno/): OTRO SISTEMA con su propia base
     // (window.EL_PUNO_DB, en js/el-puno.js). Nunca toca la de Casa Lucenzo.
-    if (window.EL_PUNO_MODE && window.EL_PUNO_DB) return { url: window.EL_PUNO_DB.url, key: window.EL_PUNO_DB.key };
+    // Sin base propia todavía: DEMO, todo se guarda solo en este navegador.
+    if (window.EL_PUNO_MODE) return window.EL_PUNO_DB ? { url: window.EL_PUNO_DB.url, key: window.EL_PUNO_DB.key } : { url: '', key: '' };
     const prefs = window.StorageManager ? window.StorageManager.loadPreferences() : {};
     const url = prefs.supabaseUrl || (DEFAULT_SUPABASE_URL !== '__SUPABASE_URL__' ? DEFAULT_SUPABASE_URL : 'https://xttpaqokeyywjaajvjyu.supabase.co');
     const key = prefs.supabaseKey || (DEFAULT_SUPABASE_KEY !== '__SUPABASE_ANON_KEY__' ? DEFAULT_SUPABASE_KEY : 'sb_publishable_ZkI5REhQ3HMJFat15ENjsQ_fyd66_TX');

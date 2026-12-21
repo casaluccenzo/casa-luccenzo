@@ -9,12 +9,46 @@
 // en la caja solo estos 5 productos, a precio fijo en Bs, y oculta los demás
 // (ocultar no borra ventas ni precios). Va contra la base propia de El Puño
 // (window.EL_PUNO_DB), nunca contra la de Casa Lucenzo.
-/* global products: writable, currentRole, bcvRate, adjustStock, activeCategory, searchQuery, logActivity */
+/* global applyUserRole, products: writable, currentRole, bcvRate, adjustStock, activeCategory, searchQuery, logActivity */
 // BASE DE DATOS DE EL PUÑO (otro sistema, aparte de Casa Lucenzo).
-// Pendiente: Gustavo decide qué proyecto de Supabase usa El Puño. Al tenerlo,
-// poner aquí su url y su key publicable (pública por diseño, protegida por
-// RLS). Sin esto, /el-puno/ sigue con la base del deploy.
+// Todavía no tiene base propia: mientras EL_PUNO_DB sea null, /el-puno/ es
+// un DEMO que guarda todo SOLO en el navegador donde se abre (localStorage
+// con prefijo "elpuno:"), sin usuario ni clave. Para conectarlo a su base:
+// poner aquí { url, key } (key publicable) de un proyecto de Supabase propio
+// de El Puño. Nunca la de Casa Lucenzo.
 window.EL_PUNO_DB = window.EL_PUNO_DB || null;
+
+// DEMO: menú ya cargado y entrada directa a la caja, sin clave.
+if (window.EL_PUNO_MODE && !window.EL_PUNO_DB) {
+    window.EL_PUNO_DEMO = true;
+    try {
+        document.documentElement.classList.add('el-puno-demo');
+        if (!localStorage.getItem('casa_lucenzo_inventory_modular')) {
+            const demoMenu = /** @type {any[]} */ ([
+                ['pastelito', 'Pastelito', 'pastelitos', 'unid.', 2000, 60],
+                ['malta', 'Malta Retornable', 'bebidas', 'botellas', 1000, 24],
+                ['malta_desechable', 'Malta Desechable', 'bebidas', 'unid.', 1100, 24],
+                ['papelon_con_limon', 'Papelón con limón', 'bebidas', 'vasos', 1000, 24],
+                ['pepsi', 'Pepsi', 'bebidas', 'unid.', 1000, 24]
+            ]).map(([id, name, category, unit, priceBs, max]) => ({
+                id, name, category, unit, price_bs: priceBs,
+                price: Math.round((priceBs / 700) * 100) / 100,
+                stock: max, initial_stock: max, min: 0, max, cost: 0
+            }));
+            localStorage.setItem('casa_lucenzo_inventory_modular', JSON.stringify(demoMenu));
+        }
+        if (!sessionStorage.getItem('casa_lucenzo_active_role')) {
+            sessionStorage.setItem('casa_lucenzo_active_role', 'local');
+            sessionStorage.setItem('casa_lucenzo_active_user', JSON.stringify({ id: 'demo', username: 'caja', name: 'Caja', role: 'venta', active: true }));
+        }
+    } catch (e) { /* sin almacenamiento: el demo arranca vacío */ }
+
+    // En el demo no hay clave: "bloquear" (o la inactividad) vuelve a la caja.
+    /** @type {any} */ (window).lockSession = function () {
+        sessionStorage.setItem('casa_lucenzo_active_role', 'local');
+        applyUserRole('local');
+    };
+}
 
 (function () {
     if (!window.EL_PUNO_MODE) return;
@@ -28,10 +62,10 @@ window.EL_PUNO_DB = window.EL_PUNO_DB || null;
     ];
     const MENU_IDS = new Set(MENU.map(m => m.id));
 
-    // Con su propia base, el aviso puede salir en cualquier deploy: nunca
-    // toca la base de Casa Lucenzo.
+    // Con base propia, o en el deploy de El Puño. Nunca toca la base de
+    // Casa Lucenzo (en el demo no hay base: todo queda en el navegador).
     function isElPunoDeploy() {
-        return !!window.EL_PUNO_DB;
+        return !!window.EL_PUNO_DB || window.APP_BRAND === 'el-puno-guayanes';
     }
 
     /** ¿La caja ya tiene exactamente el menú de El Puño? */

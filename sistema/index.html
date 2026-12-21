@@ -14,13 +14,14 @@
             // OTRO SISTEMA, OTRA BASE: El Puño usa su propia base de Supabase
             // (window.EL_PUNO_DB en js/el-puno.js), y lo que guarda en este
             // equipo va con el prefijo "elpuno:" para no mezclarse nunca con
-            // los datos de /sistema/ en el mismo navegador.
+            // los datos de /sistema/ en el mismo navegador (localStorage y
+            // sessionStorage).
             (function () {
                 var P = 'elpuno:', proto = Storage.prototype;
                 var get = proto.getItem, set = proto.setItem, del = proto.removeItem;
-                proto.getItem = function (k) { return get.call(this, this === window.localStorage ? P + k : k); };
-                proto.setItem = function (k, v) { return set.call(this, this === window.localStorage ? P + k : k, v); };
-                proto.removeItem = function (k) { return del.call(this, this === window.localStorage ? P + k : k); };
+                proto.getItem = function (k) { return get.call(this, P + k); };
+                proto.setItem = function (k, v) { return set.call(this, P + k, v); };
+                proto.removeItem = function (k) { return del.call(this, P + k); };
             })();
         }
     </script>

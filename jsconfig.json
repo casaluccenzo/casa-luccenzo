@@ -65,6 +65,7 @@
     "js/storage.js",
     "js/supabase.js",
     "js/supervisor.js",
+    "js/temas.js",
     "js/ui/ajustes.js",
     "js/ui/caja.js",
     "js/ui/carrito.js",

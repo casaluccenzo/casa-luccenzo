@@ -89,6 +89,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bcryptjs@3.0.3/umd/index.js" integrity="sha384-f1NR6kH8ccNxh9nal5W5FdbK0m8WrusZnHAjvzvDCiCkCakNyhvNL1tRfXfpv/0M" crossorigin="anonymous"></script>
     <!-- shared.js first: it owns escapeHtml/showToast, used by every module below -->
     <!-- intl-cache.js primero: reusa los formateadores de números/fechas (solo velocidad, mismo texto) -->
+    <script src="/js/temas.js?v=__APP_VERSION__"></script>
     <script src="/js/intl-cache.js?v=__APP_VERSION__"></script>
     <script src="/js/ui/shared.js?v=__APP_VERSION__"></script>
     <script src="/js/storage.js?v=__APP_VERSION__"></script>
@@ -211,6 +212,10 @@
                 <!-- Quick command/search palette trigger (Ctrl+K) -->
                 <button id="btn-quick-menu" class="btn-lock btn-quick-menu" title="Buscador rápido (Ctrl+K)" aria-label="Buscador rápido">
                     <i class="fa-solid fa-magnifying-glass"></i>
+                </button>
+                <!-- Botón de paleta para rotar temas de color (js/temas.js) -->
+                <button id="btn-tema" class="btn-lock" type="button" title="Cambiar colores" aria-label="Cambiar colores">
+                    <i class="fa-solid fa-palette"></i>
                 </button>
                 <!-- Lock button to lock screen and change user role -->
                 <button id="btn-lock-user" class="btn-lock" title="Bloquear Pantalla / Cambiar Rol">

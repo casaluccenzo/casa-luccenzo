@@ -281,19 +281,78 @@ if (window.EL_PUNO_MODE && !window.EL_PUNO_DB) {
             : '✅ Listo: la caja quedó con el menú de El Puño.', 'fa-solid fa-circle-check');
     }
 
+    /** Referencias de Pago Móvil (últimos 4 números) por hora de la cuenta. */
+    async function fetchMobileRefs(sinceIso) {
+        if (!window.SupabaseManager || !window.SupabaseManager.isConfigured()) return new Map();
+        const client = window.SupabaseManager.getClient && window.SupabaseManager.getClient();
+        if (!client) return new Map();
+        const { data, error } = await client.from('mobile_receipts')
+            .select('sale_timestamp,reference').gte('sale_timestamp', sinceIso);
+        if (error || !data) return new Map();
+        return new Map(data.map(r => [new Date(r.sale_timestamp).getTime(), r.reference]));
+    }
+
+    /**
+     * Resumen del cierre para WhatsApp: total, por método de pago y cada
+     * venta por separado con su referencia de Pago Móvil.
+     */
+    async function buildCloseReport(sales, dateLabel, rate) {
+        const bs = n => 'Bs ' + Math.round(n).toLocaleString('es-VE');
+        const groups = new Map();
+        for (const sale of (sales || [])) {
+            if (!sale || !sale.timestamp) continue;
+            const m = String(sale.name || '').match(/^(.*?)\s+\[(.*)\](?:\s*\(Pagado(?: - (.*?))?\))?$/);
+            const product = m ? m[1] : String(sale.name || '');
+            const key = sale.timestamp;
+            if (!groups.has(key)) {
+                groups.set(key, {
+                    timestamp: key,
+                    client: m ? m[2] : 'Cliente',
+                    method: sale.payment_method || sale.paymentMethod || (m && m[3]) || '',
+                    items: new Map(),
+                    total: 0
+                });
+            }
+            const g = groups.get(key);
+            const r = parseFloat(sale.bcvRate || sale.bcv_rate) || rate || 1;
+            g.total += (Number(sale.price) || 0) * r;
+            g.items.set(product, (g.items.get(product) || 0) + 1);
+        }
+        const list = [...groups.values()].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+        const since = list.length ? new Date(new Date(list[0].timestamp).getTime() - 60000).toISOString() : new Date().toISOString();
+        let refs = new Map();
+        try { refs = await fetchMobileRefs(since); } catch (e) { /* sin referencias: el resumen sale igual */ }
+
+        const total = list.reduce((sum, g) => sum + g.total, 0);
+        const byMethod = new Map();
+        list.forEach(g => {
+            const k = /m[oó]vil/i.test(g.method) ? 'Pago Móvil' : 'Efectivo';
+            const cur = byMethod.get(k) || { n: 0, total: 0 };
+            byMethod.set(k, { n: cur.n + 1, total: cur.total + g.total });
+        });
+
+        const lines = [`🥐 *EL PUÑO GUAYANÉS*`, `📅 Cierre ${dateLabel}`, '', `💰 *Total: ${bs(total)}*`];
+        for (const [k, v] of byMethod) lines.push(`${k === 'Pago Móvil' ? '📱' : '💵'} ${k}: ${bs(v.total)} (${v.n})`);
+        lines.push('', `🧾 *Ventas (${list.length})*`);
+        list.forEach((g, i) => {
+            const time = new Date(g.timestamp).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Caracas' });
+            const items = [...g.items].map(([name, n]) => `${n} ${name}`).join(', ');
+            const ref = refs.get(new Date(g.timestamp).getTime());
+            const pay = /m[oó]vil/i.test(g.method) ? `📱 Ref ${ref || 'sin referencia'}` : '💵 Efectivo';
+            lines.push(`${i + 1}. ${time} · ${g.client} · ${bs(g.total)} · ${pay}`, `   ${items}`);
+        });
+        if (!list.length) lines.push('Sin ventas.');
+        return lines.join('\n');
+    }
+    window.ElPuno = { buildCloseReport };
+
     // Historial: muestra la referencia del Pago Móvil al lado de cada cuenta
     // (sale de la tabla mobile_receipts de la base de El Puño).
     async function showMobileRefs() {
         const list = document.getElementById('sales-history-list') || document;
         const items = list.querySelectorAll('.history-item[data-stamp]');
         if (!items.length || !window.SupabaseManager || !window.SupabaseManager.isConfigured()) return;
-        const client = window.SupabaseManager.getClient && window.SupabaseManager.getClient();
-        if (!client) return;
-        const since = new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString();
-        const { data, error } = await client.from('mobile_receipts')
-            .select('sale_timestamp,reference').gte('sale_timestamp', since);
-        if (error || !data) return;
-        const byStamp = new Map(data.map(r => [new Date(r.sale_timestamp).getTime(), r.reference]));
+        const byStamp = await fetchMobileRefs(new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString());
         items.forEach(/** @param {any} item */ item => {
             const ref = byStamp.get(new Date(item.dataset.stamp).getTime());
             const time = item.querySelector('.history-item-time');

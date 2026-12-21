@@ -106,6 +106,15 @@ function validateTenders(rows, values) {
     return { payments, difference };
 }
 
+/** EL PUÑO: el cierre manda los cobros tal cual (sin contar), como pide cl_close_reviewed. */
+async function elPunoTenderSnapshot() {
+    const report = currentReportData;
+    const api = window.SupabaseManager;
+    const rows = api.isTestEnvironment() ? [] : await api.operacionCaja('cl_tenders', {});
+    if (report !== currentReportData || !Array.isArray(rows)) return;
+    report.tenderReview = () => ({ p_rows: rows.map(r => ({ ...r, actual: null })), p_ack: true });
+}
+
 async function openTenderReview() {
     const report = currentReportData;
     const panel = document.createElement('section');
@@ -217,8 +226,13 @@ function openDayCloseModal() {
     currentReportData = { sales: salesLog, expenses: expenses, dateLabel: todayLabel, rate: currentRate, isHistory: false };
     setDayCloseModalShift(null);
     window.UIManager.renderDayCloseModal(salesLog, expenses, products, todayLabel, currentRate);
-    if (window.SupabaseManager?.isConfigured()) checkCloseInvoices(false);
-    if (window.SupabaseManager?.isConfigured()) openTenderReview();
+    if (window.EL_PUNO_MODE) {
+        // EL PUÑO: sin facturas ni cuadre; cerrar es solo mandar el resumen.
+        if (window.SupabaseManager?.isConfigured()) elPunoTenderSnapshot();
+    } else {
+        if (window.SupabaseManager?.isConfigured()) checkCloseInvoices(false);
+        if (window.SupabaseManager?.isConfigured()) openTenderReview();
+    }
     document.getElementById('day-close-modal').classList.remove('hidden');
 }
 
@@ -845,12 +859,12 @@ async function closeDayAndResetLogs() {
                 window.UIManager.showToast('Hay ventas pendientes. Recupera la conexión y vuelve a cerrar.', 'fa-solid fa-triangle-exclamation');
                 return false;
             }
-            if (!await checkCloseInvoices(true)) return false;
+            if (!window.EL_PUNO_MODE && !await checkCloseInvoices(true)) return false;
         }
         let review;
         if (window.SupabaseManager.isConfigured()) {
             try {
-                if (!currentReportData.tenderReview) throw Error('Espera el cuadre o vuelve a abrir el cierre para actualizarlo.');
+                if (!currentReportData.tenderReview) throw Error(window.EL_PUNO_MODE ? 'Espera un momento y toca otra vez.' : 'Espera el cuadre o vuelve a abrir el cierre para actualizarlo.');
                 review = currentReportData.tenderReview();
             } catch (error) {
                 window.UIManager.showToast(error.message, 'fa-solid fa-triangle-exclamation', 8000);

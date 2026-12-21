@@ -399,12 +399,16 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
         const summary = q('#mobile-check summary');
         summary.textContent = '📱 Referencia del Pago Móvil';
         const hint = q('#mobile-check details > small');
-        if (hint) hint.textContent = 'Escribe el número de referencia que sale en el banco.';
+        if (hint) hint.remove();
+        const note = q('#mobile-check details > div:not([role])');
+        if (note) note.remove();
         q('#mobile-bs').value = totalVES.toFixed(2);
         const bsLabel = q('#mobile-bs').closest('label');
         if (bsLabel) bsLabel.classList.add('el-puno-hide');
-        q('#mobile-ref').closest('label').firstChild.textContent = 'Número de referencia ';
-        q('#mobile-seen').closest('label').lastChild.textContent = ' Ya vi el pago en el banco';
+        q('#mobile-ref').closest('label').firstChild.textContent = 'Últimos 4 números ';
+        q('#mobile-ref').maxLength = 4;
+        q('#mobile-ref').placeholder = '0000';
+        q('#mobile-seen').closest('label').classList.add('el-puno-hide');
     }
 
     q('#mobile-check').addEventListener('input', event => {
@@ -412,7 +416,33 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
     });
     q('.btn-confirm-final-pay').addEventListener('click', async event => {
         const optional = /** @type {HTMLDetailsElement} */ (q('#mobile-check details'));
-        if (window.EL_PUNO_MODE && selectedMethod === 'Pago Móvil') optional.open = true;
+        if (window.EL_PUNO_MODE && selectedMethod === 'Pago Móvil') {
+            // EL PUÑO: solo los últimos 4 números de la referencia, sin casilla.
+            const submit = /** @type {HTMLButtonElement} */ (event.currentTarget);
+            const error = q('#mobile-error');
+            const ref = q('#mobile-ref').value.trim();
+            if (!/^[0-9]{4}$/.test(ref)) {
+                error.textContent = 'Escribe los últimos 4 números de la referencia.';
+                q('#mobile-ref').focus();
+                return;
+            }
+            error.textContent = '';
+            submit.disabled = true;
+            try {
+                await waitPendingSaleWrite(timestamp);
+                await window.SupabaseManager.recordMobile(timestamp, { reference: ref, bs: Number(totalVES.toFixed(2)) });
+            } catch (e) {
+                submit.disabled = false;
+                error.textContent = /repetida/i.test(e.message || '')
+                    ? 'Esta cuenta ya tiene otra referencia guardada.'
+                    : 'No se pudo guardar la referencia. Revisa el internet y toca otra vez.';
+                return;
+            }
+            const updatedName = q('#pay-client-name-input').value.trim() || 'Cliente';
+            closeModal();
+            if (onSelect) onSelect(selectedMethod, updatedName, '');
+            return;
+        }
         if (selectedMethod === 'Pago Móvil' && optional.open &&
             (/** @type {HTMLInputElement} */ (optional.querySelector('#mobile-ref')).value.trim() || /** @type {HTMLInputElement} */ (optional.querySelector('#mobile-bs')).value.trim() ||
                 /** @type {HTMLInputElement} */ (optional.querySelector('#mobile-seen')).checked)) {

@@ -6251,3 +6251,8 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.products, public.sales, pub
   public.activity_logs, public.active_sessions, public.pedidos_online;
 
 -- Listo. Para cambiar un precio: Table Editor > products > price_bs.
+
+-- ===== Ajuste El Puño (21/12/2026): referencia = últimos 4 números =====
+ALTER TABLE public.mobile_receipts DROP CONSTRAINT IF EXISTS mobile_receipts_location_id_reference_key;
+ALTER TABLE public.mobile_receipts DROP CONSTRAINT IF EXISTS mobile_receipts_reference_check;
+ALTER TABLE public.mobile_receipts ADD CONSTRAINT mobile_receipts_reference_check CHECK (reference ~ '^[0-9]{4,24}$');

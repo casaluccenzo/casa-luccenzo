@@ -280,9 +280,9 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
                 Cliente: <strong style="color: var(--color-white);">${escapeHtml(safeClientName)}</strong> ${safeClientRif ? '('+escapeHtml(safeClientRif)+')' : ''}
             </div>
             <div style="font-size: 1.4rem; font-weight: 900; color: var(--color-gold); margin-top: 0.2rem;">
-                $${totalUSD.toFixed(2)} USD
+                ${window.EL_PUNO_MODE ? formatVES(totalVES) : `$${totalUSD.toFixed(2)} USD`}
             </div>
-            <div style="font-size: 0.85rem; color: var(--color-success); font-weight: 800; margin-top: 0.1rem;">
+            <div class="el-puno-hide" style="font-size: 0.85rem; color: var(--color-success); font-weight: 800; margin-top: 0.1rem;">
                 ${formatVES(totalVES)} <span style="font-size: 0.7rem; color: var(--color-text-muted); font-weight: normal;">(Tasa: ${rate.toFixed(2)} Bs.)</span>
             </div>
         </div>

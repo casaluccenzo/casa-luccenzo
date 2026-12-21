@@ -1,0 +1,630 @@
+/* ===== TEMAS DE COLOR (botón de la paleta, js/temas.js) =====
+   Pastel + dorado + azul marino. Solo aplica cuando <html> lleva data-tema:
+   sin elegir tema, el sistema se ve como siempre.
+   Para quitarlo del todo: borrar este archivo, su @import en main.css,
+   js/temas.js (y su línea en sistema/index.html y sw.js) y #btn-tema.
+
+   - "oscuro": marino intenso en toda la pantalla.
+   - "claro" y "claro-intenso": la zona de trabajo (<main> > div) va clara.
+     El encabezado, el PIN, las ventanas y el panel Control siguen en marino,
+     porque tienen muchos colores fijos pensados para fondo oscuro.
+
+   Contraste mínimo buscado: 4.5 en todo texto. Por eso el dorado de texto
+   (--color-gold) y el de relleno (--tema-relleno) son distintos en claro. */
+
+/* ---------- Marino: base de todos los temas ---------- */
+html[data-tema],
+html[data-tema] #view-admin-dashboard {
+    --color-bg-navy: #0B1B3D;
+    --color-bg-header: #071230;
+    --color-card-navy: #17305F;
+    --color-card-navy-hover: #21407A;
+    --color-white: #F7F1E3;
+    --color-text-muted: #B7C3D9;
+    --color-gold: #FFCB47;
+    --color-gold-dark: #E0A92B;
+    --color-gold-light: #FFE3A0;
+    --color-border-soft: rgba(255, 203, 71, 0.22);
+    --color-border-soft-strong: rgba(255, 203, 71, 0.4);
+    --color-danger: #FF9C8C;
+    --color-danger-solid: #A3362B;
+    --color-danger-bg: rgba(255, 156, 140, 0.12);
+    --color-danger-border: rgba(255, 156, 140, 0.45);
+    --color-success: #5FE3A4;
+    --color-success-solid: #1C6446;
+    --color-success-bg: rgba(95, 227, 164, 0.12);
+    --color-success-border: rgba(95, 227, 164, 0.45);
+    --color-warning: #FFCB47;
+    --tema-relleno: #FFCB47;
+    --tema-sobre-relleno: #0B1B3D;
+    --tema-cobrar: #5FE3A4;
+    --tema-sobre-cobrar: #0B1B3D;
+    --tema-celeste: #8FD4FF;
+    --tema-violeta: #BD9CFF;
+}
+
+html[data-tema] .simple-group--pasteles { --cat: #FFA766; --cat-fondo: #56301F; }
+html[data-tema] .simple-group--bebidas  { --cat: #5CC3FF; --cat-fondo: #0F4468; }
+html[data-tema] .simple-group--otros    { --cat: #BD9CFF; --cat-fondo: #41307A; }
+
+/* ---------- Claro suave ---------- */
+html[data-tema^="claro"] main {
+    --color-bg-navy: #FBF6EC;
+    --color-card-navy: #FFFFFF;
+    --color-card-navy-hover: #FBF0D3;
+    --color-white: #14284B;            /* texto principal */
+    --color-text-muted: #4F5B75;
+    --color-gold: #7A5810;             /* dorado de texto, legible sobre crema */
+    --color-gold-dark: #7A5810;
+    --color-gold-light: #6B4700;
+    --color-border-soft: #E3D6B8;
+    --color-border-soft-strong: #CDB87F;
+    --color-danger: #A3362B;
+    --color-danger-bg: rgba(163, 54, 43, 0.08);
+    --color-danger-border: rgba(163, 54, 43, 0.4);
+    --color-success: #1C6446;
+    --color-success-bg: rgba(28, 100, 70, 0.08);
+    --color-success-border: rgba(28, 100, 70, 0.4);
+    --color-warning: #7A5810;
+    --color-warning-bg: rgba(122, 88, 16, 0.08);
+    --color-warning-border: rgba(122, 88, 16, 0.35);
+    --tema-relleno: #E0B954;
+    --tema-sobre-relleno: #14284B;
+    --tema-cobrar: #1C6446;
+    --tema-sobre-cobrar: #FFFFFF;
+    --tema-celeste: #145A85;
+    --tema-violeta: #5E3FA0;
+    --tema-fondo: #FBF6EC;
+    --shadow-md: 0 2px 8px rgba(20, 40, 75, 0.1);
+    --shadow-lg: 0 6px 18px rgba(20, 40, 75, 0.14);
+    --shadow-xl: 0 12px 28px rgba(20, 40, 75, 0.18);
+    /* velos negros sobre marino -> tinte marino muy suave sobre crema */
+    --v-0-0-0-1: rgba(20, 40, 75, 0.02);
+    --v-0-0-0-18: rgba(20, 40, 75, 0.03);
+    --v-0-0-0-2: rgba(20, 40, 75, 0.04);
+    --v-0-0-0-25: rgba(20, 40, 75, 0.05);
+    --v-0-0-0-3: rgba(20, 40, 75, 0.05);
+    --v-0-0-0-35: rgba(20, 40, 75, 0.06);
+    --v-0-0-0-4: rgba(20, 40, 75, 0.07);
+    --v-0-10-20-25: rgba(20, 40, 75, 0.05);
+    --v-0-15-32-1: rgba(20, 40, 75, 0.02);
+    --v-11-19-41-04: rgba(20, 40, 75, 0.02);
+    color: var(--color-white);
+}
+html[data-tema^="claro"] body { background-color: #FBF6EC; }
+html[data-tema^="claro"] main .simple-group--pasteles { --cat: #9A4A12; --cat-fondo: #FCE6D4; --cat-borde: #E9B78F; }
+html[data-tema^="claro"] main .simple-group--bebidas  { --cat: #145A85; --cat-fondo: #DDECF8; --cat-borde: #9CC3E0; }
+html[data-tema^="claro"] main .simple-group--otros    { --cat: #5E3FA0; --cat-fondo: #EAE2F6; --cat-borde: #BFAEDF; }
+
+/* ---------- Claro intenso: solo lo que cambia ---------- */
+html[data-tema="claro-intenso"] main {
+    --color-bg-navy: #FFF4DC;
+    --color-card-navy-hover: #FFE9B0;
+    --color-white: #0F2557;
+    --color-text-muted: #3F4C6B;
+    --color-gold: #6B4700;
+    --color-gold-dark: #6B4700;
+    --color-border-soft: #E5C67A;
+    --color-border-soft-strong: #C9A24A;
+    --color-danger: #A3241A;
+    --color-success: #0B5C3B;
+    --color-warning: #6B4700;
+    --tema-relleno: #F5B921;
+    --tema-sobre-relleno: #0F2557;
+    --tema-cobrar: #0B5C3B;
+    --tema-sobre-cobrar: #FFFFFF;
+    --tema-celeste: #0E4C74;
+    --tema-violeta: #51318F;
+    --tema-fondo: #FFF4DC;
+}
+html[data-tema="claro-intenso"] body { background-color: #FFF4DC; }
+html[data-tema="claro-intenso"] main .simple-group--pasteles { --cat: #8A3D08; --cat-fondo: #FFCFA3; --cat-borde: #F08A3C; }
+html[data-tema="claro-intenso"] main .simple-group--bebidas  { --cat: #0E4C74; --cat-fondo: #B5DFFB; --cat-borde: #3FA0DC; }
+html[data-tema="claro-intenso"] main .simple-group--otros    { --cat: #51318F; --cat-fondo: #D9C6FA; --cat-borde: #9A72DE; }
+
+/* Panel Control: isla marina dentro de la zona clara (velos y sombras originales) */
+html[data-tema^="claro"] #view-admin-dashboard {
+    --v-0-0-0-1: initial; --v-0-0-0-18: initial; --v-0-0-0-2: initial;
+    --v-0-0-0-25: initial; --v-0-0-0-3: initial; --v-0-0-0-35: initial;
+    --v-0-0-0-4: initial; --v-0-10-20-25: initial; --v-0-15-32-1: initial;
+    --v-11-19-41-04: initial;
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
+    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.4);
+    background-color: #0B1B3D;
+    border-radius: var(--radius-lg);
+    color: var(--color-white);
+}
+
+/* ---------- Piezas de la caja (todos los temas) ---------- */
+html[data-tema] .simple-tile {
+    border-color: var(--cat-borde, var(--cat));
+    background: linear-gradient(90deg, var(--cat-borde, var(--cat)) 0 5px, transparent 5px), var(--cat-fondo);
+}
+html[data-tema] .simple-group-title::after { background: var(--cat-borde, var(--cat)); opacity: 0.5; }
+html[data-tema] .simple-tile.in-cart {
+    border-color: var(--color-success);
+    box-shadow: 0 0 0 2px var(--color-success) inset;
+    background: linear-gradient(90deg, var(--color-success) 0 6px, transparent 6px), var(--cat-fondo);
+}
+html[data-tema] .simple-tile-qty { background: var(--tema-cobrar); color: var(--tema-sobre-cobrar); }
+html[data-tema] .simple-price-cur,
+html[data-tema] .simple-price-cents { opacity: 1; }
+html[data-tema] .btn-cart-submit,
+html[data-tema] .btn-cart-submit:hover {
+    background: var(--tema-cobrar);
+    color: var(--tema-sobre-cobrar);
+    box-shadow: none;
+}
+html[data-tema] .btn-nueva-venta-top { background: var(--tema-relleno); color: var(--tema-sobre-relleno); box-shadow: none; }
+html[data-tema] .cart-total-val-usd { text-shadow: none; }
+html[data-tema] .cart-total-val-ves { color: var(--color-success); }
+html[data-tema] .btn-cart-adjust-circle { color: #FFFFFF; }
+
+/* Pestañas / botones dorados activos en los 3 temas */
+html[data-tema] .switch-nav button.active {
+    background-color: var(--tema-relleno);
+    color: var(--tema-sobre-relleno);
+}
+html[data-tema] .category-pill.active,
+html[data-tema] .sub-switch-nav button.active,
+html[data-tema] .segmented-btn.active,
+html[data-tema] .btn-form-submit,
+html[data-tema] .day-opt--cierre,
+html[data-tema] .combos-promo,
+html[data-tema] .local-cuentas-count:not(:empty) {
+    background: var(--tema-relleno) !important;
+    color: var(--tema-sobre-relleno) !important;
+}
+
+/* =========================================================================
+   CORRECCIÓN DE COLORES FIJOS EN MODO CLARO
+   Todo acotado a `main > div` para no afectar el panel Control, encabezado,
+   pantalla del PIN ni las ventanas emergentes (que siguen en marino).
+   ========================================================================= */
+
+/* 1. Fondos oscuros fijos -> tarjetas / fondo claros */
+html[data-tema^="claro"] main > div .active-cart-card,
+html[data-tema^="claro"] main > div .cash-card,
+html[data-tema^="claro"] main > div #view-cambio .cash-card,
+html[data-tema^="claro"] main > div .btn-combo,
+html[data-tema^="claro"] main > div .local-cuentas-col.has-cuentas,
+html[data-tema^="claro"] main > div .day-options,
+html[data-tema^="claro"] main > div .client-card,
+html[data-tema^="claro"] main > div .pedido-card,
+html[data-tema^="claro"] main > div #kitchen-list > div,
+html[data-tema^="claro"] main > div [style*="rgba(10, 20, 38"],
+html[data-tema^="claro"] main > div [style*="rgba(10,20,38"],
+html[data-tema^="claro"] main > div [style*="#012852"],
+html[data-tema^="claro"] main > div [style*="#000F20"] {
+    background: var(--color-card-navy) !important;
+    border-color: var(--color-border-soft-strong) !important;
+    color: var(--color-white);
+}
+
+html[data-tema^="claro"] main > div .cart-totals-section,
+html[data-tema^="claro"] main > div .category-stat-dropdown,
+html[data-tema^="claro"] main > div .hist-day-input,
+html[data-tema^="claro"] main > div .product-card.critical,
+html[data-tema^="claro"] main > div .sub-switch-nav {
+    border-color: var(--color-border-soft-strong) !important;
+}
+
+html[data-tema^="claro"] main > div .cart-totals-section,
+html[data-tema^="claro"] main > div .category-stat-dropdown,
+html[data-tema^="claro"] main > div .hist-day-input {
+    background: var(--color-bg-navy) !important;
+    color: var(--color-white);
+}
+
+html[data-tema^="claro"] main > div .product-card.critical {
+    background-color: var(--color-danger-bg) !important;
+    border-color: var(--color-danger-border) !important;
+}
+
+html[data-tema^="claro"] main > div .dispatch-card {
+    background: var(--color-success-bg) !important;
+    border-color: var(--color-success-border) !important;
+}
+html[data-tema^="claro"] main > div .dispatch-list {
+    color: var(--color-white);
+}
+
+html[data-tema^="claro"] main > div .cart-item-row,
+html[data-tema^="claro"] main > div .history-item,
+html[data-tema^="claro"] main > div .mini-stat,
+html[data-tema^="claro"] main > div .category-stat-row,
+html[data-tema^="claro"] main > div .recipe-container,
+html[data-tema^="claro"] main > div .ingredient-list-card,
+html[data-tema^="claro"] main > div .chart-container {
+    background-color: var(--color-bg-navy) !important;
+    border-color: var(--color-border-soft) !important;
+}
+html[data-tema^="claro"] main > div .cart-item-row:hover,
+html[data-tema^="claro"] main > div .category-stat-row:hover {
+    background-color: var(--color-card-navy-hover) !important;
+    border-color: var(--color-border-soft-strong) !important;
+}
+
+html[data-tema^="claro"] main > div .chart-bar-track,
+html[data-tema^="claro"] main > div .progress-widget-bar-bg {
+    background-color: rgba(20, 40, 75, 0.1) !important;
+    border-color: var(--color-border-soft) !important;
+}
+
+html[data-tema^="claro"] main > div .app-footer,
+html[data-tema^="claro"] main > div #live-stat-categories,
+html[data-tema^="claro"] main > div .rent-table td,
+html[data-tema^="claro"] main > div .rent-table tr.rent-total td,
+html[data-tema^="claro"] main > div .rent-card,
+html[data-tema^="claro"] main > div .rent-edit-row,
+html[data-tema^="claro"] main > div .rent-reparto-row.queda,
+html[data-tema^="claro"] main > div .rent-fijo,
+html[data-tema^="claro"] main > div .rent-sum-row.total,
+html[data-tema^="claro"] main > div [style*="rgba(255,255,255,0.0"],
+html[data-tema^="claro"] main > div [style*="rgba(255, 255, 255, 0.0"],
+html[data-tema^="claro"] main > div [style*="rgba(255,255,255,0.1"],
+html[data-tema^="claro"] main > div [style*="rgba(255, 255, 255, 0.1"] {
+    border-color: var(--color-border-soft) !important;
+}
+
+html[data-tema^="claro"] main > div .slider {
+    background-color: rgba(20, 40, 75, 0.25);
+}
+
+/* 2. Campos de texto y selectores */
+html[data-tema^="claro"] main > div .form-input,
+html[data-tema^="claro"] main > div .form-select,
+html[data-tema^="claro"] main > div .search-input,
+html[data-tema^="claro"] main > div .cart-qty-input,
+html[data-tema^="claro"] main > div .cart-qty-input:focus,
+html[data-tema^="claro"] main > div .input-send-qty {
+    background-color: var(--color-card-navy) !important;
+    border-color: var(--color-border-soft-strong) !important;
+    color: var(--color-white) !important;
+}
+html[data-tema^="claro"] main > div .form-input::placeholder,
+html[data-tema^="claro"] main > div .search-input::placeholder {
+    color: var(--color-text-muted);
+    opacity: 0.85;
+}
+
+/* 3. Botones secundarios y filtros */
+html[data-tema^="claro"] main > div .category-pill:not(.active),
+html[data-tema^="claro"] main > div .btn-settings-action,
+html[data-tema^="claro"] main > div .hist-day-btn:not(.active),
+html[data-tema^="claro"] main > div .hist-shift-tab,
+html[data-tema^="claro"] main > div .cart-simple #btn-cart-checkout,
+html[data-tema^="claro"] main > div .cart-simple #btn-cart-more,
+html[data-tema^="claro"] main > div .day-opt--cache,
+html[data-tema^="claro"] main > div #btn-report-history,
+html[data-tema^="claro"] main > div .btn-qty-minus,
+html[data-tema^="claro"] main > div .btn-qty-plus,
+html[data-tema^="claro"] main > div .btn-quick-pos-item,
+html[data-tema^="claro"] main > div .btn-combo-flavor,
+html[data-tema^="claro"] main > div .btn-combo-close {
+    background: var(--color-card-navy) !important;
+    border-color: var(--color-border-soft-strong) !important;
+    color: var(--color-white) !important;
+}
+html[data-tema^="claro"] main > div .category-pill:not(.active):hover,
+html[data-tema^="claro"] main > div .sub-switch-nav button.inactive:hover {
+    background-color: rgba(20, 40, 75, 0.06) !important;
+    border-color: var(--color-border-soft-strong) !important;
+    color: var(--color-white) !important;
+}
+html[data-tema^="claro"] main > div .btn-action-small {
+    border-color: var(--color-border-soft-strong);
+    color: var(--color-gold);
+}
+html[data-tema^="claro"] main > div .btn-touch:disabled,
+html[data-tema^="claro"] main > div .btn-touch.disabled {
+    background: #E2E8F0;
+    color: #4F5B75;
+}
+html[data-tema^="claro"] main > div #btn-preview-report {
+    background: var(--tema-relleno) !important;
+    color: var(--tema-sobre-relleno) !important;
+    border-color: var(--color-border-soft-strong) !important;
+}
+html[data-tema^="claro"] main > div .btn-modify-sale {
+    background-color: var(--color-warning-bg);
+    border-color: var(--color-warning-border);
+    color: var(--color-gold);
+}
+html[data-tema^="claro"] main > div .btn-undo,
+html[data-tema^="claro"] main > div .btn-rechazar-pedido {
+    background-color: var(--color-danger-bg) !important;
+    border-color: var(--color-danger-border) !important;
+    color: var(--color-danger) !important;
+}
+html[data-tema^="claro"] main > div .local-cuenta {
+    background: var(--color-warning-bg);
+    border-color: var(--color-border-soft-strong);
+}
+html[data-tema^="claro"] main > div .local-cuenta:hover {
+    background: var(--color-card-navy-hover);
+}
+html[data-tema^="claro"] main > div .simple-bar-nueva {
+    background: var(--color-warning-bg);
+    border-color: var(--color-border-soft-strong);
+    color: var(--color-gold);
+}
+html[data-tema^="claro"] main > div .simple-cobrar-bar {
+    background: var(--color-card-navy);
+    border-color: var(--color-border-soft-strong);
+    box-shadow: var(--shadow-xl);
+}
+html[data-tema^="claro"] main > div .btn-cart-secondary {
+    background-color: var(--color-card-navy);
+    border-color: var(--color-border-soft-strong);
+    color: var(--color-white);
+}
+html[data-tema^="claro"] main > div .btn-cart-secondary:hover {
+    background-color: var(--color-card-navy-hover);
+    border-color: var(--color-gold);
+}
+html[data-tema^="claro"] main > div .btn-cart-secondary.btn-cart-extra {
+    color: var(--tema-celeste);
+    border-color: rgba(20, 90, 133, 0.45);
+    background-color: rgba(20, 90, 133, 0.08);
+}
+html[data-tema^="claro"] main > div .btn-cart-secondary.btn-cart-delivery {
+    color: var(--color-gold);
+    border-color: var(--color-border-soft-strong);
+    background-color: var(--color-warning-bg);
+}
+html[data-tema^="claro"] main > div .btn-cart-secondary.danger-outline {
+    color: var(--color-danger);
+    border-color: var(--color-danger-border);
+    background-color: var(--color-danger-bg);
+}
+html[data-tema^="claro"] main > div .btn-cart-secondary.whatsapp-outline {
+    color: var(--color-success);
+    border-color: var(--color-success-border);
+    background-color: var(--color-success-bg);
+}
+
+/* 4. Botones rellenos con fondo oscuro/verde/rojo (texto blanco siempre en claro) */
+html[data-tema^="claro"] main > div .simple-bar-cobrar,
+html[data-tema^="claro"] main > div .btn-success,
+html[data-tema^="claro"] main > div .btn-pay,
+html[data-tema^="claro"] main > div .btn-confirm-receipt,
+html[data-tema^="claro"] main > div .btn-confirmar-pedido,
+html[data-tema^="claro"] main > div .btn-kitchen-deliver:not(#btn-preview-report):not(#btn-report-history),
+html[data-tema^="claro"] main > div #btn-reconcile-inventory {
+    background: var(--tema-cobrar) !important;
+    color: var(--tema-sobre-cobrar) !important;
+    border-color: transparent !important;
+}
+html[data-tema^="claro"] main > div .btn-whatsapp {
+    background: #15803D !important;
+    color: #FFFFFF !important;
+}
+html[data-tema^="claro"] main > div .btn-cart-adjust-circle,
+html[data-tema^="claro"] main > div .btn-cart-adjust-circle.minus:hover,
+html[data-tema^="claro"] main > div .btn-cart-adjust-circle.plus:hover,
+html[data-tema^="claro"] main > div .badge-alert,
+html[data-tema^="claro"] main > div .badge-kitchen-nav,
+html[data-tema^="claro"] main > div .btn-touch.btn-danger,
+html[data-tema^="claro"] main > div .btn-touch.btn-minus,
+html[data-tema^="claro"] main > div .btn-touch.btn-plus,
+html[data-tema^="claro"] main > div a[href*="whatsapp.com/send"][style*="#25D366"] {
+    color: #FFFFFF !important;
+}
+html[data-tema^="claro"] main > div .btn-touch.btn-danger,
+html[data-tema^="claro"] main > div .btn-touch.btn-minus {
+    background: var(--color-danger) !important;
+}
+html[data-tema^="claro"] main > div .btn-touch.btn-plus {
+    background: var(--tema-cobrar) !important;
+}
+html[data-tema^="claro"] main > div a[href*="whatsapp.com/send"][style*="#25D366"] {
+    background: #15803D !important;
+}
+
+/* 5. Etiquetas de variantes y categorías */
+html[data-tema^="claro"] main > div .simple-tag {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: var(--color-border-soft-strong);
+    color: var(--color-white);
+}
+html[data-tema^="claro"] main > div .simple-tag--retornable {
+    background: #E4F5EC;
+    border-color: #6BB392;
+    color: #16553B;
+}
+html[data-tema^="claro"] main > div .simple-tag--desechable {
+    background: #FCE8E6;
+    border-color: #D98A82;
+    color: #8E251B;
+}
+html[data-tema^="claro"] main > div .simple-tag--grande,
+html[data-tema^="claro"] main > div .simple-tag--chica {
+    background: #FFF3D6;
+    border-color: #CFA84E;
+    color: #6B4700;
+}
+html[data-tema^="claro"] main > div .category-qty-badge.pastelitos {
+    background-color: #FCE6D4;
+    border-color: #E9B78F;
+    color: #9A4A12;
+}
+html[data-tema^="claro"] main > div .category-qty-badge.bebidas {
+    background-color: #DDECF8;
+    border-color: #9CC3E0;
+    color: #145A85;
+}
+html[data-tema^="claro"] main > div .category-qty-badge.otros {
+    background-color: #EAE2F6;
+    border-color: #BFAEDF;
+    color: #5E3FA0;
+}
+html[data-tema="claro-intenso"] main > div .category-qty-badge.pastelitos {
+    background-color: #FFCFA3;
+    border-color: #F08A3C;
+    color: #8A3D08;
+}
+html[data-tema="claro-intenso"] main > div .category-qty-badge.bebidas {
+    background-color: #B5DFFB;
+    border-color: #3FA0DC;
+    color: #0E4C74;
+}
+html[data-tema="claro-intenso"] main > div .category-qty-badge.otros {
+    background-color: #D9C6FA;
+    border-color: #9A72DE;
+    color: #51318F;
+}
+
+/* 6. Cajas informativas, turnos, consumo personal y rentabilidad */
+html[data-tema^="claro"] main > div .info-box {
+    background-color: rgba(20, 90, 133, 0.08);
+    border-color: rgba(20, 90, 133, 0.28);
+}
+html[data-tema^="claro"] main > div .info-box-text,
+html[data-tema^="claro"] main > div .empty-state-subtitle,
+html[data-tema^="claro"] main > div .staff-meals-note i {
+    color: var(--color-text-muted);
+}
+html[data-tema^="claro"] main > div .kitchen-notice,
+html[data-tema^="claro"] main > div .rent-warn {
+    color: var(--color-gold);
+    background-color: var(--color-warning-bg);
+    border-color: var(--color-warning-border);
+}
+html[data-tema^="claro"] main > div .rent-kpi {
+    background: var(--color-bg-navy);
+    border-color: var(--color-border-soft);
+}
+html[data-tema^="claro"] main > div .rent-kpi.ok .rent-kpi-value,
+html[data-tema^="claro"] main > div .rent-table .pos,
+html[data-tema^="claro"] main > div .rent-sum-row.total .usd {
+    color: var(--color-success);
+}
+html[data-tema^="claro"] main > div .rent-kpi.cost .rent-kpi-value {
+    color: var(--color-gold);
+}
+html[data-tema^="claro"] main > div .rent-cost-cur-btn.active {
+    background: var(--tema-relleno);
+    border-color: var(--color-border-soft-strong);
+    color: var(--tema-sobre-relleno);
+}
+html[data-tema^="claro"] main > div .rent-sum {
+    background: var(--color-bg-navy);
+}
+html[data-tema^="claro"] main > div .habituales-note {
+    color: var(--color-white);
+}
+html[data-tema^="claro"] main > div .staff-meal-qty {
+    background: var(--color-border-soft-strong);
+    color: var(--color-white);
+}
+html[data-tema^="claro"] main > div .hist-shift-tab.hist-shift-manana .hist-shift-name i,
+html[data-tema^="claro"] main > div .hist-shift-panel.hist-shift-manana .hist-shift-head {
+    color: var(--color-gold);
+    border-left-color: var(--color-gold);
+    background: var(--color-warning-bg);
+}
+html[data-tema^="claro"] main > div .hist-shift-tab.hist-shift-tarde .hist-shift-name i,
+html[data-tema^="claro"] main > div .hist-shift-panel.hist-shift-tarde .hist-shift-head {
+    color: var(--tema-celeste);
+    border-left-color: var(--tema-celeste);
+    background: rgba(20, 90, 133, 0.09);
+}
+html[data-tema^="claro"] main > div .hist-shift-tab.hist-shift-manana.active {
+    background: var(--color-warning-bg) !important;
+    border-color: var(--color-gold) !important;
+}
+html[data-tema^="claro"] main > div .hist-shift-tab.hist-shift-tarde.active {
+    background: rgba(20, 90, 133, 0.12) !important;
+    border-color: var(--tema-celeste) !important;
+}
+
+/* 7. Colores fijos escritos en style="..." desde HTML o js/ui/*.js
+   (incluye rgb(...) porque Chromium serializa así los valores asignados via CSSOM) */
+html[data-tema^="claro"] main > div [style*="#93C5FD"],
+html[data-tema^="claro"] main > div [style*="#93c5fd"],
+html[data-tema^="claro"] main > div [style*="rgb(147, 197, 253)"],
+html[data-tema^="claro"] main > div [style*="#38BDF8"],
+html[data-tema^="claro"] main > div [style*="#38bdf8"],
+html[data-tema^="claro"] main > div [style*="rgb(56, 189, 248)"],
+html[data-tema^="claro"] main > div [style*="#60A5FA"],
+html[data-tema^="claro"] main > div [style*="#60a5fa"],
+html[data-tema^="claro"] main > div [style*="rgb(96, 165, 250)"],
+html[data-tema^="claro"] main > div [style*="#7DD3FC"],
+html[data-tema^="claro"] main > div [style*="#7dd3fc"],
+html[data-tema^="claro"] main > div [style*="#8FB3FF"] {
+    color: var(--tema-celeste) !important;
+}
+html[data-tema^="claro"] main > div [style*="#DBEAFE"],
+html[data-tema^="claro"] main > div [style*="#dbeafe"],
+html[data-tema^="claro"] main > div [style*="rgb(219, 234, 254)"] {
+    color: var(--color-white) !important;
+}
+html[data-tema^="claro"] main > div [style*="#fca5a5"],
+html[data-tema^="claro"] main > div [style*="#FCA5A5"],
+html[data-tema^="claro"] main > div [style*="rgb(252, 165, 165)"],
+html[data-tema^="claro"] main > div [style*="#F87171"],
+html[data-tema^="claro"] main > div [style*="#f87171"],
+html[data-tema^="claro"] main > div [style*="rgb(248, 113, 113)"] {
+    color: var(--color-danger) !important;
+}
+html[data-tema^="claro"] main > div [style*="#34D399"]:not(button),
+html[data-tema^="claro"] main > div [style*="#34d399"]:not(button),
+html[data-tema^="claro"] main > div [style*="rgb(52, 211, 153)"]:not(button),
+html[data-tema^="claro"] main > div [style*="#10B981"]:not(button):not(.btn-pay):not(.btn-confirmar-pedido):not(.btn-kitchen-deliver),
+html[data-tema^="claro"] main > div [style*="#10b981"]:not(button):not(.btn-pay):not(.btn-confirmar-pedido):not(.btn-kitchen-deliver),
+html[data-tema^="claro"] main > div [style*="rgb(16, 185, 129)"]:not(button):not(.btn-pay):not(.btn-confirmar-pedido):not(.btn-kitchen-deliver),
+html[data-tema^="claro"] main > div [style*="#5FBF96"]:not(button),
+html[data-tema^="claro"] main > div [style*="#8BE8CB"]:not(button) {
+    color: var(--color-success) !important;
+}
+html[data-tema^="claro"] main > div [style*="#f59e0b"]:not(button),
+html[data-tema^="claro"] main > div [style*="#F59E0B"]:not(button),
+html[data-tema^="claro"] main > div [style*="rgb(245, 158, 11)"]:not(button),
+html[data-tema^="claro"] main > div [style*="#D4AF37"]:not(button),
+html[data-tema^="claro"] main > div [style*="#D4A373"]:not(button),
+html[data-tema^="claro"] main > div [style*="#FFB085"]:not(button),
+html[data-tema^="claro"] main > div [style*="#F4C27A"]:not(button),
+html[data-tema^="claro"] main > div [style*="#FFCBA4"]:not(button) {
+    color: var(--color-gold) !important;
+}
+html[data-tema^="claro"] main > div [style*="#94A3B8"],
+html[data-tema^="claro"] main > div [style*="#94a3b8"],
+html[data-tema^="claro"] main > div [style*="rgb(148, 163, 184)"],
+html[data-tema^="claro"] main > div [style*="#CBD5E1"],
+html[data-tema^="claro"] main > div [style*="#cbd5e1"],
+html[data-tema^="claro"] main > div [style*="rgb(203, 213, 225)"],
+html[data-tema^="claro"] main > div [style*="#E2E8F0"],
+html[data-tema^="claro"] main > div [style*="#e2e8f0"],
+html[data-tema^="claro"] main > div [style*="rgb(226, 232, 240)"] {
+    color: var(--color-text-muted) !important;
+}
+html[data-tema^="claro"] main > div [style*="#C084FC"],
+html[data-tema^="claro"] main > div [style*="#c084fc"] {
+    color: var(--tema-violeta) !important;
+}
+html[data-tema^="claro"] main > div .btn-quick-pos-item[style*="#FFF"],
+html[data-tema^="claro"] main > div .btn-quick-pos-item[style*="#fff"] {
+    color: var(--color-white) !important;
+}
+html[data-tema^="claro"] main > div .btn-qty-minus[style*="#FFF"],
+html[data-tema^="claro"] main > div .btn-qty-plus[style*="#FFF"] {
+    color: var(--color-white) !important;
+}
+html[data-tema^="claro"] main > div .btn-delete-debt,
+html[data-tema^="claro"] main > div .delivery-remove,
+html[data-tema^="claro"] main > div .disc-remove {
+    color: var(--color-danger) !important;
+    border-color: var(--color-danger-border) !important;
+    background: var(--color-danger-bg) !important;
+}
+html[data-tema^="claro"] main > div .cart-iva-row[style*="#fca5a5"] {
+    color: var(--color-danger) !important;
+}
+html[data-tema^="claro"] main > div [style*="color: #000000"] {
+    color: var(--tema-sobre-relleno) !important;
+}
+html[data-tema^="claro"] main > div #btn-reconcile-inventory[style*="color: #000000"] {
+    color: var(--tema-sobre-cobrar) !important;
+}

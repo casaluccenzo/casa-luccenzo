@@ -7,3 +7,5 @@
 @import url('components.css?v=__APP_VERSION__');
 /* EL PUÑO: página oculta /el-puno/, aparte del sistema normal */
 @import url('el-puno.css?v=__APP_VERSION__');
+/* Temas de color opcionales (botón de la paleta). Sin data-tema no cambia nada. */
+@import url('temas.css?v=__APP_VERSION__');

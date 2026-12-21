@@ -872,9 +872,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const dateLabel = currentReportData.dateLabel || new Date().toLocaleDateString();
             const reportRate = currentReportData.rate || window.bcvRate || bcvRate;
             const shift = currentReportData.shift || null;
-            let message = generateWhatsAppReport(currentReportData.sales, currentReportData.expenses, dateLabel, reportRate, products, shift);
+            let message = window.EL_PUNO_MODE && window.ElPuno
+                ? await window.ElPuno.buildCloseReport(currentReportData.sales, dateLabel, reportRate)
+                : generateWhatsAppReport(currentReportData.sales, currentReportData.expenses, dateLabel, reportRate, products, shift);
             // El PDF se arma unos segundos después del cierre; el enlace firmado sirve en cuanto esté.
-            if (shift) {
+            if (window.EL_PUNO_MODE) {
+                // EL PUÑO: solo el resumen por WhatsApp, sin PDF.
+            } else if (shift) {
                 const pdfUrl = await getSignedDayReportUrl(caracasDateStr(), shift, { forShare: true });
                 message += `\n\n📄 PDF del turno: ${pdfUrl}`;
             } else if (!currentReportData.isHistory) {
@@ -898,7 +902,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
                 // Sin await: el PDF se arma en el servidor y no debe demorar WhatsApp.
-                const review = currentReportData.closedPayments;
+                const review = window.EL_PUNO_MODE ? null : currentReportData.closedPayments;
                 if (review) {
                     message += '\n\n*Cuadre de cobros brutos*';
                     for (const row of review.p_rows) {
@@ -910,7 +914,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                     if (review.p_ack) message += '\nCierre con incidencias reconocidas.';
                 }
-                requestDayReportPdf();
+                if (!window.EL_PUNO_MODE) requestDayReportPdf();
             }
 
             const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;

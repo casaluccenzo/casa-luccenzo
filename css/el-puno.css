@@ -111,3 +111,12 @@ html.el-puno-simple:not(.el-puno-admin) #btn-settings-toggle,
     color: var(--color-success);
     font-weight: 800;
 }
+
+/* Cierre en El Puño: solo el resumen y el botón de WhatsApp. */
+.el-puno-simple #btn-cierre-dia-pdf,
+.el-puno-simple #close-invoice-review,
+.el-puno-simple #btn-corte-turno-open,
+.el-puno-simple #btn-clean-offline-cache {
+    display: none !important;
+}
+.el-puno-mobile-check #mobile-ref { max-width: 10rem; text-align: center; }

@@ -174,6 +174,7 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
     groupedList.forEach(group => {
         const item = document.createElement('div');
         item.className = 'history-item';
+        item.dataset.stamp = group.timestamp;
 
         let timeStr;
         try {

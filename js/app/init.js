@@ -10,7 +10,11 @@ document.addEventListener('DOMContentLoaded', () => {
     // 1. Register PWA Service Worker (only in a browser on http/https -- NOT in
     // the Electron shell, where the frontend is already local under app:// and
     // the SW would just add a redundant cache layer).
-    if ('serviceWorker' in navigator && !window.electronAPI
+    // EL PUÑO: /el-puno/ queda fuera del alcance del SW (/sistema/), así que
+    // nunca lo controla: sin "controller" el aviso "Cargando actualización"
+    // se quedaba pegado. Ahí no se registra (el HTML va sin caché y los
+    // archivos con versión, así que cada apertura ya trae lo último).
+    if ('serviceWorker' in navigator && !window.electronAPI && !window.EL_PUNO_MODE
         && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
         let refreshing = false;
         

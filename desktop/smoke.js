@@ -2,6 +2,7 @@
 const { app, BrowserWindow, protocol, net, ipcMain } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { resolveAppFilePath } = require('./routes');
 
 const WWW_DIR = path.normalize(path.join(__dirname, '..', 'www'));
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
@@ -12,10 +13,8 @@ ipcMain.on('app:getVersion', (e) => { e.returnValue = V; });
 app.whenReady().then(async () => {
   protocol.handle('app', (request) => {
     const { pathname } = new URL(request.url);
-    let rel = decodeURIComponent(pathname).replace(/^\/+/, '');
-    if (rel === '' || rel.endsWith('/')) rel += 'sistema/index.html';
-    const filePath = path.normalize(path.join(WWW_DIR, rel));
-    if (filePath !== WWW_DIR && !filePath.startsWith(WWW_DIR + path.sep)) return new Response('nf', { status: 404 });
+    const filePath = resolveAppFilePath(WWW_DIR, pathname);
+    if (!filePath) return new Response('nf', { status: 404 });
     return net.fetch(pathToFileURL(filePath).toString());
   });
 

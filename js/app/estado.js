@@ -59,6 +59,14 @@ function brandRate(rate) {
 }
 
 let bcvRate = brandRate(732.48);
+/**
+ * EL PUÑO: tasa BCV del día solo para mostrarla arriba (tasa, euro y lo
+ * vendido en $). Nunca se usa para cobrar: las ventas van en Bs (tasa 1).
+ * @returns {number} 0 si todavía no se consultó
+ */
+function elPunoRefRate() {
+    try { return parseFloat(localStorage.getItem('el_puno_tasa_ref') || '') || 0; } catch (e) { return 0; }
+}
 let bcvEurRate = 0;
 let useAutoBcv = true;
 let bcvLastFetchTime = null;

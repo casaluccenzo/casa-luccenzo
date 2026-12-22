@@ -33,7 +33,10 @@ function saveAndSyncBcvConfig() {
 function updateBcvHeaderDisplay() {
     const el = /** @type {HTMLInputElement | null} */ (document.getElementById('header-bcv-rate-input'));
     if (!el) return;
-    el.value = String(bcvRate);
+    // EL PUÑO: se ve la tasa BCV del día (referencia), no la interna (1).
+    const refRate = window.EL_PUNO_MODE ? elPunoRefRate() : 0;
+    el.value = window.EL_PUNO_MODE ? (refRate > 0 ? String(refRate) : '') : String(bcvRate);
+    if (window.EL_PUNO_MODE) el.readOnly = true;
 
     const ageHours = bcvLastFetchTime ? (Date.now() - new Date(bcvLastFetchTime).getTime()) / 3600000 : null;
     const isStale = ageHours === null || ageHours >= 24;
@@ -78,9 +81,7 @@ function bcvRateChangedEnough(prevRate, newRate) {
 }
 
 async function fetchBcvRate(force = false) {
-    // EL PUÑO: vende solo en Bs, no consulta la tasa BCV (ver brandRate).
-    if (window.EL_PUNO_MODE) return;
-    if (!useAutoBcv && !force) return;
+    if (!useAutoBcv && !force && !window.EL_PUNO_MODE) return;
     try {
         console.log("Fetching official BCV exchange rate...");
         let rate1 = 0;
@@ -144,6 +145,19 @@ async function fetchBcvRate(force = false) {
 
         // Pick the newest/highest valid official published rate
         const newRate = Math.max(rate1 || 0, rate2 || 0);
+
+        if (newRate > 0 && window.EL_PUNO_MODE) {
+            // EL PUÑO: la tasa solo se muestra arriba (referencia); las ventas
+            // siguen en Bs con tasa 1 (brandRate), así que no se repinta nada más.
+            try { localStorage.setItem('el_puno_tasa_ref', String(newRate)); } catch (e) { /* sin almacenamiento */ }
+            bcvLastFetchTime = new Date().toISOString();
+            window.StorageManager.saveBcvLastFetch(bcvLastFetchTime);
+            updateBcvHeaderDisplay();
+            if (window.UIManager && typeof window.UIManager.renderCashRegister === 'function') {
+                window.UIManager.renderCashRegister(salesLog, expenses);
+            }
+            return;
+        }
 
         if (newRate > 0) {
             const prevRate = bcvRate;

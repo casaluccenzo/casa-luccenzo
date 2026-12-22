@@ -228,7 +228,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     updateBcvHeaderDisplay();
-    if (useAutoBcv) {
+    // EL PUÑO siempre consulta la tasa del día: solo para mostrarla arriba.
+    if (useAutoBcv || window.EL_PUNO_MODE) {
         fetchBcvRate();
     }
 
@@ -237,14 +238,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // a stale dollar rate. Re-check periodically and whenever the tab
     // regains focus, same pattern as the service worker update check above.
     setInterval(() => {
-        if (useAutoBcv) fetchBcvRate();
+        if (useAutoBcv || window.EL_PUNO_MODE) fetchBcvRate();
         updateBcvHeaderDisplay();
     }, 6 * 60 * 60 * 1000); // every 6h
 
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState !== 'visible') return;
         const ageHours = bcvLastFetchTime ? (Date.now() - new Date(bcvLastFetchTime).getTime()) / 3600000 : Infinity;
-        if (useAutoBcv && ageHours >= 6) fetchBcvRate();
+        if ((useAutoBcv || window.EL_PUNO_MODE) && ageHours >= 6) fetchBcvRate();
         updateBcvHeaderDisplay();
     });
 

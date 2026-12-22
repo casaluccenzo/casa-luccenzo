@@ -164,7 +164,44 @@ function bsPriceParts(n) {
     return { whole: wholeTxt, cents: c > 0 ? ',' + String(c).padStart(2, '0') : '' };
 }
 
+/**
+ * EL PUÑO (página /el-puno/) vende y muestra todo en bolívares: sin dólares
+ * y sin ",00". Casa Lucenzo sigue con sus montos en $ y Bs.
+ * @returns {boolean}
+ */
+function isBsOnly() {
+    return typeof window !== 'undefined' && !!window.EL_PUNO_MODE;
+}
+
+/**
+ * Monto en bolívares para El Puño: "Bs 2.000" (redondo, sin céntimos);
+ * solo si de verdad trae céntimos sale "Bs 1.127,19".
+ * @param {number} n
+ * @returns {string}
+ */
+function bsLabel(n) {
+    const v = Math.round((Number(n) || 0) * 100) / 100;
+    const whole = Math.abs(v - Math.round(v)) < 0.005;
+    const txt = Math.abs(v).toLocaleString('es-VE', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 });
+    return (v < 0 ? '-' : '') + 'Bs ' + txt;
+}
+
+/**
+ * Monto en Bs de una venta guardada, con la tasa con que se guardó (en
+ * El Puño es 1: el precio ya está en Bs). Sin tasa guardada usa la de hoy.
+ * @param {any} sale
+ * @returns {number}
+ */
+function saleBsAmount(sale) {
+    const saved = parseFloat(sale && (sale.bcvRate || sale.bcv_rate));
+    const rate = saved > 0 ? saved : ((typeof window !== 'undefined' && Number(window.bcvRate)) || 1);
+    return (Number(sale && sale.price) || 0) * rate;
+}
+
 if (typeof window !== 'undefined') {
+    window.saleBsAmount = saleBsAmount;
+    window.isBsOnly = isBsOnly;
+    window.bsLabel = bsLabel;
     window.escapeHtml = escapeHtml;
     window.PAYMENT_METHOD_ROWS = PAYMENT_METHOD_ROWS;
     window.paymentMethodOfSale = paymentMethodOfSale;
@@ -173,5 +210,5 @@ if (typeof window !== 'undefined') {
     window.bsPriceParts = bsPriceParts;
 }
 if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { escapeHtml, PAYMENT_METHOD_ROWS, paymentMethodOfSale, groupSalesByPaymentMethod, productNameParts, bsPriceParts };
+    module.exports = { escapeHtml, PAYMENT_METHOD_ROWS, paymentMethodOfSale, groupSalesByPaymentMethod, productNameParts, bsPriceParts, isBsOnly, bsLabel, saleBsAmount };
 }

@@ -12,6 +12,8 @@
  * Saves BCV configuration locally and updates Supabase
  */
 function saveAndSyncBcvConfig() {
+    // EL PUÑO: no usa tasa BCV (todo en Bs), no hay nada que guardar.
+    if (window.EL_PUNO_MODE) return;
     window.StorageManager.saveBcvPreferences(bcvRate, useAutoBcv);
     // Only admin/local are allowed to write app_config per RLS (DB role 'venta'
     // maps to frontend role 'local' -- see handleUserLogin's mappedRole) --
@@ -76,6 +78,8 @@ function bcvRateChangedEnough(prevRate, newRate) {
 }
 
 async function fetchBcvRate(force = false) {
+    // EL PUÑO: vende solo en Bs, no consulta la tasa BCV (ver brandRate).
+    if (window.EL_PUNO_MODE) return;
     if (!useAutoBcv && !force) return;
     try {
         console.log("Fetching official BCV exchange rate...");

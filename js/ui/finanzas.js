@@ -75,7 +75,10 @@ function renderCashRegister(salesLog, expenses = []) {
     // Encabezado: lo vendido hoy en verde y, al lado, los gastos de hoy en rojo
     // (los dos en dólares). La caja neta sigue en la tarjeta de Caja.
     if (headerCashValEl) {
-        headerCashValEl.textContent = `$${totalSales.toFixed(2)}`;
+        // EL PUÑO: en Bs, cada venta con la tasa con que se guardó.
+        headerCashValEl.textContent = isBsOnly()
+            ? bsLabel(todaySales.reduce((sum, sale) => sum + saleBsAmount(sale), 0))
+            : `$${totalSales.toFixed(2)}`;
     }
     const headerExpBadge = document.getElementById('header-expense-badge');
     const headerExpVal = document.getElementById('header-expense-val');
@@ -149,9 +152,11 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
                 timestamp: sale.timestamp,
                 clientName: clientName,
                 items: [],
-                total: 0
+                total: 0,
+                totalBs: 0
             };
         }
+        groups[key].totalBs += saleBsAmount(sale);
         
         const existingItem = groups[key].items.find(item => item.name === productName);
         if (existingItem) {
@@ -194,8 +199,8 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
                     ${escapeHtml(group.clientName)} <span style="font-weight: normal; color: var(--color-white); font-size: 0.75rem;">(${escapeHtml(itemsSummary)})</span>
                 </span>
                 <span class="history-item-time">
-                    ${timeStr} &bull; Total: $${group.total.toFixed(2)} 
-                    <span style="opacity: 0.8; font-size: 0.675rem; margin-left: 0.25rem;">(Bs. ${(group.total * (window.bcvRate || 1)).toFixed(2)})</span>
+                    ${timeStr} &bull; Total: ${isBsOnly() ? escapeHtml(bsLabel(group.totalBs)) : `$${group.total.toFixed(2)} 
+                    <span style="opacity: 0.8; font-size: 0.675rem; margin-left: 0.25rem;">(Bs. ${(group.total * (window.bcvRate || 1)).toFixed(2)})</span>`}
                 </span>
             </div>
             <div style="display: flex; align-items: center;">

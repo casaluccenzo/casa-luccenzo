@@ -18,6 +18,10 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
     const rate = (customRate && !isNaN(parseFloat(customRate)) && parseFloat(customRate) > 0) 
         ? parseFloat(customRate) 
         : (window.bcvRate || 1);
+    // EL PUÑO: un solo monto en Bs (sin $ ni ",00"); Casa Lucenzo: $ y Bs.
+    const dual = (usd, style) => isBsOnly()
+        ? escapeHtml(bsLabel(usd * rate))
+        : `$${usd.toFixed(2)} <span style="${style}">(Bs. ${(usd * rate).toFixed(2)})</span>`;
 
     const reportDateText = customDateLabel || new Date().toLocaleDateString();
 
@@ -60,7 +64,7 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
             } else if (rawCat === 'pastelitos') {
                 const unitPrice = sale.price || (product ? product.price : 0);
                 catKey = `pastelitos_${unitPrice.toFixed(2)}`;
-                catLabel = `🥐 Pastelitos ($${unitPrice.toFixed(2)})`;
+                catLabel = isBsOnly() ? `🥐 Pastelitos (${bsLabel(unitPrice * rate)})` : `🥐 Pastelitos ($${unitPrice.toFixed(2)})`;
                 sortOrder = 10 + unitPrice;
             } else if (rawCat === 'empanadas') {
                 catKey = 'empanadas';
@@ -106,7 +110,7 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
             salesHtml += `
                 <div style="margin-top: 0.85rem; margin-bottom: 0.35rem; padding: 0.15rem 0.25rem; background: rgba(201, 162, 74, 0.07); border-left: 3.5px solid var(--color-gold); font-size: 10px; font-weight: 800; color: var(--color-gold); text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; justify-content: space-between;">
                     <span>${catData.label}</span>
-                    <span style="opacity: 0.8; font-size: 9px;">$${items.reduce((sum, [, d]) => sum + d.total, 0).toFixed(2)}</span>
+                    <span style="opacity: 0.8; font-size: 9px;">${isBsOnly() ? escapeHtml(bsLabel(items.reduce((sum, [, d]) => sum + d.total, 0) * rate)) : `$${items.reduce((sum, [, d]) => sum + d.total, 0).toFixed(2)}`}</span>
                 </div>
             `;
             for (const [name, data] of items) {
@@ -115,11 +119,11 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
                         <div>
                             <span style="font-weight: 700; color: var(--color-gold); margin-right: 0.25rem;">${data.count}x</span>
                             <span style="color: var(--color-white);">${escapeHtml(name)}</span>
-                            <span style="font-size: 10px; color: var(--color-text-muted); margin-left: 0.35rem;">($${data.price.toFixed(2)} c/u)</span>
+                            <span style="font-size: 10px; color: var(--color-text-muted); margin-left: 0.35rem;">(${isBsOnly() ? escapeHtml(bsLabel(data.price * rate)) : `$${data.price.toFixed(2)}`} c/u)</span>
                         </div>
                         <div style="text-align: right;">
-                            <span style="font-weight: 700; color: var(--color-white); font-family: monospace;">$${data.total.toFixed(2)}</span>
-                            <div style="font-size: 9px; color: var(--color-text-muted); font-family: monospace;">Bs. ${(data.total * rate).toFixed(2)}</div>
+                            <span style="font-weight: 700; color: var(--color-white); font-family: monospace;">${isBsOnly() ? escapeHtml(bsLabel(data.total * rate)) : `$${data.total.toFixed(2)}`}</span>
+                            ${isBsOnly() ? '' : `<div style="font-size: 9px; color: var(--color-text-muted); font-family: monospace;">Bs. ${(data.total * rate).toFixed(2)}</div>`}
                         </div>
                     </div>
                 `;
@@ -134,8 +138,8 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
             <div class="summary-row" style="font-size: 0.8125rem; display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid rgba(255,255,255,0.03);">
                 <span style="color: var(--color-white);">${escapeHtml(exp.description)}</span>
                 <div style="text-align: right;">
-                    <span style="font-weight: 700; color: var(--color-danger); font-family: monospace;">-$${exp.amount.toFixed(2)}</span>
-                    <div style="font-size: 9px; color: var(--color-text-muted); font-family: monospace;">Bs. ${(exp.amount * rate).toFixed(2)}</div>
+                    <span style="font-weight: 700; color: var(--color-danger); font-family: monospace;">-${isBsOnly() ? escapeHtml(bsLabel(exp.amount * rate)) : `$${exp.amount.toFixed(2)}`}</span>
+                    ${isBsOnly() ? '' : `<div style="font-size: 9px; color: var(--color-text-muted); font-family: monospace;">Bs. ${(exp.amount * rate).toFixed(2)}</div>`}
                 </div>
             </div>
         `;
@@ -156,7 +160,7 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
             return `
             <div class="summary-row">
                 <span>${label}:</span>
-                <span style="font-weight: 700;">$${t.toFixed(2)} <span style="font-size: 0.75rem; font-weight: normal; opacity: 0.8; margin-left: 0.25rem;">(Bs. ${(t * rate).toFixed(2)})</span></span>
+                <span style="font-weight: 700;">${dual(t, 'font-size: 0.75rem; font-weight: normal; opacity: 0.8; margin-left: 0.25rem;')}</span>
             </div>`;
         }).join('');
         shiftsHtml = `
@@ -165,7 +169,7 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
             ${rows}
             <div class="summary-row" style="font-weight: 800;">
                 <span>Total del día (los dos turnos):</span>
-                <span style="color: var(--color-gold);">$${totalSales.toFixed(2)} <span style="font-size: 0.75rem; font-weight: normal; opacity: 0.8; margin-left: 0.25rem;">(Bs. ${(totalSales * rate).toFixed(2)})</span></span>
+                <span style="color: var(--color-gold);">${dual(totalSales, 'font-size: 0.75rem; font-weight: normal; opacity: 0.8; margin-left: 0.25rem;')}</span>
             </div>
         </div>`;
     }
@@ -191,7 +195,7 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
                 </div>
                 <div style="font-size: 11px; color: var(--color-white); opacity: 0.85;"><strong>Lleva:</strong> ${itemsSummary}</div>
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-size: 0.8125rem; font-weight: 700; color: var(--color-white); font-family: monospace;">$${group.total.toFixed(2)} <span style="font-size: 9px; font-weight: 500; color: var(--color-text-muted);">(Bs. ${(group.total * rate).toFixed(2)})</span></span>
+                    <span style="font-size: 0.8125rem; font-weight: 700; color: var(--color-white); font-family: monospace;">${dual(group.total, 'font-size: 9px; font-weight: 500; color: var(--color-text-muted);')}</span>
                     <div style="display: flex; gap: 0.35rem;">
                         <button class="btn-day-client-invoice" data-idx="${idx}" title="Ver / Imprimir Factura POS SENIAT" style="height: 30px; padding: 0 0.6rem; font-size: 0.7rem; background-color: rgba(212,175,55,0.18); color: var(--color-gold); border: 1px solid rgba(212,175,55,0.4); font-weight: 800; border-radius: 6px; cursor: pointer;">
                             <i class="fa-solid fa-receipt"></i> Factura
@@ -211,7 +215,7 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
                 <span style="color: var(--color-white); font-weight: 700;"><i class="fa-solid fa-calendar-day" style="color: var(--color-gold); margin-right: 0.35rem;"></i> ${opts.shift ? 'Corte de turno:' : 'Fecha del Cierre:'}</span>
                 <span style="color: var(--color-gold); font-weight: 900; font-family: monospace; margin-left: 0.25rem;">${reportDateText}</span>
             </div>
-            <div style="display: flex; align-items: center; gap: 0.35rem; font-size: 0.75rem;">
+            <div class="el-puno-hide" style="display: flex; align-items: center; gap: 0.35rem; font-size: 0.75rem;">
                 <span style="color: var(--color-text-muted); font-weight: 700;">💱 Tasa BCV:</span>
                 <input type="number" id="modal-report-bcv-input" step="0.01" value="${rate.toFixed(2)}" class="form-input" style="width: 85px; height: 26px; font-size: 0.75rem; padding: 0 0.4rem; text-align: center; font-weight: 800; color: var(--color-gold); background: var(--v-0-0-0-4, rgba(0, 0, 0, 0.4)); border: 1px solid var(--color-gold);">
                 <span style="color: var(--color-text-muted); font-size: 0.7rem;">Bs.</span>
@@ -248,20 +252,20 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
             <h4 style="font-size: 11px; color: var(--color-text-muted); text-transform: uppercase; margin-bottom: 0.5rem; font-weight: 900; letter-spacing: 0.05em;">${opts.shift ? 'Resultados del Turno' : 'Resultados Financieros'}</h4>
             <div class="summary-row">
                 <span>Ingreso por Ventas:</span>
-                <span style="color: var(--color-success); font-weight: 700;">+$${totalSales.toFixed(2)} <span style="font-size: 0.75rem; font-weight: normal; opacity: 0.8; margin-left: 0.25rem;">(Bs. ${(totalSales * rate).toFixed(2)})</span></span>
+                <span style="color: var(--color-success); font-weight: 700;">+${dual(totalSales, 'font-size: 0.75rem; font-weight: normal; opacity: 0.8; margin-left: 0.25rem;')}</span>
             </div>
             ${totalDelivery > 0 ? `
             <div class="summary-row" style="font-size: 0.75rem; color: var(--color-text-muted);">
                 <span>&nbsp;&nbsp;de eso, 🛵 delivery (${deliveryCount}, fuera de IVA):</span>
-                <span>$${totalDelivery.toFixed(2)} (Bs. ${(totalDelivery * rate).toFixed(2)})</span>
+                <span>${isBsOnly() ? escapeHtml(bsLabel(totalDelivery * rate)) : `$${totalDelivery.toFixed(2)} (Bs. ${(totalDelivery * rate).toFixed(2)})`}</span>
             </div>` : ''}
             <div class="summary-row">
                 <span>Total Gastos:</span>
-                <span style="color: var(--color-danger); font-weight: 700;">-$${totalExpenses.toFixed(2)} <span style="font-size: 0.75rem; font-weight: normal; opacity: 0.8; margin-left: 0.25rem;">(Bs. ${(totalExpenses * rate).toFixed(2)})</span></span>
+                <span style="color: var(--color-danger); font-weight: 700;">-${dual(totalExpenses, 'font-size: 0.75rem; font-weight: normal; opacity: 0.8; margin-left: 0.25rem;')}</span>
             </div>
             <div class="summary-row total">
                 <span>Total en Caja:</span>
-                <span>$${netCash.toFixed(2)} <span style="font-size: 0.825rem; font-weight: normal; opacity: 0.8; margin-left: 0.25rem;">(Bs. ${(netCash * rate).toFixed(2)})</span></span>
+                <span>${dual(netCash, 'font-size: 0.825rem; font-weight: normal; opacity: 0.8; margin-left: 0.25rem;')}</span>
             </div>
         </div>
     `;
@@ -308,6 +312,10 @@ function renderDayCloseModal(salesLog, expenses, products = [], customDateLabel 
         btn.addEventListener('click', (e) => {
             const group = clientAccounts[parseInt(/** @type {HTMLElement} */ (e.currentTarget).dataset.idx, 10)];
             if (!group) return;
+            if (isBsOnly()) {
+                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(elPunoTicketText(group))}`, '_blank');
+                return;
+            }
             let msg = `*CASA LUCCENZO* 🥖\n`;
             msg += `*Ticket de Consumo* 🧾\n`;
             msg += group.clientRif ? `👤 *Cliente:* ${group.clientName} (${group.clientRif})\n` : `👤 *Cliente:* ${group.clientName}\n`;

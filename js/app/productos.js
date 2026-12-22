@@ -81,6 +81,8 @@ function addNewProduct(e) {
     }
 
     const newProd = { id, name, stock: max, min, max, unit, price, cost, category, initial_stock: max };
+    // EL PUÑO: el precio que se escribe es en Bs y queda como precio fijo.
+    if (window.EL_PUNO_MODE && price > 0) newProd.price_bs = price;
     products.push(newProd);
     window.StorageManager.saveProducts(products);
 
@@ -295,7 +297,11 @@ function updateEditPriceBsPreview() {
     }
     const fixedEl = /** @type {any} */ (document.getElementById('edit-prod-price-bs-fixed'));
     const hintEl = document.getElementById('edit-prod-price-bs-fixed-hint');
-    if (fixedEl && hintEl) {
+    if (fixedEl && hintEl && window.EL_PUNO_MODE) {
+        // EL PUÑO: solo Bs, sin referencia en dólares.
+        const fixed = parseFloat(fixedEl.value) || 0;
+        hintEl.textContent = fixed > 0 ? `Se cobra ${bsLabel(fixed)}.` : 'Sin precio en Bs: este producto no se puede vender.';
+    } else if (fixedEl && hintEl) {
         const fixed = parseFloat(fixedEl.value) || 0;
         const rate = window.bcvRate || bcvRate || 0;
         hintEl.textContent = fixed > 0 && rate > 0

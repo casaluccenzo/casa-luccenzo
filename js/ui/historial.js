@@ -121,7 +121,7 @@ async function renderHistorialPastDay(dateStr) {
             </div>
             <div style="font-size: 11px; color: var(--color-text-muted); margin-top: -0.15rem; display: flex; justify-content: space-between; align-items: center; width: 100%;">
                 <span>${timeStr}</span>
-                <span style="font-weight: 700; color: var(--color-white);">Total: $${group.total.toFixed(2)} <span style="font-weight: 500; font-size: 10px; color: var(--color-text-muted);">(Bs. ${(group.total * rate).toFixed(2)})</span></span>
+                <span style="font-weight: 700; color: var(--color-white);">Total: ${isBsOnly() ? escapeHtml(bsLabel(group.total * rate)) : `$${group.total.toFixed(2)} <span style="font-weight: 500; font-size: 10px; color: var(--color-text-muted);">(Bs. ${(group.total * rate).toFixed(2)})</span>`}</span>
             </div>
             <div style="font-size: 11px; color: var(--color-white); opacity: 0.85; padding-top: 0.35rem; border-top: 1px solid rgba(255,255,255,0.04);">
                 <strong>Lleva:</strong> ${itemsSummary}
@@ -189,7 +189,7 @@ function renderHistorialShifts(container, buckets, dayWord = 'de hoy') {
         btn.innerHTML = `
             <span class="hist-shift-name"><i class="fa-solid ${sh.icon}"></i> ${sh.label}</span>
             <span class="hist-shift-hours">${sh.hours}</span>
-            <span class="hist-shift-sum">${n} ${n === 1 ? 'cuenta' : 'cuentas'} · <strong>$${b.total.toFixed(2)}</strong> · Bs. ${fmtBs(b.totalBs)}</span>`;
+            <span class="hist-shift-sum">${n} ${n === 1 ? 'cuenta' : 'cuentas'} · ${isBsOnly() ? `<strong>${escapeHtml(bsLabel(b.totalBs))}</strong>` : `<strong>$${b.total.toFixed(2)}</strong> · Bs. ${fmtBs(b.totalBs)}`}</span>`;
         tabs.appendChild(btn);
 
         const panel = document.createElement('div');

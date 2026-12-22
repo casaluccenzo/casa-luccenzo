@@ -137,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initialize BCV Exchange Rate
     const bcvPrefs = window.StorageManager.loadBcvPreferences();
-    bcvRate = bcvPrefs.bcvRate || 732.48;
+    bcvRate = brandRate(bcvPrefs.bcvRate || 732.48);
     bcvEurRate = parseFloat(bcvPrefs.bcvEurRate) || 0;
     useAutoBcv = bcvPrefs.useAutoBcv !== false;
     window.bcvRate = bcvRate;
@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const val = parseFloat(headerBcvInput.value);
             if (val > 0) {
-                bcvRate = val;
+                bcvRate = brandRate(val);
                 window.bcvRate = bcvRate;
                 useAutoBcv = false; // Disable automatic sync since they manually set the rate
                 bcvLastFetchTime = new Date().toISOString();
@@ -209,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
         bcvRateInput.addEventListener('change', () => {
             const val = parseFloat(bcvRateInput.value);
             if (val > 0) {
-                bcvRate = val;
+                bcvRate = brandRate(val);
                 window.bcvRate = bcvRate;
                 bcvLastFetchTime = new Date().toISOString();
                 window.StorageManager.saveBcvLastFetch(bcvLastFetchTime);

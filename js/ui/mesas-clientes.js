@@ -14,6 +14,32 @@
  * @param {Function} onEdit Edit sale callback
  * @param {Function} onPay Pay/Close sale callback
  */
+/**
+ * EL PUÑO: tasa con que se guardó una cuenta (1 desde que vende solo en Bs;
+ * las cuentas de antes traen su tasa BCV). Sirve para mostrarla en Bs.
+ * @param {any} group
+ * @returns {number}
+ */
+function accountRate(group) {
+    return Number(group && group.bcvRate) || window.bcvRate || 1;
+}
+
+/**
+ * EL PUÑO: ticket de una cuenta para WhatsApp, solo en Bs.
+ * @param {any} group Cuenta (groupSalesByClientAccounts)
+ * @returns {string}
+ */
+function elPunoTicketText(group) {
+    const r = accountRate(group);
+    let m = `*EL PUÑO GUAYANÉS* 🥐\n*Ticket de Consumo* 🧾\n`;
+    m += group.clientRif ? `👤 *Cliente:* ${group.clientName} (${group.clientRif})\n` : `👤 *Cliente:* ${group.clientName}\n`;
+    m += `--------------------------------------\n`;
+    group.items.forEach(it => { m += `• ${it.quantity}x ${it.name} - ${bsLabel(it.price * it.quantity * r)}\n`; });
+    m += `--------------------------------------\n💵 *Total:* *${bsLabel(group.total * r)}*\n`;
+    m += `--------------------------------------\n¡Muchas gracias por su compra! 🌟`;
+    return m;
+}
+
 function showClientAccountModal(group, onUndo, onEdit, onPay) {
     const overlay = document.createElement('div');
     overlay.className = 'modal-backdrop';
@@ -31,7 +57,7 @@ function showClientAccountModal(group, onUndo, onEdit, onPay) {
     overlay.style.padding = '1rem';
     overlay.style.boxSizing = 'border-box';
 
-    const rate = window.bcvRate || 1;
+    const rate = isBsOnly() ? accountRate(group) : (window.bcvRate || 1);
 
     const itemsListHtml = `
         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); padding: 0.875rem; border-radius: 8px; margin: 1rem 0; font-size: 0.8rem; text-align: left; max-height: 150px; overflow-y: auto;">
@@ -42,11 +68,16 @@ function showClientAccountModal(group, onUndo, onEdit, onPay) {
                 ${group.items.map(it => `
                     <div style="display: flex; justify-content: space-between;">
                         <span style="color: var(--color-white); opacity: 0.9;">${it.quantity}x ${escapeHtml(it.name)}</span>
-                        <span style="font-weight: 700; color: var(--color-gold);">$${getItemTotalUSD(it).toFixed(2)}</span>
+                        <span style="font-weight: 700; color: var(--color-gold);">${isBsOnly() ? escapeHtml(bsLabel(getItemTotalUSD(it) * rate)) : `$${getItemTotalUSD(it).toFixed(2)}`}</span>
                     </div>
                 `).join('')}
             </div>
             <div style="margin-top: 0.75rem; border-top: 1px dashed rgba(255,255,255,0.1); padding-top: 0.5rem;">
+                ${isBsOnly() ? `
+                <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 0.85rem; color: var(--color-white);">
+                    <span>Total:</span>
+                    <span style="color: var(--color-success); font-size: 0.95rem;">${escapeHtml(bsLabel(group.total * rate))}</span>
+                </div>` : `
                 <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 0.85rem; color: var(--color-white);">
                     <span>Total USD:</span>
                     <span style="color: var(--color-success); font-size: 0.95rem;">$${group.total.toFixed(2)}</span>
@@ -54,7 +85,7 @@ function showClientAccountModal(group, onUndo, onEdit, onPay) {
                 <div style="display: flex; justify-content: space-between; font-weight: 700; font-size: 0.75rem; color: var(--color-text-muted); margin-top: 0.15rem;">
                     <span>Total Bs:</span>
                     <span>Bs. ${(group.total * rate).toFixed(2)}</span>
-                </div>
+                </div>`}
             </div>
         </div>
     `;
@@ -299,7 +330,10 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
     // Total sales money today
     const totalSalesMoney = todaySalesLog.reduce((sum, s) => sum + (s.price || 0), 0);
     const totalSalesVES = totalSalesMoney * rate;
-    if (liveVentasEl) {
+    if (liveVentasEl && isBsOnly()) {
+        // EL PUÑO: solo Bs, cada venta con la tasa con que se guardó.
+        liveVentasEl.innerHTML = `<div style="font-size: 1.125rem; font-weight: 900; color: var(--color-success);">${escapeHtml(bsLabel(todaySalesLog.reduce((sum, s) => sum + saleBsAmount(s), 0)))}</div>`;
+    } else if (liveVentasEl) {
         liveVentasEl.innerHTML = `
             <div style="font-size: 1.125rem; font-weight: 900; color: var(--color-success);">$${totalSalesMoney.toFixed(2)}</div>
             <div style="font-size: 9px; font-weight: 700; color: var(--color-text-muted); margin-top: 1px;">Bs. ${totalSalesVES.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
@@ -333,7 +367,16 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
     }
 
     const liveTotalRealEl = document.getElementById('live-stat-total-real');
-    if (liveTotalRealEl) {
+    if (liveTotalRealEl && isBsOnly()) {
+        // EL PUÑO: lo que falta en vitrina a su precio fijo en Bs, más lo que no sale de vitrina.
+        const vitrinaBs = products.reduce((sum, p) => {
+            if (p.id === 'abono') return sum;
+            const initial = (p.initial_stock !== undefined && p.initial_stock !== null) ? p.initial_stock : (p.max || 0);
+            return sum + Math.max(0, initial - (p.stock || 0)) * (Number(p.price_bs) || 0);
+        }, 0);
+        const otherBs = todaySalesLog.filter(s => s.productId === 'abono' || (window.Combos && (window.Combos.isDeliverySale(s) || window.Combos.isExtraSale(s)))).reduce((sum, s) => sum + saleBsAmount(s), 0);
+        liveTotalRealEl.innerHTML = `<div style="font-size: 1.125rem; font-weight: 900; color: var(--color-success);">${escapeHtml(bsLabel(vitrinaBs + otherBs))}</div>`;
+    } else if (liveTotalRealEl) {
         liveTotalRealEl.innerHTML = `
             <div style="font-size: 1.125rem; font-weight: 900; color: var(--color-success);">$${totalRealMoney.toFixed(2)}</div>
             <div style="font-size: 9px; font-weight: 700; color: var(--color-success); margin-top: 1px;">Bs. ${totalRealVES.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
@@ -396,7 +439,7 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
             } else if (rawCat === 'pastelitos') {
                 const unitPrice = s.price || (product ? product.price : 0);
                 catKey = `pastelitos_${unitPrice.toFixed(2)}`;
-                catLabel = `Pastelitos ($${unitPrice.toFixed(2)})`;
+                catLabel = isBsOnly() ? `Pastelitos (${bsLabel(saleBsAmount(s))})` : `Pastelitos ($${unitPrice.toFixed(2)})`;
                 icon = 'fa-cookie';
                 color = '#FFB085';
                 unitLabel = 'piezas';
@@ -455,7 +498,9 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
 
         const group = categoryStatsMap[catKey];
         group.qty++;
-        group.usd += s.price || 0;
+        // EL PUÑO: se suma en Bs (formatUSD/formatVES abajo lo muestran solo en Bs).
+        const amount = isBsOnly() ? saleBsAmount(s) : (s.price || 0);
+        group.usd += amount;
 
         const flavorId = s.productId === 'abono' ? 'abono' : (s.productId || s.name);
         let flavorName = s.name;
@@ -467,13 +512,13 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
             group.flavors[flavorId] = { name: flavorName, qty: 0, usd: 0 };
         }
         group.flavors[flavorId].qty++;
-        group.flavors[flavorId].usd += s.price || 0;
+        group.flavors[flavorId].usd += amount;
     });
 
     const categoriesContainer = document.getElementById('live-stat-categories');
     if (categoriesContainer) {
         const rate = window.bcvRate || 1;
-        const formatUSD = (val) => '$' + (val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const formatUSD = (val) => isBsOnly() ? bsLabel(val || 0) : '$' + (val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const formatVES = (val) => 'Bs. ' + (val || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
         const sortedStats = Object.values(categoryStatsMap).sort((a, b) => a.sortOrder - b.sortOrder);
@@ -494,7 +539,7 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
                         <div class="category-values">
                             <span class="category-qty-badge ${badgeClass}">${cat.qty} ${cat.unitLabel}</span>
                             <span class="category-price-usd">${formatUSD(cat.usd)}</span>
-                            <span class="category-price-ves">(${formatVES(cat.usd * rate)})</span>
+                            ${isBsOnly() ? '' : `<span class="category-price-ves">(${formatVES(cat.usd * rate)})</span>`}
                         </div>
                     </div>
                     <div class="category-stat-dropdown" id="${cat.id}-stat-dropdown">
@@ -505,7 +550,7 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
                                     <div style="display: flex; gap: 0.5rem; align-items: center; font-family: monospace;">
                                         <span style="color: var(--color-gold); font-weight: 800;">${f.qty} ${cat.unitLabel}</span>
                                         <span style="color: var(--color-success); font-weight: 800;">${formatUSD(f.usd)}</span>
-                                        <span style="color: var(--color-text-muted); font-size: 0.7rem;">(${formatVES(f.usd * rate)})</span>
+                                        ${isBsOnly() ? '' : `<span style="color: var(--color-text-muted); font-size: 0.7rem;">(${formatVES(f.usd * rate)})</span>`}
                                     </div>
                                 </div>
                             `).join('')
@@ -713,8 +758,9 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
             const totalVES = group.total * (window.bcvRate || 1);
             tile.innerHTML = `
                 <div style="font-size: 12px; font-weight: 800; color: var(--color-gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(group.clientName)}</div>
+                ${isBsOnly() ? `<div style="font-size: 15px; font-weight: 900; color: var(--color-white); margin-top: 0.3rem;">${escapeHtml(bsLabel(group.total * accountRate(group)))}</div>` : `
                 <div style="font-size: 15px; font-weight: 900; color: var(--color-white); margin-top: 0.3rem;">$${group.total.toFixed(2)}</div>
-                <div style="font-size: 10px; font-weight: 700; color: var(--color-text-muted); margin-top: 0.1rem;">Bs. ${totalVES.toFixed(2)}</div>
+                <div style="font-size: 10px; font-weight: 700; color: var(--color-text-muted); margin-top: 0.1rem;">Bs. ${totalVES.toFixed(2)}</div>`}
                 <div style="font-size: 9px; color: var(--color-gold); margin-top: 0.25rem; font-weight: 800;">${timeStr}</div>
             `;
 
@@ -757,7 +803,7 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
             <!-- Subtitle: Time and Total -->
             <div style="font-size: 11px; color: var(--color-text-muted); margin-top: -0.15rem; display: flex; justify-content: space-between; align-items: center; width: 100%;">
                 <span>${timeStr}</span>
-                <span style="font-weight: 700; color: var(--color-white);">Total: $${group.total.toFixed(2)} <span style="font-weight: 500; font-size: 10px; color: var(--color-text-muted);">(Bs. ${(group.total * (window.bcvRate || 1)).toFixed(2)})</span></span>
+                <span style="font-weight: 700; color: var(--color-white);">Total: ${isBsOnly() ? escapeHtml(bsLabel(group.total * accountRate(group))) : `$${group.total.toFixed(2)} <span style="font-weight: 500; font-size: 10px; color: var(--color-text-muted);">(Bs. ${(group.total * (window.bcvRate || 1)).toFixed(2)})</span>`}</span>
             </div>
             
             <!-- Items list -->
@@ -823,6 +869,10 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
         }));
 
         card.querySelector('.btn-share-client').addEventListener('click', () => {
+            if (isBsOnly()) {
+                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(elPunoTicketText(group))}`, '_blank');
+                return;
+            }
             let msg = `*CASA LUCCENZO* 🥖\n`;
             msg += `*Ticket de Consumo* 🧾\n`;
             msg += group.clientRif ? `👤 *Cliente:* ${group.clientName} (${group.clientRif})\n` : `👤 *Cliente:* ${group.clientName}\n`;
@@ -853,7 +903,7 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
         const bucket = shiftBuckets[shiftOf(group.timestamp)] || shiftBuckets.manana;
         bucket.cards.push(card);
         bucket.total += group.total;
-        bucket.totalBs += group.total * (window.bcvRate || 1);
+        bucket.totalBs += group.total * (isBsOnly() ? accountRate(group) : (window.bcvRate || 1));
         paidCount++;
     });
     if (!showToday) {

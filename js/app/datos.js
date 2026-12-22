@@ -77,7 +77,7 @@ async function loadAllDataFromSupabase() {
     // 1. Fetch app configuration first (to get exchange rate, 2FA status, and day close timestamps)
     const supConfig = await SM.fetchAppConfig();
     if (supConfig) {
-        bcvRate = parseFloat(supConfig.bcv_rate) || 732.48;
+        bcvRate = brandRate(parseFloat(supConfig.bcv_rate) || 732.48);
         useAutoBcv = supConfig.use_auto_bcv !== false;
         window.bcvRate = bcvRate;
         window.StorageManager.saveBcvPreferences(bcvRate, useAutoBcv);
@@ -315,7 +315,7 @@ function loadAllDataFromLocalStorage() {
     }
     
     const bcvPrefs = window.StorageManager.loadBcvPreferences();
-    bcvRate = bcvPrefs.bcvRate || 732.48;
+    bcvRate = brandRate(bcvPrefs.bcvRate || 732.48);
     bcvEurRate = parseFloat(bcvPrefs.bcvEurRate) || 0;
     useAutoBcv = bcvPrefs.useAutoBcv !== false;
     window.bcvRate = bcvRate;
@@ -1010,7 +1010,7 @@ async function handleRealtimeDbUpdate(tableName, payload) {
                 return;
             }
 
-            const incomingBcvRate = parseFloat(newRow.bcv_rate) || 732.48;
+            const incomingBcvRate = brandRate(parseFloat(newRow.bcv_rate) || 732.48);
             const bcvRateChanged = incomingBcvRate !== bcvRate;
             bcvRate = incomingBcvRate;
             useAutoBcv = newRow.use_auto_bcv !== false;
@@ -1147,7 +1147,7 @@ async function performFullFetch(tableName) {
     } else if (tableName === 'app_config') {
         const data = await window.SupabaseManager.fetchAppConfig();
         if (data) {
-            const incomingBcvRate = parseFloat(data.bcv_rate) || 732.48;
+            const incomingBcvRate = brandRate(parseFloat(data.bcv_rate) || 732.48);
             const bcvRateChanged = incomingBcvRate !== bcvRate;
             bcvRate = incomingBcvRate;
             useAutoBcv = data.use_auto_bcv !== false;

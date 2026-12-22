@@ -681,7 +681,7 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                         <div class="cart-item-details">
                             <span class="cart-item-title">🏷️ ${escapeHtml(item.name)}</span>
                             <span class="cart-item-sub" style="color: #fca5a5;">
-                                -$${Math.abs(item.price || 0).toFixed(2)} &bull; -Bs. ${(Math.abs(item.price || 0) * (window.bcvRate || 1)).toFixed(2)}${item.discountMeta?.authorizedBy ? ` &bull; Aut: ${escapeHtml(item.discountMeta.authorizedBy)}` : ''}
+                                ${isBsOnly() ? `-${escapeHtml(bsLabel(Math.abs(item.price || 0) * (window.bcvRate || 1)))}` : `-$${Math.abs(item.price || 0).toFixed(2)} &bull; -Bs. ${(Math.abs(item.price || 0) * (window.bcvRate || 1)).toFixed(2)}`}${item.discountMeta?.authorizedBy ? ` &bull; Aut: ${escapeHtml(item.discountMeta.authorizedBy)}` : ''}
                             </span>
                         </div>
                         <div class="cart-item-controls">
@@ -712,7 +712,7 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                     <span>🏷️ Descuento / Cortesía:</span>
                     <span>-$${discountUSD.toFixed(2)} &bull; -Bs. ${discountVES.toFixed(2)}</span>
                 </div>` : ''}
-                ${simple ? `${escapeHtml(simpleBsLabel((item.price || 0) * (window.bcvRate || 1)))} &bull; Sub: ${escapeHtml(simpleBsLabel((item.price || 0) * item.quantity * (window.bcvRate || 1)))}` : `$${(item.price || 0).toFixed(2)} &bull; Sub: $${((item.price || 0) * item.quantity).toFixed(2)}`}${!simple && isExtra(item) ? ` &bull; Bs. ${((item.price || 0) * item.quantity * (window.bcvRate || 1)).toFixed(2)} &bull; extra` : ''}
+                ${simple || isBsOnly() ? `${escapeHtml(simpleBsLabel((item.price || 0) * (window.bcvRate || 1)))} &bull; Sub: ${escapeHtml(simpleBsLabel((item.price || 0) * item.quantity * (window.bcvRate || 1)))}` : `$${(item.price || 0).toFixed(2)} &bull; Sub: $${((item.price || 0) * item.quantity).toFixed(2)}`}${!simple && !isBsOnly() && isExtra(item) ? ` &bull; Bs. ${((item.price || 0) * item.quantity * (window.bcvRate || 1)).toFixed(2)} &bull; extra` : ''}
                             </span>
                         </div>
                         <div class="cart-item-controls">
@@ -740,14 +740,15 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                     <span>🏷️ Descuento / Cortesía:</span>
                     <span>-$${discountUSD.toFixed(2)} &bull; -Bs. ${discountVES.toFixed(2)}</span>
                 </div>` : ''}
-                ${simple ? `
+                ${simple || isBsOnly() ? `
                 <div class="cart-total-row">
                     <span class="cart-total-lbl">Total:</span>
                     <span class="cart-total-val-usd">${escapeHtml(simpleBsLabel(totalVES))}</span>
                 </div>
+                ${isBsOnly() ? '' : `
                 <div class="cart-total-row" style="justify-content: flex-end;">
                     <span class="cart-total-val-ves">$${totalUSD.toFixed(2)}</span>
-                </div>` : `
+                </div>`}` : `
                 <div class="cart-total-row">
                     <span class="cart-total-lbl">Total a Cobrar:</span>
                     <span class="cart-total-val-usd">$${totalUSD.toFixed(2)}</span>

@@ -324,7 +324,10 @@ function buildQuickMenuEntries({ role, products = [], bcvRate = 1 } = {}) {
     const entries = [];
     const rate = Number(bcvRate) > 0 ? Number(bcvRate) : 1;
 
+    // EL PUÑO no tiene Conversor (dólares) ni Cocina.
+    const elPuno = typeof window !== 'undefined' && !!window.EL_PUNO_MODE;
     QUICK_VIEW_ITEMS.forEach(item => {
+        if (elPuno && (item.target === 'cambio' || item.target === 'cocina')) return;
         const access = checkViewAccess(role, item.target);
         entries.push({
             id: `view:${item.target}`,
@@ -373,7 +376,9 @@ function buildQuickMenuEntries({ role, products = [], bcvRate = 1 } = {}) {
                 target: 'local',
                 productId: p.id,
                 label: p.name || String(p.id),
-                subtitle: `${cat} · $${usd.toFixed(2)} / Bs ${Math.round(bs).toLocaleString('es-VE')} · stock: ${stock}${skuPart}`,
+                subtitle: elPuno
+                    ? `${cat} · ${Number(p.price_bs) > 0 ? 'Bs ' + Math.round(Number(p.price_bs)).toLocaleString('es-VE') : 'sin precio en Bs'} · stock: ${stock}${skuPart}`
+                    : `${cat} · $${usd.toFixed(2)} / Bs ${Math.round(bs).toLocaleString('es-VE')} · stock: ${stock}${skuPart}`,
                 keywords: `producto agregar carrito ${cat} ${p.name || ''} ${p.sku || ''}`,
                 icon: 'fa-plus-circle',
                 locked: false,

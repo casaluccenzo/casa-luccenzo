@@ -158,7 +158,8 @@ function mapProductRow(p) {
 }
 
 function mapSaleRow(s) {
-    return { ...s, productId: s.product_id, price: toNum(s.price), bcv_rate: toNum(s.bcv_rate), cost_at_sale: toNum(s.cost_at_sale) };
+    const name = typeof s.name === 'string' ? s.name : (typeof s.product_name === 'string' ? s.product_name : '');
+    return { ...s, name, productId: s.product_id, price: toNum(s.price), bcv_rate: toNum(s.bcv_rate), cost_at_sale: toNum(s.cost_at_sale) };
 }
 
 function mapExpenseRow(e) {

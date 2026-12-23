@@ -1,6 +1,6 @@
 {
   "name": "casa-lucenzo",
-  "version": "1.0.156",
+  "version": "1.0.157",
   "description": "Sistema de gestión de inventario y caja para Casa Lucenzo.",
   "main": "index.html",
   "scripts": {
@@ -8,7 +8,7 @@
     "build": "node scripts/build.js",
     "verify:build": "node scripts/verify-build.js",
     "smoke": "node scripts/smoke-live.js",
-    "test": "node tests/intl-cache.test.js && node tests/script-order.test.js && node tests/unit.test.js && node tests/sale-price-rules.test.js && node tests/build.test.js && node tests/day-report.test.js && node tests/delivery-note.test.js && node tests/pending-sales.test.js && node tests/offline-mutations.test.js && node tests/customers-directory.test.js && node tests/orders-tickets.test.js && node tests/quick-menu-eur.test.js && node tests/product-catalog-fields.test.js && node tests/product-categories.test.js && node tests/discounts-audit.test.js && node tests/server-clock.test.js && node tests/payment-methods.test.js && node tests/day-close-offline.test.js && node tests/sale-tiles.test.js && node tests/control-operativo.test.js && node tests/v103-rescue.test.js && node tests/system-status.test.js && node tests/security-audit-fixes.test.js && node tests/sale-audit-hardening.test.js && node tests/admin-shell-split.test.js && node tests/direct-sale-recipes.test.js && node tests/api-and-elpuno.test.js && node tests/historial-socios.test.js && node tests/desktop-and-timeouts.test.js && node tests/sales-history-guard.test.js && node tests/payment-close-once.test.js",
+    "test": "node tests/intl-cache.test.js && node tests/script-order.test.js && node tests/unit.test.js && node tests/sale-price-rules.test.js && node tests/build.test.js && node tests/day-report.test.js && node tests/delivery-note.test.js && node tests/pending-sales.test.js && node tests/offline-mutations.test.js && node tests/customers-directory.test.js && node tests/orders-tickets.test.js && node tests/quick-menu-eur.test.js && node tests/product-catalog-fields.test.js && node tests/product-categories.test.js && node tests/discounts-audit.test.js && node tests/server-clock.test.js && node tests/payment-methods.test.js && node tests/day-close-offline.test.js && node tests/sale-tiles.test.js && node tests/control-operativo.test.js && node tests/v103-rescue.test.js && node tests/system-status.test.js && node tests/security-audit-fixes.test.js && node tests/sale-audit-hardening.test.js && node tests/admin-shell-split.test.js && node tests/direct-sale-recipes.test.js && node tests/api-and-elpuno.test.js && node tests/historial-socios.test.js && node tests/desktop-and-timeouts.test.js && node tests/sales-history-guard.test.js && node tests/payment-close-once.test.js && node tests/watchdog.test.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p jsconfig.json",
     "generate:qr": "node scripts/generate-qr.js",

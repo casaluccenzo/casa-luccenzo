@@ -1,0 +1,47 @@
+name: Centinela 24/7
+
+# Vigila Casa Lucenzo, El Puño, Supabase, Telegram y el último respaldo diario
+# cada 30 minutos (0 tokens de IA). Solo envía alerta a Telegram si detecta un
+# detalle; a las 8:00 a.m. Caracas (12:00 UTC) envía un pulso diario de control.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+    inputs:
+      report_always:
+        description: 'Enviar resumen a Telegram aunque todo esté OK'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: centinela
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ejecutar Centinela en producción
+        env:
+          WATCHDOG_SECRET: ${{ secrets.WATCHDOG_SECRET }}
+          REPORT_ALWAYS: ${{ github.event.schedule == '0 12 * * *' || github.event.inputs.report_always == 'true' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WATCHDOG_SECRET" ]; then
+            echo "::error::Falta el secret WATCHDOG_SECRET en GitHub Actions"
+            exit 1
+          fi
+          URL="https://www.casalucenzo.com/api/watchdog"
+          if [ "$REPORT_ALWAYS" = "true" ]; then
+            URL="${URL}?report=always"
+          fi
+          HTTP_CODE=$(curl -sS -o watchdog-out.json -w "%{http_code}" -H "Authorization: Bearer ${WATCHDOG_SECRET}" "$URL")
+          echo "HTTP ${HTTP_CODE}"
+          cat watchdog-out.json
+          echo ""
+          test "$HTTP_CODE" -eq 200

@@ -157,8 +157,19 @@ function mapProductRow(p) {
     };
 }
 
+function normalizeSaleTimestamp(ts) {
+    if (typeof ts !== 'string' || !ts) return ts;
+    if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,3}0*)?(?:Z|\+00(?::?00)?)$/.test(ts)) {
+        const clean = ts.replace(' ', 'T').replace(/\+00(?::?00)?$/, 'Z');
+        const d = new Date(clean);
+        if (!isNaN(d.getTime())) return d.toISOString();
+    }
+    return ts;
+}
+
 function mapSaleRow(s) {
-    return { ...s, productId: s.product_id, price: toNum(s.price), bcv_rate: toNum(s.bcv_rate), cost_at_sale: toNum(s.cost_at_sale) };
+    const name = typeof s.name === 'string' ? s.name : (typeof s.product_name === 'string' ? s.product_name : '');
+    return { ...s, name, timestamp: normalizeSaleTimestamp(s.timestamp), productId: s.product_id, price: toNum(s.price), bcv_rate: toNum(s.bcv_rate), cost_at_sale: toNum(s.cost_at_sale) };
 }
 
 function mapExpenseRow(e) {
@@ -545,15 +556,33 @@ function isDuplicateKeyError(e) {
 async function writeSalesToServer(sales) {
     const confirmed = [];
     if (!client || sales.length === 0) return confirmed;
+    const syncPaidIfDuplicate = async (sale) => {
+        const pm = sale.payment_method || sale.paymentMethod;
+        const isPaid = /\(Pagado/i.test(String(sale.name || '')) || !!pm;
+        if (!isPaid) return true;
+        const patch = {
+            name: sale.name,
+            ...(pm ? { payment_method: String(pm).trim() } : {})
+        };
+        const { error: updErr } = await client.from('sales').update(patch).eq('uuid', sale.uuid);
+        return !updErr;
+    };
     const { error } = await client.from('sales').insert(sales.map(salePayload));
     if (!error) return sales.map(s => s.uuid);
     if (!isDuplicateKeyError(error)) throw error;
-    if (sales.length === 1) return [sales[0].uuid];
+    if (sales.length === 1) {
+        const ok = await syncPaidIfDuplicate(sales[0]);
+        return ok ? [sales[0].uuid] : [];
+    }
     let lastError = null;
     for (const sale of sales) {
         const { error: rowError } = await client.from('sales').insert(salePayload(sale));
-        if (!rowError || isDuplicateKeyError(rowError)) {
+        if (!rowError) {
             confirmed.push(sale.uuid);
+        } else if (isDuplicateKeyError(rowError)) {
+            const ok = await syncPaidIfDuplicate(sale);
+            if (ok) confirmed.push(sale.uuid);
+            else lastError = rowError;
         } else {
             lastError = rowError;
         }
@@ -734,7 +763,10 @@ async function upsertSales(sales) {
     if (window.StorageManager && window.StorageManager.loadPendingSales) {
         const pendingUuids = new Set(window.StorageManager.loadPendingSales().map(s => s.uuid));
         const renamed = sales.filter(s => s && pendingUuids.has(s.uuid));
-        if (renamed.length > 0) window.StorageManager.addPendingSales(renamed);
+        if (renamed.length > 0) {
+            window.StorageManager.addPendingSales(renamed);
+            if (client) { void flushPendingSales(); }
+        }
         toUpsert = sales.filter(s => s && !pendingUuids.has(s.uuid));
     }
     if (toUpsert.length === 0) return true;
@@ -2570,5 +2602,6 @@ window.SupabaseManager = {
     insertActivityLog,
     fetchActivityLogs,
     fetchSalePriceAlerts,
-    markSalePriceAlertReviewed
+    markSalePriceAlertReviewed,
+    normalizeSaleTimestamp
 };

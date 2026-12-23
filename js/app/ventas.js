@@ -26,7 +26,7 @@ async function canChangeInvoicedAccount(timestamp, action) {
             PendingInvoices.remove(timestamp);
             return true;
         }
-        const isPaid = salesLog.some(s => s.timestamp === timestamp && /\(Pagado/.test(s.name));
+        const isPaid = salesLog.some(s => sameSaleTimestamp(s.timestamp, timestamp) && /\(Pagado/.test(s.name));
         if (isPaid) {
             alert(`Sin internet no se puede anular la factura de esta cuenta cobrada, así que todavía no se puede ${action}. Vuelva a intentarlo cuando haya conexión.`);
             return false;
@@ -141,7 +141,7 @@ async function autoIssueInvoice(timestamp, { quiet = false } = {}) {
     // EL PUÑO (página oculta /el-puno/): no lleva facturas.
     if (window.EL_PUNO_MODE) return null;
     if (!window.SupabaseManager || !window.SupabaseManager.isConfigured() || !window.InvoiceRenderer) return null;
-    const data = invoiceDataForAccount(salesLog.filter(s => s.timestamp === timestamp), bcvRate);
+    const data = invoiceDataForAccount(salesLog.filter(s => sameSaleTimestamp(s.timestamp, timestamp)), bcvRate);
     if (data.skip) {
         PendingInvoices.remove(timestamp);
         if (!quiet && data.skip === 'personal') {
@@ -234,7 +234,7 @@ function startExtraInvoiceAccount(clientLabel) {
  * @param {string} timestamp Sales log entry transaction timestamp
  */
 async function handleUndoSale(timestamp) {
-    const matchingSales = salesLog.filter(s => s.timestamp === timestamp);
+    const matchingSales = salesLog.filter(s => sameSaleTimestamp(s.timestamp, timestamp));
     if (matchingSales.length === 0) return;
     if (matchingSales.some(s => s.productId === 'abono')) {
         window.UIManager.showToast('Este abono está vinculado a un crédito. Revisa su historial antes de corregirlo.', 'fa-solid fa-triangle-exclamation');
@@ -337,7 +337,7 @@ window.handleAutocorrectSales = handleAutocorrectSales;
  * @param {string} timestamp Sales log entry transaction timestamp
  */
 async function handleEditSale(timestamp) {
-    const matchingSales = salesLog.filter(s => s.timestamp === timestamp);
+    const matchingSales = salesLog.filter(s => sameSaleTimestamp(s.timestamp, timestamp));
     if (matchingSales.length === 0) return;
     if (matchingSales.some(s => s.productId === 'abono')) {
         window.UIManager.showToast('Este abono está vinculado a un crédito. Revisa su historial antes de corregirlo.', 'fa-solid fa-triangle-exclamation');
@@ -434,35 +434,89 @@ async function handleEditSale(timestamp) {
     window.UIManager.showToast(`✏️ Cuenta de "${clientName}" cargada para modificar.`, "fa-solid fa-pen-to-square");
 }
 
-/**
- * Marks a sales transaction as paid, updating Supabase and memory (changing suffix to include (Pagado))
- * @param {string} timestamp Sales log entry transaction timestamp
- */
+function normalizeSaleTs(ts) {
+    if (window.SupabaseManager && typeof window.SupabaseManager.normalizeSaleTimestamp === 'function') {
+        return window.SupabaseManager.normalizeSaleTimestamp(ts);
+    }
+    if (typeof ts !== 'string' || !ts) return ts;
+    if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,3}0*)?(?:Z|\+00(?::?00)?)$/.test(ts)) {
+        const clean = ts.replace(' ', 'T').replace(/\+00(?::?00)?$/, 'Z');
+        const d = new Date(clean);
+        if (!isNaN(d.getTime())) return d.toISOString();
+    }
+    return ts;
+}
+function sameSaleTimestamp(a, b) {
+    if (a === b) return true;
+    const na = normalizeSaleTs(a);
+    const nb = normalizeSaleTs(b);
+    return !!(na && nb && na === nb);
+}
+function isSaleRowPaid(s) {
+    return !!s && (/\(Pagado/i.test(String(s.name || '')) || !!(s.payment_method || s.paymentMethod));
+}
+
 // Escrituras de ventas recién creadas que todavía no confirmó el servidor,
 // por timestamp de la cuenta (modo simple: el cobro abre sin esperarlas).
 const pendingSaleWrites = new Map();
 function rememberPendingSaleWrite(timestamp, promise) {
+    const key = normalizeSaleTs(timestamp);
     const p = Promise.resolve(promise).catch(() => false);
-    pendingSaleWrites.set(timestamp, p);
-    p.finally(() => { if (pendingSaleWrites.get(timestamp) === p) pendingSaleWrites.delete(timestamp); });
+    pendingSaleWrites.set(key, p);
+    p.finally(() => { if (pendingSaleWrites.get(key) === p) pendingSaleWrites.delete(key); });
 }
 function waitPendingSaleWrite(timestamp) {
-    return pendingSaleWrites.get(timestamp) || Promise.resolve(true);
+    return pendingSaleWrites.get(normalizeSaleTs(timestamp)) || Promise.resolve(true);
 }
 
 // Cobros ya marcados en este equipo cuyo nuevo nombre ("(Pagado - …)")
 // todavía no llegó al servidor, por uuid. Si justo en ese momento entra un
-// refresco general, datos.js vuelve a ponerles el nombre nuevo en vez de
-// mostrar la cuenta otra vez como pendiente.
+// refresco general o un INSERT tardío de Realtime, se conserva el cobro en vez
+// de mostrar la cuenta otra vez como pendiente.
 const inFlightSaleRenames = new Map();
 function applyInFlightSaleRenames(list) {
-    if (inFlightSaleRenames.size === 0) return list;
-    return list.map(s => (s && inFlightSaleRenames.has(s.uuid)) ? { ...s, name: inFlightSaleRenames.get(s.uuid) } : s);
+    if (!Array.isArray(list)) return list;
+    const combined = new Map();
+    if (window.StorageManager && typeof window.StorageManager.loadPendingMutations === 'function') {
+        try {
+            const ops = window.StorageManager.loadPendingMutations() || [];
+            ops.forEach(op => {
+                if (op && op.kind === 'upsert_sale' && op.payload && op.payload.uuid && op.payload.name) {
+                    combined.set(op.payload.uuid, {
+                        name: op.payload.name,
+                        payment_method: op.payload.payment_method || null
+                    });
+                }
+            });
+        } catch (e) {}
+    }
+    inFlightSaleRenames.forEach((val, uuid) => {
+        if (typeof val === 'string') combined.set(uuid, { name: val, payment_method: null });
+        else if (val && val.name) combined.set(uuid, val);
+    });
+    if (combined.size === 0) return list;
+    return list.map(s => {
+        if (!s || !combined.has(s.uuid)) return s;
+        const entry = combined.get(s.uuid);
+        return {
+            ...s,
+            name: entry.name,
+            ...(entry.payment_method ? { payment_method: entry.payment_method } : {})
+        };
+    });
 }
 
+/**
+ * Marks a sales transaction as paid, updating Supabase and memory (changing suffix to include (Pagado))
+ * @param {string} timestamp Sales log entry transaction timestamp
+ * @param {string} [paymentMethod] Payment method selected (omit to open selector modal)
+ * @param {string | null} [updatedName] Optional updated client name
+ * @param {string | null} [updatedRif] Optional updated client RIF
+ */
 async function markTransactionAsPaid(timestamp, paymentMethod, updatedName = null, updatedRif = null) {
-    const matchingSales = salesLog.filter(s => s.timestamp === timestamp);
+    const matchingSales = salesLog.filter(s => sameSaleTimestamp(s.timestamp, timestamp));
     if (matchingSales.length === 0) return;
+    const canonicalTs = matchingSales[0].timestamp;
     if (matchingSales.some(s => s.productId === 'abono')) {
         window.UIManager.showToast('Este abono está vinculado a un crédito. Revisa su historial antes de corregirlo.', 'fa-solid fa-triangle-exclamation');
         return;
@@ -534,7 +588,7 @@ async function markTransactionAsPaid(timestamp, paymentMethod, updatedName = nul
     // venta seguía pendiente de subir), así que el resultado es el mismo.
     // Update local salesLog
     salesLog = salesLog.map(s => {
-        if (s.timestamp === timestamp) {
+        if (sameSaleTimestamp(s.timestamp, canonicalTs)) {
             let baseProductName = s.name
                 .replace(/\s*\[.*?\]/g, '')
                 .replace(/\s*\((?:Pagado|Punto|Pago|Efectivo|Biopago).*?\)/gi, '')
@@ -553,19 +607,26 @@ async function markTransactionAsPaid(timestamp, paymentMethod, updatedName = nul
         // Si la cuenta se acaba de crear (modo simple), esperar a que el
         // servidor tenga las filas antes de renombrarlas: así el cambio de
         // nombre nunca llega antes que la venta.
-        updatedSales.forEach(s => inFlightSaleRenames.set(s.uuid, s.name));
+        updatedSales.forEach(s => inFlightSaleRenames.set(s.uuid, { name: s.name, payment_method: s.payment_method }));
+        let ok = false;
         try {
-            await waitPendingSaleWrite(timestamp);
-            await window.SupabaseManager.upsertSales(updatedSales);
+            await waitPendingSaleWrite(canonicalTs);
+            ok = await window.SupabaseManager.upsertSales(updatedSales);
         } finally {
-            updatedSales.forEach(s => {
-                if (inFlightSaleRenames.get(s.uuid) === s.name) inFlightSaleRenames.delete(s.uuid);
-            });
+            if (ok !== false) {
+                setTimeout(() => {
+                    updatedSales.forEach(s => {
+                        const cur = inFlightSaleRenames.get(s.uuid);
+                        const curName = typeof cur === 'string' ? cur : (cur && cur.name);
+                        if (curName === s.name) inFlightSaleRenames.delete(s.uuid);
+                    });
+                }, 15000);
+            }
         }
     }
 
     // La factura talonario sale sola al cobrar (sin cédula: consumidor final).
-    await autoIssueInvoice(timestamp);
+    await autoIssueInvoice(canonicalTs);
 }
 
 /**

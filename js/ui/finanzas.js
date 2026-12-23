@@ -11,6 +11,15 @@
  * @param {Array} salesLog History of sales
  * @param {Array} expenses Daily expenses
  */
+/**
+ * EL PUÑO vende solo en Bs (isBsOnly en js/ui/shared.js). Seguro aunque
+ * shared.js no esté cargado (pruebas que cargan solo este archivo).
+ * @returns {boolean}
+ */
+function elPunoBsOnly() {
+    return typeof isBsOnly === 'function' && isBsOnly();
+}
+
 function renderCashRegister(salesLog, expenses = []) {
     const valueEl = document.getElementById('cash-value');
     const headerCashValEl = document.getElementById('header-cash-val');
@@ -76,7 +85,7 @@ function renderCashRegister(salesLog, expenses = []) {
     // (los dos en dólares). La caja neta sigue en la tarjeta de Caja.
     const headerCashBsBadge = document.getElementById('header-cash-bs-badge');
     const headerCashBsVal = document.getElementById('header-cash-bs-val');
-    if (isBsOnly()) {
+    if (elPunoBsOnly()) {
         // EL PUÑO: lo vendido hoy en Bs (cada venta con la tasa con que se
         // guardó) y, al lado, lo mismo en $ a la tasa BCV del día.
         const soldBs = todaySales.reduce((sum, sale) => sum + saleBsAmount(sale), 0);
@@ -123,8 +132,9 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
         }
     }
 
-    const todaySalesLog = salesLog.filter(s => {
-        if (!s || !s.timestamp) return true;
+    const todaySalesLog = (Array.isArray(salesLog) ? salesLog : []).filter(s => {
+        if (!s || typeof s.name !== 'string' || !s.name.trim()) return false;
+        if (!s.timestamp) return true;
         try {
             return parseUTCTimestamp(s.timestamp) >= filterTime;
         } catch (e) {
@@ -144,14 +154,16 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
     // Group todaySalesLog by timestamp
     const groups = {};
     todaySalesLog.forEach(sale => {
-        let productName = sale.name;
+        const rawName = String(sale.name || '');
+        const safePrice = Number(sale.price) || 0;
+        let productName = rawName;
         let clientName;
-        const match = sale.name.match(/^(.*)\s+\[(.*)\](\s*\(Pagado(?: - .*?)?\))?$/);
+        const match = rawName.match(/^(.*)\s+\[(.*)\](\s*\(Pagado(?: - .*?)?\))?$/);
         if (match) {
             productName = match[1];
             clientName = match[2];
         } else {
-            productName = sale.name;
+            productName = rawName;
             clientName = sale.productId === 'abono' ? 'Abono Deuda' : 'Cliente';
         }
         
@@ -165,22 +177,22 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
                 totalBs: 0
             };
         }
-        groups[key].totalBs += saleBsAmount(sale);
+        if (elPunoBsOnly()) groups[key].totalBs += saleBsAmount(sale);
         
         const existingItem = groups[key].items.find(item => item.name === productName);
         if (existingItem) {
             existingItem.quantity += 1;
-            existingItem.totalPrice += sale.price;
+            existingItem.totalPrice += safePrice;
         } else {
             groups[key].items.push({
                 productId: sale.productId,
                 name: productName,
-                price: sale.price,
+                price: safePrice,
                 quantity: 1,
-                totalPrice: sale.price
+                totalPrice: safePrice
             });
         }
-        groups[key].total += sale.price;
+        groups[key].total += safePrice;
     });
 
     const groupedList = Object.values(groups).sort((a, b) => parseUTCTimestamp(b.timestamp).getTime() - parseUTCTimestamp(a.timestamp).getTime());
@@ -208,7 +220,7 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
                     ${escapeHtml(group.clientName)} <span style="font-weight: normal; color: var(--color-white); font-size: 0.75rem;">(${escapeHtml(itemsSummary)})</span>
                 </span>
                 <span class="history-item-time">
-                    ${timeStr} &bull; Total: ${isBsOnly() ? escapeHtml(bsLabel(group.totalBs)) : `$${group.total.toFixed(2)} 
+                    ${timeStr} &bull; Total: ${elPunoBsOnly() ? escapeHtml(bsLabel(group.totalBs)) : `$${group.total.toFixed(2)} 
                     <span style="opacity: 0.8; font-size: 0.675rem; margin-left: 0.25rem;">(Bs. ${(group.total * (window.bcvRate || 1)).toFixed(2)})</span>`}
                 </span>
             </div>

@@ -303,7 +303,7 @@ async function loadAllDataFromSupabase() {
  */
 function loadAllDataFromLocalStorage() {
     products = window.StorageManager.loadProducts();
-    salesLog = window.StorageManager.loadSalesLog();
+    salesLog = sanitizeDataIntegrity(window.StorageManager.loadSalesLog());
     expenses = window.StorageManager.loadExpenses();
     debts = window.StorageManager.loadDebts();
     replenishments = window.StorageManager.loadReplenishments();
@@ -837,26 +837,46 @@ async function handleRealtimeDbUpdate(tableName, payload) {
             // handle -- without this check the row stayed patched into
             // salesLog with voided_at set but nothing here ever looks at
             // that field, so it would keep counting toward totals forever.
-            const uuidToRemove = eventType === 'DELETE' ? oldRow.uuid : newRow.uuid;
-            salesLog = salesLog.filter(s => s.uuid !== uuidToRemove);
+            const uuidToRemove = eventType === 'DELETE' ? (oldRow && oldRow.uuid) : (newRow && newRow.uuid);
+            if (uuidToRemove) {
+                salesLog = salesLog.filter(s => s && s.uuid !== uuidToRemove);
+            }
         } else {
-            const saleDate = window.parseUTCTimestamp(newRow.timestamp);
+            const safeName = (newRow && typeof newRow.name === 'string') ? newRow.name
+                : ((newRow && typeof newRow.product_name === 'string') ? newRow.product_name : '');
+            if (!newRow || !newRow.uuid || !safeName) {
+                return;
+            }
+            const normalizedTs = (window.SupabaseManager && typeof window.SupabaseManager.normalizeSaleTimestamp === 'function')
+                ? window.SupabaseManager.normalizeSaleTimestamp(newRow.timestamp)
+                : newRow.timestamp;
+            const saleDate = window.parseUTCTimestamp(normalizedTs);
             if (saleDate >= filterTime) {
                 const idx = salesLog.findIndex(s => s.uuid === newRow.uuid);
                 const formatted = {
                     uuid: newRow.uuid,
                     productId: newRow.product_id,
-                    name: newRow.name,
+                    name: safeName,
                     price: parseFloat(newRow.price) || 0,
                     cost_at_sale: (newRow.cost_at_sale !== null && newRow.cost_at_sale !== undefined) ? parseFloat(newRow.cost_at_sale) : null,
                     bcv_rate: (newRow.bcv_rate !== null && newRow.bcv_rate !== undefined) ? parseFloat(newRow.bcv_rate) : null,
                     payment_method: newRow.payment_method || null,
-                    timestamp: newRow.timestamp
+                    timestamp: normalizedTs
                 };
                 // Si este equipo ya la cobró y el nombre nuevo va en camino,
                 // no dejar que el aviso de la inserción la vuelva a "pendiente".
-                if (inFlightSaleRenames.has(formatted.uuid)) formatted.name = inFlightSaleRenames.get(formatted.uuid);
+                if (inFlightSaleRenames.has(formatted.uuid)) {
+                    const pending = inFlightSaleRenames.get(formatted.uuid);
+                    formatted.name = typeof pending === 'string' ? pending : pending.name;
+                    if (pending && typeof pending === 'object' && pending.payment_method) {
+                        formatted.payment_method = pending.payment_method;
+                    }
+                }
                 if (idx !== -1) {
+                    if (eventType === 'INSERT' && isSaleRowPaid(salesLog[idx]) && !isSaleRowPaid(formatted)) {
+                        formatted.name = salesLog[idx].name;
+                        formatted.payment_method = salesLog[idx].payment_method || formatted.payment_method;
+                    }
                     salesLog[idx] = formatted;
                 } else {
                     salesLog.push(formatted);
@@ -875,12 +895,18 @@ async function handleRealtimeDbUpdate(tableName, payload) {
                     adminStatsSales = adminStatsSales.filter(s => s.timestamp !== oldRow.timestamp);
                 }
             } else if (eventType === 'INSERT' || eventType === 'UPDATE') {
+                const statName = (newRow && typeof newRow.name === 'string') ? newRow.name
+                    : ((newRow && typeof newRow.product_name === 'string') ? newRow.product_name : '');
+                if (!statName) return;
+                const statTs = (window.SupabaseManager && typeof window.SupabaseManager.normalizeSaleTimestamp === 'function')
+                    ? window.SupabaseManager.normalizeSaleTimestamp(newRow.timestamp)
+                    : newRow.timestamp;
                 const statFormatted = {
                     uuid: newRow.uuid,
                     productId: newRow.product_id,
-                    name: newRow.name,
+                    name: statName,
                     price: parseFloat(newRow.price) || 0,
-                    timestamp: newRow.timestamp
+                    timestamp: statTs
                 };
                 const idx = statFormatted.uuid
                     ? adminStatsSales.findIndex(s => s.uuid === statFormatted.uuid)

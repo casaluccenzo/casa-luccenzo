@@ -45,7 +45,28 @@ let preferences = { sound: true, vibration: true, supabaseUrl: '', supabaseKey: 
 let currentRole = null;
 
 // BCV Exchange Rate state
-let bcvRate = 732.48;
+/**
+ * EL PUÑO (página /el-puno/) vende solo en bolívares: su "tasa" es siempre 1,
+ * así el precio que se guarda en cada venta ya es el monto en Bs y nunca se
+ * vuelve a convertir con la tasa BCV del momento. Antes una cuenta de
+ * Bs 2.000 pasaba a Bs 2.024,25 si la tasa se actualizaba con la cuenta
+ * abierta. En Casa Lucenzo devuelve la tasa tal cual.
+ * @param {number} rate Tasa BCV en Bs por dólar
+ * @returns {number}
+ */
+function brandRate(rate) {
+    return (typeof window !== 'undefined' && window.EL_PUNO_MODE) ? 1 : rate;
+}
+
+let bcvRate = brandRate(732.48);
+/**
+ * EL PUÑO: tasa BCV del día solo para mostrarla arriba (tasa, euro y lo
+ * vendido en $). Nunca se usa para cobrar: las ventas van en Bs (tasa 1).
+ * @returns {number} 0 si todavía no se consultó
+ */
+function elPunoRefRate() {
+    try { return parseFloat(localStorage.getItem('el_puno_tasa_ref') || '') || 0; } catch (e) { return 0; }
+}
 let bcvEurRate = 0;
 let useAutoBcv = true;
 let bcvLastFetchTime = null;
@@ -353,7 +374,23 @@ function recordStockMovement(product, delta, type, sourceUuid) {
  */
 function saleUsdPrice(product, rate, date = undefined) {
     const bs = fixedBsToday(product, date);
+    // EL PUÑO: solo el precio fijo en Bs (con tasa 1 queda tal cual). Nunca
+    // el precio en dólares, que daría un monto con céntimos.
+    if (typeof window !== 'undefined' && window.EL_PUNO_MODE) return bs > 0 ? bs : 0;
     return bsToUsd(bs, rate) || (product && product.price) || 0;
+}
+
+/**
+ * EL PUÑO: un producto sin precio fijo en Bs no se vende (no se inventa un
+ * precio desde los dólares). Avisa y devuelve true para cortar la venta.
+ * @param {Object} product
+ * @returns {boolean}
+ */
+function blockedWithoutBsPrice(product) {
+    if (typeof window === 'undefined' || !window.EL_PUNO_MODE) return false;
+    if (fixedBsToday(product) > 0) return false;
+    if (window.UIManager) window.UIManager.showToast(`⚠️ "${product.name}" no tiene precio en Bs. Pónselo en Productos (engranaje, perfil Admin).`, "fa-solid fa-triangle-exclamation");
+    return true;
 }
 
 /** Bs -> $ with six decimals so the Bs total lands on the cent; 0 if it can't. */

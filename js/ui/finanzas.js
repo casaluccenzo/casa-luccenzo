@@ -11,6 +11,15 @@
  * @param {Array} salesLog History of sales
  * @param {Array} expenses Daily expenses
  */
+/**
+ * EL PUÑO vende solo en Bs (isBsOnly en js/ui/shared.js). Seguro aunque
+ * shared.js no esté cargado (pruebas que cargan solo este archivo).
+ * @returns {boolean}
+ */
+function elPunoBsOnly() {
+    return typeof isBsOnly === 'function' && isBsOnly();
+}
+
 function renderCashRegister(salesLog, expenses = []) {
     const valueEl = document.getElementById('cash-value');
     const headerCashValEl = document.getElementById('header-cash-val');
@@ -74,7 +83,19 @@ function renderCashRegister(salesLog, expenses = []) {
 
     // Encabezado: lo vendido hoy en verde y, al lado, los gastos de hoy en rojo
     // (los dos en dólares). La caja neta sigue en la tarjeta de Caja.
-    if (headerCashValEl) {
+    const headerCashBsBadge = document.getElementById('header-cash-bs-badge');
+    const headerCashBsVal = document.getElementById('header-cash-bs-val');
+    if (elPunoBsOnly()) {
+        // EL PUÑO: lo vendido hoy en Bs (cada venta con la tasa con que se
+        // guardó) y, al lado, lo mismo en $ a la tasa BCV del día.
+        const soldBs = todaySales.reduce((sum, sale) => sum + saleBsAmount(sale), 0);
+        const refRate = typeof elPunoRefRate === 'function' ? elPunoRefRate() : 0;
+        const headerCashBadge = document.getElementById('header-cash-badge');
+        if (headerCashValEl) headerCashValEl.textContent = refRate > 0 ? `$${(soldBs / refRate).toFixed(2)}` : '$ --';
+        if (headerCashBadge) headerCashBadge.title = 'Vendido hoy en dólares, a la tasa BCV del día';
+        if (headerCashBsVal) headerCashBsVal.textContent = bsLabel(soldBs);
+        if (headerCashBsBadge) headerCashBsBadge.style.display = 'flex';
+    } else if (headerCashValEl) {
         headerCashValEl.textContent = `$${totalSales.toFixed(2)}`;
     }
     const headerExpBadge = document.getElementById('header-expense-badge');
@@ -152,9 +173,11 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
                 timestamp: sale.timestamp,
                 clientName: clientName,
                 items: [],
-                total: 0
+                total: 0,
+                totalBs: 0
             };
         }
+        if (elPunoBsOnly()) groups[key].totalBs += saleBsAmount(sale);
         
         const existingItem = groups[key].items.find(item => item.name === productName);
         if (existingItem) {
@@ -197,8 +220,8 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
                     ${escapeHtml(group.clientName)} <span style="font-weight: normal; color: var(--color-white); font-size: 0.75rem;">(${escapeHtml(itemsSummary)})</span>
                 </span>
                 <span class="history-item-time">
-                    ${timeStr} &bull; Total: $${group.total.toFixed(2)} 
-                    <span style="opacity: 0.8; font-size: 0.675rem; margin-left: 0.25rem;">(Bs. ${(group.total * (window.bcvRate || 1)).toFixed(2)})</span>
+                    ${timeStr} &bull; Total: ${elPunoBsOnly() ? escapeHtml(bsLabel(group.totalBs)) : `$${group.total.toFixed(2)} 
+                    <span style="opacity: 0.8; font-size: 0.675rem; margin-left: 0.25rem;">(Bs. ${(group.total * (window.bcvRate || 1)).toFixed(2)})</span>`}
                 </span>
             </div>
             <div style="display: flex; align-items: center;">

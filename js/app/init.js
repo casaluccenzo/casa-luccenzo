@@ -137,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Initialize BCV Exchange Rate
     const bcvPrefs = window.StorageManager.loadBcvPreferences();
-    bcvRate = bcvPrefs.bcvRate || 732.48;
+    bcvRate = brandRate(bcvPrefs.bcvRate || 732.48);
     bcvEurRate = parseFloat(bcvPrefs.bcvEurRate) || 0;
     useAutoBcv = bcvPrefs.useAutoBcv !== false;
     window.bcvRate = bcvRate;
@@ -164,7 +164,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             const val = parseFloat(headerBcvInput.value);
             if (val > 0) {
-                bcvRate = val;
+                bcvRate = brandRate(val);
                 window.bcvRate = bcvRate;
                 useAutoBcv = false; // Disable automatic sync since they manually set the rate
                 bcvLastFetchTime = new Date().toISOString();
@@ -209,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
         bcvRateInput.addEventListener('change', () => {
             const val = parseFloat(bcvRateInput.value);
             if (val > 0) {
-                bcvRate = val;
+                bcvRate = brandRate(val);
                 window.bcvRate = bcvRate;
                 bcvLastFetchTime = new Date().toISOString();
                 window.StorageManager.saveBcvLastFetch(bcvLastFetchTime);
@@ -228,7 +228,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     updateBcvHeaderDisplay();
-    if (useAutoBcv) {
+    // EL PUÑO siempre consulta la tasa del día: solo para mostrarla arriba.
+    if (useAutoBcv || window.EL_PUNO_MODE) {
         fetchBcvRate();
     }
 
@@ -237,14 +238,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // a stale dollar rate. Re-check periodically and whenever the tab
     // regains focus, same pattern as the service worker update check above.
     setInterval(() => {
-        if (useAutoBcv) fetchBcvRate();
+        if (useAutoBcv || window.EL_PUNO_MODE) fetchBcvRate();
         updateBcvHeaderDisplay();
     }, 6 * 60 * 60 * 1000); // every 6h
 
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState !== 'visible') return;
         const ageHours = bcvLastFetchTime ? (Date.now() - new Date(bcvLastFetchTime).getTime()) / 3600000 : Infinity;
-        if (useAutoBcv && ageHours >= 6) fetchBcvRate();
+        if ((useAutoBcv || window.EL_PUNO_MODE) && ageHours >= 6) fetchBcvRate();
         updateBcvHeaderDisplay();
     });
 

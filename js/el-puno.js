@@ -31,6 +31,29 @@ if (window.EL_PUNO_MODE) {
             if (ventasPill) ventasPill.setAttribute('data-user', 'ventas');
             const userInput = /** @type {any} */ (document.getElementById('login-username-input'));
             if (userInput) userInput.placeholder = 'ventas';
+            // Precios solo en Bs: el precio en $ del formulario de edición se
+            // oculta (ya no es obligatorio) y el precio fijo en Bs pasa a ser
+            // "el" precio. Al agregar un producto, el precio se escribe en Bs.
+            const usdPrice = /** @type {any} */ (document.getElementById('edit-prod-price'));
+            if (usdPrice) {
+                usdPrice.required = false;
+                const field = usdPrice.closest('.form-field');
+                if (field) field.classList.add('el-puno-hide');
+            }
+            const bsFixed = /** @type {any} */ (document.getElementById('edit-prod-price-bs-fixed'));
+            if (bsFixed) {
+                bsFixed.placeholder = 'Ej. 2000';
+                const label = bsFixed.closest('.form-field') && bsFixed.closest('.form-field').querySelector('label');
+                if (label) label.innerHTML = '<i class="fa-solid fa-lock" style="color: #10B981;"></i> PRECIO EN BS';
+            }
+            const newPrice = /** @type {any} */ (document.getElementById('new-price'));
+            if (newPrice) {
+                newPrice.value = '';
+                newPrice.step = '1';
+                newPrice.placeholder = 'Ej. 1000';
+                const label = newPrice.closest('.form-field') && newPrice.closest('.form-field').querySelector('label');
+                if (label) label.textContent = 'Precio (Bs)';
+            }
             // Admin (solo para precios y productos): el engranaje se ve
             // únicamente con el perfil admin (clase el-puno-admin).
             const originalApply = window.applyUserRole;

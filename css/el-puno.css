@@ -6,7 +6,9 @@
    El Puño es simple: pastelito y 4 bebidas, Pago Móvil o efectivo en Bs.
    Se ocultan cambio, pedidos web, créditos, facturas, notas de entrega,
    delivery, producto extra, combos y el desglose de IVA. Las cuentas
-   (varias ventas a la vez) se quedan. */
+   (varias ventas a la vez) se quedan. El Puño vende solo en bolívares: la
+   tasa BCV de arriba es solo de referencia (ver brandRate en
+   js/app/estado.js). */
 .el-puno-mode #btn-cambio,
 .el-puno-mode #btn-pedidos,
 .el-puno-mode #view-cambio,
@@ -120,3 +122,10 @@ html.el-puno-simple:not(.el-puno-admin) #btn-settings-toggle,
     display: none !important;
 }
 .el-puno-mobile-check #mobile-ref { max-width: 10rem; text-align: center; }
+
+/* Tarjeta de un producto sin precio fijo en Bs: no se vende hasta ponérselo. */
+.el-puno-mode .simple-tile-noprice {
+    font-size: 0.9rem;
+    color: var(--color-danger, #EF4444);
+    font-weight: 800;
+}

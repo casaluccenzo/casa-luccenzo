@@ -245,7 +245,7 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
     modalBody.style.padding = '1.25rem';
     modalBody.style.boxSizing = 'border-box';
 
-    const formatVES = (val) => 'Bs. ' + (val || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const formatVES = (val) => isBsOnly() ? bsLabel(val || 0) : 'Bs. ' + (val || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // EL PUÑO: sin céntimos
 
     const safeClientName = clientName || 'Cliente';
     const safeClientRif = clientRif || '';
@@ -403,8 +403,8 @@ function showPaymentMethodModal(clientName, clientRif, items = [], timestamp = n
         const note = q('#mobile-check details > div:not([role])');
         if (note) note.remove();
         q('#mobile-bs').value = totalVES.toFixed(2);
-        const bsLabel = q('#mobile-bs').closest('label');
-        if (bsLabel) bsLabel.classList.add('el-puno-hide');
+        const bsField = q('#mobile-bs').closest('label');
+        if (bsField) bsField.classList.add('el-puno-hide');
         q('#mobile-ref').closest('label').firstChild.textContent = 'Últimos 4 números ';
         q('#mobile-ref').maxLength = 4;
         q('#mobile-ref').placeholder = '0000';
@@ -556,7 +556,7 @@ function showPosReceiptModal({
     modalBody.style.padding = '1.25rem';
     modalBody.style.boxSizing = 'border-box';
 
-    const formatVES = (val) => 'Bs. ' + (val || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const formatVES = (val) => isBsOnly() ? bsLabel(val || 0) : 'Bs. ' + (val || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); // EL PUÑO: sin céntimos
 
     modalBody.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 0.75rem; margin-bottom: 0.75rem;">

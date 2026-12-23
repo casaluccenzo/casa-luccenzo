@@ -109,11 +109,14 @@ function simpleBsLabel(n) {
 function simpleBsPrice(product) {
     const fixed = fixedBsOf(product);
     if (fixed > 0) return fixed;
+    // EL PUÑO: sin precio fijo en Bs no hay precio (no se pasa desde $).
+    if (isBsOnly()) return 0;
     return (product.price || 0) * (window.bcvRate || 1);
 }
 
 /** "($1,09)" con products.price tal cual (dólares); vacío si no tiene. */
 function simpleUsdLabel(product) {
+    if (isBsOnly()) return ''; // EL PUÑO: sin dólares
     const usd = Number(product && product.price) || 0;
     if (usd <= 0) return '';
     return '($' + usd.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ')';
@@ -150,15 +153,17 @@ function renderSimpleGrid(products, adjustStock, listContainer) {
                     const parts = productNameParts(p.name);
                     const price = bsPriceParts(simpleBsPrice(p));
                     const usd = simpleUsdLabel(p);
+                    // EL PUÑO: sin precio fijo en Bs no se vende; se avisa en la tarjeta.
+                    const noPrice = isBsOnly() && !(simpleBsPrice(p) > 0);
                     // Sin avisos de vitrina ("en -6", "sin cargar"): en el modo
                     // simple solo nombre, variante y precio. El stock se ve en "Ver todo".
                     return `
-                    <button type="button" class="simple-tile${q > 0 ? ' in-cart' : ''}" data-id="${escapeHtml(p.id)}" aria-label="${escapeHtml(p.name)}, ${escapeHtml(simpleBsLabel(simpleBsPrice(p)))}">
+                    <button type="button" class="simple-tile${q > 0 ? ' in-cart' : ''}" data-id="${escapeHtml(p.id)}" aria-label="${escapeHtml(p.name)}, ${noPrice ? 'sin precio' : escapeHtml(simpleBsLabel(simpleBsPrice(p)))}">
                         ${q > 0 ? `<span class="simple-tile-qty">${q}</span>` : ''}
                         <span class="simple-tile-name">${escapeHtml(parts.base)}</span>
                         ${parts.tags.length ? `<span class="simple-tile-tags">${parts.tags.map(t => `<span class="simple-tag simple-tag--${t.kind}">${TAG_ICON[t.kind] ? `<i class="${TAG_ICON[t.kind]}" aria-hidden="true"></i>` : ''}${escapeHtml(t.label)}</span>`).join('')}</span>` : ''}
                         <span class="simple-tile-foot">
-                            <span class="simple-tile-price"><span class="simple-price-cur">Bs</span><span class="simple-price-whole">${price.whole}</span>${price.cents ? `<span class="simple-price-cents">${price.cents}</span>` : ''}</span>
+                            ${noPrice ? '<span class="simple-tile-price simple-tile-noprice">Sin precio</span>' : `<span class="simple-tile-price"><span class="simple-price-cur">Bs</span><span class="simple-price-whole">${price.whole}</span>${price.cents ? `<span class="simple-price-cents">${price.cents}</span>` : ''}</span>`}
                             ${usd ? `<span class="simple-tile-usd">${escapeHtml(usd)}</span>` : ''}
                         </span>
                     </button>`;
@@ -238,7 +243,7 @@ function renderLocal(products, adjustStock, activeCategory = 'todos', searchQuer
         if (quickProducts && quickProducts.length > 0) {
             quickBarContainer.innerHTML = quickProducts.map(p => `
                 <button class="btn-quick-pos-item" data-id="${p.id}" style="padding: 0.35rem 0.65rem; border-radius: 8px; border: 1px solid var(--color-gold); background: rgba(201, 162, 74, 0.15); color: #FFF; font-weight: 800; font-size: 11px; cursor: pointer; display: flex; align-items: center; gap: 0.35rem;">
-                    <i class="fa-solid fa-plus-circle" style="color: var(--color-gold);"></i> ${escapeHtml(p.name)} ($${(p.price || 0).toFixed(2)})
+                    <i class="fa-solid fa-plus-circle" style="color: var(--color-gold);"></i> ${escapeHtml(p.name)} (${isBsOnly() ? escapeHtml(fixedBsOf(p) > 0 ? bsLabel(fixedBsOf(p)) : 'sin precio') : `$${(p.price || 0).toFixed(2)}`})
                 </button>
             `).join('');
 
@@ -381,7 +386,9 @@ function renderLocal(products, adjustStock, activeCategory = 'todos', searchQuer
                 <p class="product-stock-desc">
                     Quedan: <span class="${stockStyle}">${product.stock}</span> ${stockOfMaxText}
                     <span style="color: var(--color-gold); margin-left: 0.5rem; font-weight: 600;">
-                        ${fixedBsOf(product) > 0
+                        ${isBsOnly()
+                            ? (fixedBsOf(product) > 0 ? bsLabel(fixedBsOf(product)) : 'Sin precio en Bs')
+                            : fixedBsOf(product) > 0
                             ? `Bs. ${fixedBsOf(product).toFixed(2)}
                         <span style="font-size: 0.725rem; font-weight: 400; opacity: 0.8; margin-left: 0.25rem;">(${fixedBsOf(product) < product.price_bs ? 'promo hoy' : 'fijo'} &bull; ≈ $${(fixedBsOf(product) / (window.bcvRate || 1)).toFixed(2)})</span>`
                             : `$${(product.price || 0).toFixed(2)} 

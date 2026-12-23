@@ -108,7 +108,7 @@ function renderSettingsProducts(products, editProduct, deleteProduct) {
             <div class="settings-product-info">
                 <span class="settings-product-name" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
                 <span class="settings-product-details">
-                    Precio: $${(p.price || 0).toFixed(2)}${p.price_bs > 0 ? ` (fijo Bs. ${p.price_bs.toFixed(2)})` : ''} | ${catLabel}${skuTag}${taxTag}${recipeTag} | Máx: ${p.max} | Alerta: &le;${p.min} | ${escapeHtml(p.unit)}
+                    Precio: ${window.EL_PUNO_MODE ? (p.price_bs > 0 ? escapeHtml(bsLabel(p.price_bs)) : 'sin precio en Bs') : `$${(p.price || 0).toFixed(2)}${p.price_bs > 0 ? ` (fijo Bs. ${p.price_bs.toFixed(2)})` : ''}`} | ${catLabel}${skuTag}${taxTag}${recipeTag} | Máx: ${p.max} | Alerta: &le;${p.min} | ${escapeHtml(p.unit)}
                 </span>
             </div>
             <div class="settings-actions">

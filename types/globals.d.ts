@@ -29,6 +29,9 @@ interface Window {
     groupSalesByPaymentMethod?: (sales: any[]) => any;
     productNameParts?: (name: string) => any;
     bsPriceParts?: (n: number) => any;
+    isBsOnly?: () => boolean;
+    bsLabel?: (n: number) => string;
+    saleBsAmount?: (sale: any) => number;
     qrcode?: any;
     AgentManager?: any;
     AudioManager?: any;
@@ -103,5 +106,8 @@ declare function showPaymentMethodModal(...args: any[]): any;
 declare function renderLocalCuentasActivas(...args: any[]): void;
 declare function productNameParts(name: string): any;
 declare function bsPriceParts(n: number): any;
+declare function isBsOnly(): boolean;
+declare function bsLabel(n: number): string;
+declare function saleBsAmount(sale: any): number;
 declare function parseUTCTimestamp(ts: any): Date;
 declare const PAYMENT_METHOD_ROWS: Array<{ key: string; label: string; icon: string; cssClass: string }>;

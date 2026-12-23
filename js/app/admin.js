@@ -694,6 +694,9 @@ function initAdminDashboardListeners() {
             if (product.cost_usd > 0 && Math.abs(newCost - (parseFloat(product.cost) || 0)) > 0.005) product.cost_usd = null;
             product.cost = newCost;
             product.price_bs = newPriceBs > 0 ? newPriceBs : null;
+            // EL PUÑO: vende solo en Bs (tasa 1), así que el "precio" es el mismo
+            // monto en Bs. Sin precio en Bs el producto no se vende.
+            if (window.EL_PUNO_MODE) product.price = newPriceBs > 0 ? newPriceBs : 0;
             product.category = newCategory;
             product.min = minVal;
             product.sku = newSku;
@@ -731,7 +734,7 @@ function initAdminDashboardListeners() {
             window.UIManager.renderSettingsProducts(products, editProductPrompt, deleteProduct);
             window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
             window.UIManager.showToast("✏️ Producto editado correctamente.", "fa-solid fa-pen-to-square");
-            logActivity("Producto Editado", `Editado: ${product.name} (Stock: ${stockVal}, Max: ${maxVal}, Precio: $${newPrice.toFixed(2)}${product.price_bs ? `, Precio fijo: Bs.${product.price_bs.toFixed(2)}` : ''}, Costo: Bs.${newCost.toFixed(2)}, Cat: ${newCategory})`);
+            logActivity("Producto Editado", `Editado: ${product.name} (Stock: ${stockVal}, Max: ${maxVal}, Precio: ${window.EL_PUNO_MODE ? 'Bs' : '$'}${product.price.toFixed(2)}${product.price_bs ? `, Precio fijo: Bs.${product.price_bs.toFixed(2)}` : ''}, Costo: Bs.${newCost.toFixed(2)}, Cat: ${newCategory})`);
         });
     }
 
@@ -1188,6 +1191,8 @@ if (typeof module !== 'undefined' && module.exports) {
         resolveVitrinaCapacity,
         bcvRateChangedEnough,
         saleUsdPrice,
+        brandRate,
+        blockedWithoutBsPrice,
         cartKeyOf
     };
 }

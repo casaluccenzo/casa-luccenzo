@@ -284,6 +284,7 @@ function warnIfOversold(product) {
 function adjustStock(id, amount, event) {
     const product = products.find(p => p.id === id);
     if (!product) return;
+    if (amount === -1 && blockedWithoutBsPrice(product)) return;
 
     if (amount === -1) {
         // Adding 1 to cart / selling. An empty (or negative) vitrina no longer
@@ -369,6 +370,7 @@ function handleCartQtyChange(id, newQty) {
 
     const diff = newQty - q_old;
     if (diff === 0) return; // No change
+    if (diff > 0 && blockedWithoutBsPrice(product)) return;
 
     triggerHaptic(15);
 
@@ -434,6 +436,7 @@ function handleAddToCart(productId) {
     if (String(productId).includes('|')) return;
     const product = products.find(p => p.id === productId);
     if (!product) return;
+    if (blockedWithoutBsPrice(product)) return;
 
     triggerHaptic(15);
 

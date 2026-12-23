@@ -1,6 +1,6 @@
 // Pruebas del Centinela 24/7 (lib/watchdog.js y auth de api/watchdog.js).
 const assert = require('node:assert');
-const { evaluateWatchdogReport, formatWatchdogTelegramMessage } = require('../lib/watchdog');
+const { evaluateWatchdogReport, shouldNotifyWatchdog, formatWatchdogTelegramMessage } = require('../lib/watchdog');
 const watchdogHandler = require('../api/watchdog');
 
 (async () => {
@@ -54,6 +54,43 @@ const watchdogHandler = require('../api/watchdog');
     assert.strictEqual(warn.issues.length, 6);
     const warnMsg = formatWatchdogTelegramMessage(warn, { kind: 'alert' });
     assert.ok(warnMsg.includes('⚠️') && warnMsg.includes('🟡') && warnMsg.includes('Pastelito Queso'));
+
+    const warnDailyMsg = formatWatchdogTelegramMessage(warn, { kind: 'daily' });
+    assert.ok(warnDailyMsg.includes('Pulso diario matutino'));
+
+    // 3b. Política anti-spam: stock negativo solo notifica en pulso diario
+    const stockOnly = evaluateWatchdogReport({
+        endpoints: [{ label: 'Casa Lucenzo /sistema/', ok: true, status: 200 }],
+        supabase: {
+            ok: true,
+            latencyMs: 250,
+            priceAlertsCount: 0,
+            negativeStock: [{ name: 'Café Negro Grande', stock: -16 }],
+            negativeIngredients: []
+        },
+        telegram: { configured: true, webhookOk: true, pendingUpdates: 0 },
+        backup: { checked: true, conclusion: 'success', ageHours: 10 },
+        version: '1.0.158'
+    });
+    assert.strictEqual(stockOnly.ok, false);
+    assert.strictEqual(shouldNotifyWatchdog(stockOnly, { reportMode: 'alert' }), false);
+    assert.strictEqual(shouldNotifyWatchdog(stockOnly, { reportMode: 'always' }), true);
+
+    const stockPlusPrice = evaluateWatchdogReport({
+        endpoints: [{ label: 'Casa Lucenzo /sistema/', ok: true, status: 200 }],
+        supabase: {
+            ok: true,
+            latencyMs: 250,
+            priceAlertsCount: 1,
+            negativeStock: [{ name: 'Café Negro Grande', stock: -16 }],
+            negativeIngredients: []
+        },
+        version: '1.0.158'
+    });
+    assert.strictEqual(shouldNotifyWatchdog(stockPlusPrice, { reportMode: 'alert' }), true);
+    assert.strictEqual(shouldNotifyWatchdog(critical, { reportMode: 'alert' }), true);
+    assert.strictEqual(shouldNotifyWatchdog(healthy, { reportMode: 'alert' }), false);
+    assert.strictEqual(shouldNotifyWatchdog(healthy, { reportMode: 'always' }), true);
 
     // 4. Auth de api/watchdog.js (401 sin header o secreto incorrecto)
     const makeRes = () => {

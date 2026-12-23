@@ -6,7 +6,7 @@ Protocolo compartido para **Antigravity**, **Claude** y **Astra** sobre la vigil
 
 1. **Capa 1 — Centinela 24/7 (nube, 0 tokens de IA):**
    - Endpoint: `api/watchdog.js` (lógica pura en `lib/watchdog.js`, pruebas en `tests/watchdog.test.js`).
-   - Disparador: `.github/workflows/centinela.yml` cada 30 min (solo avisa a Telegram si detecta un fallo) y todos los días a las **8:00 a.m. Caracas** (`12:00 UTC`) con `?report=always` para enviar el pulso matutino.
+   - Disparador: `.github/workflows/centinela.yml` cada 30 min (solo avisa a Telegram por incidencias urgentes: caídas, Supabase, alertas de precio, Telegram o respaldo; los avisos de stock negativo se envían en el pulso diario para evitar spam) y todos los días a las **8:00 a.m. Caracas** (`12:00 UTC`) con `?report=always` para enviar el pulso matutino.
    - Vigila: `/sistema/`, `/pedido.html`, `/api/hora`, `/el-puno/` (`EL_PUNO_MODE`), Supabase (latencia, `sale_price_alerts` sin revisar, productos e insumos en negativo), webhook de Telegram y último respaldo diario (`backup.yml`).
    - Auth: `Authorization: Bearer <WATCHDOG_SECRET>` (también acepta `CRON_SECRET`).
 

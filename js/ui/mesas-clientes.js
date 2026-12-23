@@ -181,7 +181,9 @@ function showClientAccountModal(group, onUndo, onEdit, onPay) {
  */
 function groupSalesByClientAccounts(salesLog) {
     const groups = {};
-    salesLog.forEach(sale => {
+    (Array.isArray(salesLog) ? salesLog : []).forEach(sale => {
+        if (!sale || typeof sale.name !== 'string' || !sale.name.trim()) return;
+        const safePrice = Number(sale.price) || 0;
         let productName = sale.name;
         let clientName;
         let isPaid = false;
@@ -236,17 +238,17 @@ function groupSalesByClientAccounts(salesLog) {
         const existingItem = groups[key].items.find(item => item.name === productName);
         if (existingItem) {
             existingItem.quantity += 1;
-            existingItem.totalPrice += sale.price;
+            existingItem.totalPrice += safePrice;
         } else {
             groups[key].items.push({
                 productId: sale.productId,
                 name: productName,
-                price: sale.price,
+                price: safePrice,
                 quantity: 1,
-                totalPrice: sale.price
+                totalPrice: safePrice
             });
         }
-        groups[key].total += sale.price;
+        groups[key].total += safePrice;
     });
 
     return Object.values(groups).sort((a, b) => parseUTCTimestamp(b.timestamp).getTime() - parseUTCTimestamp(a.timestamp).getTime());

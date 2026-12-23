@@ -111,8 +111,9 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
         }
     }
 
-    const todaySalesLog = salesLog.filter(s => {
-        if (!s || !s.timestamp) return true;
+    const todaySalesLog = (Array.isArray(salesLog) ? salesLog : []).filter(s => {
+        if (!s || typeof s.name !== 'string' || !s.name.trim()) return false;
+        if (!s.timestamp) return true;
         try {
             return parseUTCTimestamp(s.timestamp) >= filterTime;
         } catch (e) {
@@ -132,14 +133,16 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
     // Group todaySalesLog by timestamp
     const groups = {};
     todaySalesLog.forEach(sale => {
-        let productName = sale.name;
+        const rawName = String(sale.name || '');
+        const safePrice = Number(sale.price) || 0;
+        let productName = rawName;
         let clientName;
-        const match = sale.name.match(/^(.*)\s+\[(.*)\](\s*\(Pagado(?: - .*?)?\))?$/);
+        const match = rawName.match(/^(.*)\s+\[(.*)\](\s*\(Pagado(?: - .*?)?\))?$/);
         if (match) {
             productName = match[1];
             clientName = match[2];
         } else {
-            productName = sale.name;
+            productName = rawName;
             clientName = sale.productId === 'abono' ? 'Abono Deuda' : 'Cliente';
         }
         
@@ -156,17 +159,17 @@ function renderSalesHistory(salesLog, onUndo, onEdit) {
         const existingItem = groups[key].items.find(item => item.name === productName);
         if (existingItem) {
             existingItem.quantity += 1;
-            existingItem.totalPrice += sale.price;
+            existingItem.totalPrice += safePrice;
         } else {
             groups[key].items.push({
                 productId: sale.productId,
                 name: productName,
-                price: sale.price,
+                price: safePrice,
                 quantity: 1,
-                totalPrice: sale.price
+                totalPrice: safePrice
             });
         }
-        groups[key].total += sale.price;
+        groups[key].total += safePrice;
     });
 
     const groupedList = Object.values(groups).sort((a, b) => parseUTCTimestamp(b.timestamp).getTime() - parseUTCTimestamp(a.timestamp).getTime());

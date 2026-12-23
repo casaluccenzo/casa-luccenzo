@@ -303,7 +303,7 @@ async function loadAllDataFromSupabase() {
  */
 function loadAllDataFromLocalStorage() {
     products = window.StorageManager.loadProducts();
-    salesLog = window.StorageManager.loadSalesLog();
+    salesLog = sanitizeDataIntegrity(window.StorageManager.loadSalesLog());
     expenses = window.StorageManager.loadExpenses();
     debts = window.StorageManager.loadDebts();
     replenishments = window.StorageManager.loadReplenishments();
@@ -837,16 +837,23 @@ async function handleRealtimeDbUpdate(tableName, payload) {
             // handle -- without this check the row stayed patched into
             // salesLog with voided_at set but nothing here ever looks at
             // that field, so it would keep counting toward totals forever.
-            const uuidToRemove = eventType === 'DELETE' ? oldRow.uuid : newRow.uuid;
-            salesLog = salesLog.filter(s => s.uuid !== uuidToRemove);
+            const uuidToRemove = eventType === 'DELETE' ? (oldRow && oldRow.uuid) : (newRow && newRow.uuid);
+            if (uuidToRemove) {
+                salesLog = salesLog.filter(s => s && s.uuid !== uuidToRemove);
+            }
         } else {
+            const safeName = (newRow && typeof newRow.name === 'string') ? newRow.name
+                : ((newRow && typeof newRow.product_name === 'string') ? newRow.product_name : '');
+            if (!newRow || !newRow.uuid || !safeName) {
+                return;
+            }
             const saleDate = window.parseUTCTimestamp(newRow.timestamp);
             if (saleDate >= filterTime) {
                 const idx = salesLog.findIndex(s => s.uuid === newRow.uuid);
                 const formatted = {
                     uuid: newRow.uuid,
                     productId: newRow.product_id,
-                    name: newRow.name,
+                    name: safeName,
                     price: parseFloat(newRow.price) || 0,
                     cost_at_sale: (newRow.cost_at_sale !== null && newRow.cost_at_sale !== undefined) ? parseFloat(newRow.cost_at_sale) : null,
                     bcv_rate: (newRow.bcv_rate !== null && newRow.bcv_rate !== undefined) ? parseFloat(newRow.bcv_rate) : null,
@@ -875,10 +882,13 @@ async function handleRealtimeDbUpdate(tableName, payload) {
                     adminStatsSales = adminStatsSales.filter(s => s.timestamp !== oldRow.timestamp);
                 }
             } else if (eventType === 'INSERT' || eventType === 'UPDATE') {
+                const statName = (newRow && typeof newRow.name === 'string') ? newRow.name
+                    : ((newRow && typeof newRow.product_name === 'string') ? newRow.product_name : '');
+                if (!statName) return;
                 const statFormatted = {
                     uuid: newRow.uuid,
                     productId: newRow.product_id,
-                    name: newRow.name,
+                    name: statName,
                     price: parseFloat(newRow.price) || 0,
                     timestamp: newRow.timestamp
                 };

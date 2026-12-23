@@ -12,7 +12,7 @@ const {
     sendTelegramMessage,
     getTelegramAdminChatIds
 } = require('../lib/bot-shared');
-const { evaluateWatchdogReport, formatWatchdogTelegramMessage } = require('../lib/watchdog');
+const { evaluateWatchdogReport, shouldNotifyWatchdog, formatWatchdogTelegramMessage } = require('../lib/watchdog');
 
 const ENDPOINTS = [
     { label: 'Casa Lucenzo /sistema/', url: 'https://www.casalucenzo.com/sistema/', type: 'html' },
@@ -151,13 +151,14 @@ module.exports = async (req, res) => {
 
     const reportParam = String((req.query && req.query.report) || '').toLowerCase();
     const notifyParam = String((req.query && req.query.notify) || '').toLowerCase();
+    const reportMode = reportParam === 'always' ? 'always' : 'alert';
     let notified = 0;
 
-    if (notifyParam !== 'false' && (report.issues.length > 0 || reportParam === 'always')) {
+    if (notifyParam !== 'false' && shouldNotifyWatchdog(report, { reportMode })) {
         const chats = getTelegramAdminChatIds();
         if (chats.length > 0) {
             const msg = formatWatchdogTelegramMessage(report, {
-                kind: report.issues.length > 0 ? 'alert' : 'daily'
+                kind: reportMode === 'always' ? 'daily' : 'alert'
             });
             const results = await Promise.all(chats.map(id => sendTelegramMessage(id, msg)));
             notified = results.filter(Boolean).length;

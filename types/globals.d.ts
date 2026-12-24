@@ -79,6 +79,8 @@ interface Window {
     currentUser?: any;
     handleQuickCheckout?: () => any;
     handleEditSale?: (...args: any[]) => any;
+    handleCancelEditSale?: () => any;
+    handleEditClientNameInCart?: () => any;
     startExtraInvoiceAccount?: (label: string) => any;
     handleCleanOfflineCache?: () => Promise<void>;
     handlePINInput?: (pin: string) => Promise<boolean>;

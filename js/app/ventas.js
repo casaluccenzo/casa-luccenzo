@@ -221,6 +221,7 @@ function startExtraInvoiceAccount(clientLabel) {
     localStorage.removeItem('casa_lucenzo_current_cart');
     sessionStorage.removeItem('casa_lucenzo_editing_sales');
     sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
+    sessionStorage.removeItem('casa_lucenzo_editing_payment_method');
     sessionStorage.setItem('casa_lucenzo_editing_client_name', clientLabel || 'Cliente');
 
     window.UIManager.switchView('local');
@@ -344,15 +345,14 @@ async function handleEditSale(timestamp) {
         return;
     }
 
-    // A closed/collected sale is tagged "(Pagado ...)" on every item's name.
-    // Reopening one for correction is money-sensitive: the corrected cuenta comes
-    // back as pending payment, so the cashier must re-register the collection.
-    const wasPaid = /\(Pagado(?:\s*-\s*.*?)?\)\s*$/.test(matchingSales[0].name);
-    if (wasPaid) {
-        if (!confirm("Esta venta ya fue cobrada. Al corregirla, la cuenta volverá a quedar PENDIENTE DE PAGO y tendrás que registrar el cobro de nuevo con el monto correcto. ¿Deseas continuar?")) {
-            return;
-        }
-    }
+    // Conservar el método de pago previo si la cuenta ya fue cobrada, para
+    // poder modificar productos sin obligar al cajero a recobrar de nuevo.
+    const firstSaleForPay = matchingSales[0];
+    const methodMatch = String(firstSaleForPay.name || '').match(/\(Pagado\s*-\s*(.*?)\)\s*$/);
+    const prevPaymentMethod = String(
+        firstSaleForPay.payment_method || firstSaleForPay.paymentMethod || (methodMatch ? methodMatch[1] : '') || ''
+    ).trim();
+    const wasPaid = Boolean(prevPaymentMethod) || /\(Pagado(?:\s*-\s*.*?)?\)\s*$/.test(String(firstSaleForPay.name || ''));
 
     if (currentCart.length > 0) {
         if (!confirm("Ya tienes productos en la cuenta activa. ¿Deseas vaciarla para cargar esta cuenta del historial?")) {
@@ -366,7 +366,7 @@ async function handleEditSale(timestamp) {
     triggerHaptic(15);
 
     if (wasPaid) {
-        logActivity("Corrección de Venta Cerrada", `Cuenta del horario ${new Date(timestamp).toLocaleTimeString()} reabierta para corrección (monto original: $${matchingSales.reduce((s, x) => s + x.price, 0).toFixed(2)}). Vuelve a estar pendiente de pago.`);
+        logActivity("Modificación de Venta Cobrada", `Cuenta del horario ${new Date(timestamp).toLocaleTimeString()} abierta para modificar (monto original: $${matchingSales.reduce((s, x) => s + x.price, 0).toFixed(2)}). Método conservado: ${prevPaymentMethod || 'Pagado'}.`);
     }
 
     // 1. Group matching sales by product_id to reconstruct the cart
@@ -415,6 +415,11 @@ async function handleEditSale(timestamp) {
     sessionStorage.setItem('casa_lucenzo_editing_client_name', clientName);
     sessionStorage.setItem('casa_lucenzo_editing_timestamp', timestamp);
     sessionStorage.setItem('casa_lucenzo_editing_sales', JSON.stringify(matchingSales));
+    if (wasPaid) {
+        sessionStorage.setItem('casa_lucenzo_editing_payment_method', prevPaymentMethod || '__paid__');
+    } else {
+        sessionStorage.removeItem('casa_lucenzo_editing_payment_method');
+    }
 
     // 3. Remove old sales locally to avoid double counting in active cart
     salesLog = salesLog.filter(s => s.timestamp !== timestamp);
@@ -431,8 +436,81 @@ async function handleEditSale(timestamp) {
         window.UIManager.renderStats(salesLog, expenses);
     }
 
-    window.UIManager.showToast(`✏️ Cuenta de "${clientName}" cargada para modificar.`, "fa-solid fa-pen-to-square");
+    window.UIManager.showToast(
+        wasPaid
+            ? `✏️ Modificando cuenta de "${clientName}" (${prevPaymentMethod || 'Pagado'} se mantiene).`
+            : `✏️ Modificando cuenta de "${clientName}".`,
+        "fa-solid fa-pen-to-square"
+    );
 }
+
+/**
+ * Cancela la modificación en curso: restaura la cuenta original en salesLog,
+ * revierte solo el delta de stock respecto al carrito editado y limpia las
+ * claves de edición sin anular ni modificar registros en el servidor.
+ */
+async function handleCancelEditSale() {
+    const editingTimestamp = sessionStorage.getItem('casa_lucenzo_editing_timestamp');
+    const editingSalesStr = sessionStorage.getItem('casa_lucenzo_editing_sales');
+    if (!editingTimestamp || !editingSalesStr) return;
+
+    let oldSales;
+    try { oldSales = JSON.parse(editingSalesStr) || []; } catch { oldSales = []; }
+
+    const oldQtyByProd = {};
+    oldSales.forEach(s => {
+        if (!s || !s.productId) return;
+        oldQtyByProd[s.productId] = (oldQtyByProd[s.productId] || 0) + 1;
+    });
+    const cartQtyByProd = {};
+    currentCart.forEach(it => {
+        if (!it || !it.productId) return;
+        cartQtyByProd[it.productId] = (cartQtyByProd[it.productId] || 0) + (Number(it.quantity) || 0);
+    });
+    const touchedIds = new Set([...Object.keys(oldQtyByProd), ...Object.keys(cartQtyByProd)]);
+    touchedIds.forEach(pid => {
+        const delta = (cartQtyByProd[pid] || 0) - (oldQtyByProd[pid] || 0);
+        if (!delta) return;
+        const product = products.find(p => p.id === pid);
+        if (!product) return;
+        const before = product.stock;
+        product.stock = delta > 0
+            ? (product.stock >= product.max ? product.stock + delta : Math.min(product.max, product.stock + delta))
+            : product.stock + delta;
+        recordStockMovement(product, product.stock - before, delta > 0 ? 'sale_return' : 'sale');
+    });
+
+    const existingUuids = new Set(salesLog.map(s => s && s.uuid).filter(Boolean));
+    oldSales.forEach(s => {
+        if (!s || (s.uuid && existingUuids.has(s.uuid))) return;
+        salesLog.push(s);
+        if (s.uuid) existingUuids.add(s.uuid);
+    });
+
+    window.StorageManager.saveSalesLog(salesLog);
+    window.StorageManager.saveProducts(products);
+
+    currentCart = [];
+    localStorage.removeItem('casa_lucenzo_current_cart');
+    sessionStorage.removeItem('casa_lucenzo_editing_sales');
+    sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
+    sessionStorage.removeItem('casa_lucenzo_editing_client_name');
+    sessionStorage.removeItem('casa_lucenzo_editing_payment_method');
+
+    const wasPaid = oldSales.some(s => isSaleRowPaid(s));
+    if (wasPaid) {
+        autoIssueInvoice(editingTimestamp, { quiet: true });
+    }
+
+    window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
+    window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
+    window.UIManager.renderCashRegister(salesLog, expenses);
+    window.UIManager.renderSalesHistory(salesLog, handleUndoSale, handleEditSale);
+    window.UIManager.renderClientesView(salesLog, handleUndoSale, handleEditSale, markTransactionAsPaid, products);
+    window.UIManager.switchView('clientes');
+    window.UIManager.showToast("↩️ Modificación cancelada; la cuenta quedó sin cambios.", "fa-solid fa-rotate-left");
+}
+if (typeof window !== 'undefined') window.handleCancelEditSale = handleCancelEditSale;
 
 function normalizeSaleTs(ts) {
     if (window.SupabaseManager && typeof window.SupabaseManager.normalizeSaleTimestamp === 'function') {

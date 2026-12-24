@@ -1061,6 +1061,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Expose functions globally for UI callbacks and fallbacks
 window.handleEditSale = handleEditSale;
+window.handleCancelEditSale = handleCancelEditSale;
+window.handleEditClientNameInCart = handleEditClientNameInCart;
 window.handleUndoSale = handleUndoSale;
 window.startExtraInvoiceAccount = startExtraInvoiceAccount;
 window.autoIssueInvoice = autoIssueInvoice;

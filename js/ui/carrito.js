@@ -580,10 +580,25 @@ function quickCheckout(fallback) {
     return fallback && fallback();
 }
 
+/** Estado de edición cuando se abre "Modificar / Corregir" sobre una cuenta. */
+function getEditingCartState() {
+    try {
+        const ts = sessionStorage.getItem('casa_lucenzo_editing_timestamp') || '';
+        const salesStr = sessionStorage.getItem('casa_lucenzo_editing_sales') || '';
+        const isEditing = !!(ts && salesStr);
+        const clientName = sessionStorage.getItem('casa_lucenzo_editing_client_name') || 'Cliente';
+        const pm = sessionStorage.getItem('casa_lucenzo_editing_payment_method') || '';
+        const paymentLabel = pm === '__paid__' ? 'Pagado' : pm;
+        return { isEditing, clientName, paymentLabel };
+    } catch {
+        return { isEditing: false, clientName: '', paymentLabel: '' };
+    }
+}
+
 /**
  * Barra fija abajo en el celular (modo simple): cuántos artículos, total en Bs
- * y COBRAR, para no tener que bajar hasta la cuenta. Vive dentro de la vista
- * Local, así que solo se ve en esa pestaña.
+ * y COBRAR (o GUARDAR cuando se modifica una cuenta), para no tener que bajar.
+ * Vive dentro de la vista Local, así que solo se ve en esa pestaña.
  */
 function renderSimpleCobrarBar(cart, simple) {
     const host = document.getElementById('view-local');
@@ -600,8 +615,19 @@ function renderSimpleCobrarBar(cart, simple) {
         bar.className = 'simple-cobrar-bar';
         host.appendChild(bar);
     }
+    const editState = getEditingCartState();
     const totalVES = cart.reduce((sum, item) => sum + (item.price || 0) * item.quantity, 0) * (window.bcvRate || 1);
-    bar.innerHTML = `
+    bar.innerHTML = editState.isEditing ? `
+        <button type="button" class="simple-bar-info" data-action="ver-cuenta">
+            <span><i class="fa-solid fa-pen-to-square"></i> ${count} ${count === 1 ? 'artículo' : 'artículos'}</span>
+            <strong>${escapeHtml(simpleBsLabel(totalVES))}</strong>
+        </button>
+        <button type="button" class="simple-bar-nueva" data-action="cancelar-edicion" title="Cancela los cambios y deja la cuenta como estaba">
+            <i class="fa-solid fa-xmark"></i> Cancelar
+        </button>
+        <button type="button" class="simple-bar-cobrar simple-bar-guardar" data-action="guardar-edicion">
+            <i class="fa-solid fa-check"></i> GUARDAR
+        </button>` : `
         <button type="button" class="simple-bar-info" data-action="ver-cuenta">
             <span><i class="fa-solid fa-cart-shopping"></i> ${count} ${count === 1 ? 'artículo' : 'artículos'}</span>
             <strong>${escapeHtml(simpleBsLabel(totalVES))}</strong>
@@ -616,10 +642,16 @@ function renderSimpleCobrarBar(cart, simple) {
         const c = document.getElementById('active-cart-container');
         if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
-    bar.querySelector('[data-action="cobrar"]').addEventListener('click', () => quickCheckout(window.handleCheckoutCart));
+    const saveEditBtn = bar.querySelector('[data-action="guardar-edicion"]');
+    if (saveEditBtn) saveEditBtn.addEventListener('click', () => window.handleCheckoutCart({ saveEdit: true }));
+    const cancelEditBtn = bar.querySelector('[data-action="cancelar-edicion"]');
+    if (cancelEditBtn) cancelEditBtn.addEventListener('click', () => window.handleCancelEditSale && window.handleCancelEditSale());
+    const cobrarBtn = bar.querySelector('[data-action="cobrar"]');
+    if (cobrarBtn) cobrarBtn.addEventListener('click', () => quickCheckout(window.handleCheckoutCart));
     // Celular: el botón "Nueva venta" de la cuenta queda muy abajo, detrás de
     // esta barra; aquí está a mano (misma función que en la cuenta).
-    bar.querySelector('[data-action="nueva-venta"]').addEventListener('click', () => window.handleCheckoutCart());
+    const nuevaBarBtn = bar.querySelector('[data-action="nueva-venta"]');
+    if (nuevaBarBtn) nuevaBarBtn.addEventListener('click', () => window.handleCheckoutCart());
 }
 
 function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
@@ -664,16 +696,29 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
     const isExtra = (item) => !!(window.Combos && window.Combos.isExtraSale(item));
     const productLines = cart.filter(item => !isDelivery(item) && !isDiscount(item));
 
+    const editState = getEditingCartState();
+
     container.innerHTML = `
-        <div class="active-cart-card${simple ? ' cart-simple' : ''}${simple && _cartMasOpciones ? ' cart-mas-opciones' : ''}">
+        <div class="active-cart-card${simple ? ' cart-simple' : ''}${simple && _cartMasOpciones ? ' cart-mas-opciones' : ''}${editState.isEditing ? ' is-editing' : ''}">
             <div class="active-cart-header">
                 <span class="active-cart-title">
-                    <i class="fa-solid fa-cart-shopping animate-pulse"></i> Cuenta del Cliente Activa
+                    ${editState.isEditing
+                        ? '<i class="fa-solid fa-pen-to-square"></i> Modificando cuenta'
+                        : '<i class="fa-solid fa-cart-shopping animate-pulse"></i> Cuenta del Cliente Activa'}
                 </span>
                 <span style="font-size: 10px; color: var(--color-gold); font-weight: bold;">
                     ${productLines.reduce((sum, item) => sum + item.quantity, 0)} artículos${deliveryUSD > 0 ? ' + delivery' : ''}
                 </span>
             </div>
+
+            ${editState.isEditing ? `
+            <div class="cart-editing-banner">
+                <div class="cart-editing-meta">
+                    <strong class="cart-editing-client">${escapeHtml(editState.clientName)}</strong>
+                    <span class="cart-editing-badge">${editState.paymentLabel ? `💳 ${escapeHtml(editState.paymentLabel)} · se mantiene` : '⏳ Cuenta abierta'}</span>
+                </div>
+                <button type="button" class="btn-cart-edit-client" id="btn-cart-edit-client">✎ Cliente</button>
+            </div>` : ''}
 
             <div class="cart-items-list">
                 ${cart.map(item => isDiscount(item) ? `
@@ -782,7 +827,22 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
                     <span>🏷️ Descuento / Cortesía:</span>
                     <span>-$${discountUSD.toFixed(2)} &bull; -Bs. ${discountVES.toFixed(2)}</span>
                 </div>` : ''}
+                ${editState.isEditing ? `
+                <button class="btn-cart-submit btn-cart-save-edit" id="btn-cart-save-edit">
+                    <i class="fa-solid fa-check text-lg"></i> GUARDAR CAMBIOS
+                </button>
+                <button class="btn-cart-secondary" id="btn-cart-save-pay" style="grid-column: 1 / -1;">
+                    ${editState.paymentLabel
+                        ? '<i class="fa-solid fa-money-bill-transfer"></i> Guardar y cambiar método de pago'
+                        : '<i class="fa-solid fa-hand-holding-dollar"></i> Guardar y cobrar'}
+                </button>
+                <button class="btn-cart-secondary" id="btn-cart-cancel-edit">
+                    <i class="fa-solid fa-xmark"></i> Cancelar
+                </button>
                 ${simple ? `
+                <button class="btn-cart-secondary" id="btn-cart-more">
+                    <i class="fa-solid ${_cartMasOpciones ? 'fa-chevron-up' : 'fa-ellipsis'}"></i> ${_cartMasOpciones ? 'Menos opciones' : 'Más opciones'}
+                </button>` : ''}` : simple ? `
                 <button class="btn-cart-submit" id="btn-cart-quick">
                     <i class="fa-solid fa-hand-holding-dollar text-lg"></i> COBRAR
                 </button>
@@ -840,7 +900,16 @@ function renderActiveCart(cart, onAdd, onRemove, onClear, onCheckout) {
         });
     });
 
-    document.getElementById('btn-cart-checkout').addEventListener('click', onCheckout);
+    const editClientBtn = document.getElementById('btn-cart-edit-client');
+    if (editClientBtn) editClientBtn.addEventListener('click', () => window.handleEditClientNameInCart && window.handleEditClientNameInCart());
+    const saveEditBtn = document.getElementById('btn-cart-save-edit');
+    if (saveEditBtn) saveEditBtn.addEventListener('click', () => onCheckout({ saveEdit: true }));
+    const savePayBtn = document.getElementById('btn-cart-save-pay');
+    if (savePayBtn) savePayBtn.addEventListener('click', () => onCheckout({ payAfterSave: true }));
+    const cancelEditBtn = document.getElementById('btn-cart-cancel-edit');
+    if (cancelEditBtn) cancelEditBtn.addEventListener('click', () => window.handleCancelEditSale && window.handleCancelEditSale());
+    const checkoutBtn = document.getElementById('btn-cart-checkout');
+    if (checkoutBtn) checkoutBtn.addEventListener('click', onCheckout);
     // "Nueva venta": registra esta cuenta como Cuenta activa (pide el nombre en
     // la ventanita) y deja la caja vacía para el siguiente cliente.
     const nuevaBtn = document.getElementById('btn-cart-nueva-venta');

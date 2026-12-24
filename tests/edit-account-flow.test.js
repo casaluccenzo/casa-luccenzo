@@ -1,0 +1,140 @@
+// Pruebas de regresión: "Modificar" una cuenta no debe mandar a COBRAR ni
+// volver a pedir el método de pago (ni nombre/cédula) si ya estaban puestos.
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+
+function makeStorage() {
+    const m = new Map();
+    return {
+        getItem: (k) => (m.has(k) ? m.get(k) : null),
+        setItem: (k, v) => { m.set(k, String(v)); },
+        removeItem: (k) => { m.delete(k); }
+    };
+}
+
+function load({ sales, cart = [], products = [] }) {
+    const calls = { prompt: 0, paid: [], corregir: [], void: 0, invoice: 0, toasts: [] };
+    const sandbox = {
+        console, setTimeout, clearTimeout, Date, Map, Set, Promise, Number, String, Array, JSON,
+        Object, parseFloat, isNaN, Math, Error, RegExp, Boolean,
+        crypto: { randomUUID: () => 'new-' + Math.random().toString(36).slice(2) },
+        salesLog: sales.map(s => ({ ...s })),
+        expenses: [], products, debts: [], currentCart: cart,
+        activeCategory: 'todos', searchQuery: '', currentRole: 'local', bcvRate: 700,
+        HABITUAL_CLIENT_KEY: 'habitual',
+        Combos: null,
+        triggerHaptic: () => {}, logActivity: () => {},
+        renderAllViews: () => {}, readHabitualClient: () => null,
+        recordStockMovement: () => {},
+        handleAddToCart: () => {}, handleRemoveFromCart: () => {}, handleClearCart: () => {},
+        handleUndoSale: () => {}, adjustStock: () => {},
+        rememberPendingSaleWrite: () => {},
+        loadAndRenderAdminStats: () => {},
+        localStorage: makeStorage(),
+        sessionStorage: makeStorage(),
+        document: { getElementById: () => null, addEventListener: () => {} },
+        navigator: { onLine: true },
+        confirm: () => true,
+        alert: () => {}
+    };
+    sandbox.window = sandbox;
+    sandbox.StorageManager = {
+        saveSalesLog: () => {}, saveProducts: () => {}, loadPendingMutations: () => [],
+        addDeletedSalesUuids: () => {}
+    };
+    sandbox.AnalyticsManager = { productCostBs: () => 0 };
+    sandbox.UIManager = {
+        showToast: (m) => calls.toasts.push(m),
+        promptClientData: async () => { calls.prompt++; return { name: 'X', rif: '' }; },
+        renderActiveCart: () => {}, renderLocal: () => {}, renderCashRegister: () => {},
+        renderSalesHistory: () => {}, renderClientesView: () => {}, renderStats: () => {},
+        switchView: () => {}
+    };
+    sandbox.SupabaseManager = {
+        isConfigured: () => true,
+        flushPendingSales: async () => ({ remaining: 0 }),
+        corregirCuenta: async (ts, old, rows) => { calls.corregir.push(rows); return true; },
+        voidSalesByTimestamp: async () => { calls.void++; return true; },
+        insertSales: async () => true,
+        fetchInvoiceForSale: async () => null
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/app/ventas.js'), 'utf8'), sandbox, { filename: 'ventas.js' });
+    vm.runInContext(fs.readFileSync(path.join(root, 'js/app/carrito.js'), 'utf8'), sandbox, { filename: 'carrito.js' });
+    sandbox.markTransactionAsPaid = (ts) => { calls.paid.push(ts); };
+    sandbox.autoIssueInvoice = async () => { calls.invoice++; };
+    return { sandbox, calls };
+}
+
+const TS = '2026-12-24T12:00:00.000Z';
+const paidSales = [
+    { uuid: 'a', productId: 'p1', name: 'Pollo [Ana] (Pagado - Pago Móvil)', price: 2, timestamp: TS, payment_method: 'Pago Móvil' },
+    { uuid: 'b', productId: 'p1', name: 'Pollo [Ana] (Pagado - Pago Móvil)', price: 2, timestamp: TS, payment_method: 'Pago Móvil' }
+];
+const openSales = [
+    { uuid: 'c', productId: 'p1', name: 'Pollo [Ana]', price: 2, timestamp: TS }
+];
+
+(async () => {
+    // 1. Cuenta cobrada: guardar conserva el método y no pide nada.
+    {
+        const { sandbox, calls } = load({ sales: paidSales });
+        await sandbox.handleEditSale(TS);
+        assert.strictEqual(sandbox.sessionStorage.getItem('casa_lucenzo_editing_payment_method'), 'Pago Móvil');
+        await sandbox.handleCheckoutCart({ saveEdit: true });
+        assert.strictEqual(calls.prompt, 0, 'No debe pedir nombre/cédula al guardar');
+        assert.strictEqual(calls.paid.length, 0, 'No debe abrir el método de pago');
+        assert.strictEqual(calls.corregir.length, 1);
+        calls.corregir[0].forEach(r => {
+            assert.ok(/\(Pagado - Pago Móvil\)$/.test(r.name), r.name);
+            assert.strictEqual(r.payment_method, 'Pago Móvil');
+        });
+        assert.strictEqual(calls.invoice, 1, 'Reemite la factura de la cuenta cobrada');
+        assert.strictEqual(sandbox.sessionStorage.getItem('casa_lucenzo_editing_payment_method'), null);
+    }
+
+    // 2. Cuenta abierta: guardar no cobra ni pregunta.
+    {
+        const { sandbox, calls } = load({ sales: openSales });
+        await sandbox.handleEditSale(TS);
+        assert.strictEqual(sandbox.sessionStorage.getItem('casa_lucenzo_editing_payment_method'), null);
+        await sandbox.handleCheckoutCart({ saveEdit: true });
+        assert.strictEqual(calls.prompt, 0);
+        assert.strictEqual(calls.paid.length, 0);
+        assert.ok(!/\(Pagado/.test(calls.corregir[0][0].name));
+    }
+
+    // 3. Guardar y cambiar método de pago: filas sin "(Pagado" y abre el cobro.
+    {
+        const { sandbox, calls } = load({ sales: paidSales });
+        await sandbox.handleEditSale(TS);
+        await sandbox.handleCheckoutCart({ payAfterSave: true });
+        assert.strictEqual(calls.prompt, 0);
+        assert.ok(calls.corregir[0].every(r => !/\(Pagado/.test(r.name) && !r.payment_method));
+        assert.strictEqual(calls.paid.length, 1);
+    }
+
+    // 4. Cancelar: restaura la cuenta y no toca el servidor.
+    {
+        const { sandbox, calls } = load({ sales: paidSales });
+        await sandbox.handleEditSale(TS);
+        assert.strictEqual(sandbox.salesLog.length, 0);
+        await sandbox.handleCancelEditSale();
+        assert.strictEqual(sandbox.salesLog.length, 2);
+        assert.strictEqual(calls.corregir.length, 0);
+        assert.strictEqual(calls.void, 0);
+        ['sales', 'timestamp', 'client_name', 'payment_method'].forEach(k =>
+            assert.strictEqual(sandbox.sessionStorage.getItem('casa_lucenzo_editing_' + k), null));
+        assert.strictEqual(sandbox.currentCart.length, 0);
+    }
+
+    // 5. La interfaz muestra GUARDAR CAMBIOS al modificar.
+    const ui = fs.readFileSync(path.join(root, 'js/ui/carrito.js'), 'utf8');
+    assert.ok(ui.includes('GUARDAR CAMBIOS') && ui.includes('handleCancelEditSale'));
+
+    console.log('edit-account-flow.test.js: OK');
+})().catch(err => { console.error(err); process.exit(1); });

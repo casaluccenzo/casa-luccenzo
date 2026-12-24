@@ -825,7 +825,7 @@ function renderClientesView(salesLog, onUndo, onEdit, onPay, products) {
                 <button class="btn-action-small btn-share-client" title="Compartir Ticket" style="height: 36px; width: 38px; justify-content: center; font-size: 0.75rem;">
                     <i class="fa-brands fa-whatsapp"></i>
                 </button>
-                <button class="btn-action-small btn-modify-client" style="flex: 1.5; height: 36px; justify-content: center; background-color: ${group.isPaid ? 'var(--color-warning)' : 'var(--color-gold)'}; color: var(--color-bg-navy); font-size: 0.75rem;" title="${group.isPaid ? 'Corregir una venta ya cobrada (la cuenta vuelve a quedar pendiente de pago para registrar el cobro correcto)' : 'Agregar más cosas'}">
+                <button class="btn-action-small btn-modify-client" style="flex: 1.5; height: 36px; justify-content: center; background-color: ${group.isPaid ? 'var(--color-warning)' : 'var(--color-gold)'}; color: var(--color-bg-navy); font-size: 0.75rem;" title="${group.isPaid ? 'Modificar productos de esta cuenta (conserva el método de pago salvo que elijas cambiarlo)' : 'Agregar más cosas'}">
                     <i class="fa-solid fa-pen-to-square"></i> ${group.isPaid ? 'Corregir' : 'Modificar'}
                 </button>
                 ${!group.isPaid ? `

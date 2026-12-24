@@ -84,6 +84,11 @@ input, select, textarea { color: #13273F; }
 .btn-success, .btn-danger, .btn-whatsapp, .badge-alert, .badge-kitchen-nav, .btn-pay,
 .btn-confirm-receipt, .btn-cart-submit, .btn-cart-adjust-circle,
 .btn-touch.btn-success, [class*="btn-add"], [class*="btn-plus"] { color: #F6F1E4; }
+.btn-cart-save-edit, .simple-bar-guardar { color: #FFFFFF; }
+.cart-editing-banner { background: rgba(37, 99, 235, 0.1); border-color: rgba(37, 99, 235, 0.4); }
+.cart-editing-client { color: #13273F; }
+.cart-editing-badge { color: #1E40AF; }
+.btn-cart-edit-client { background: rgba(255, 255, 255, 0.85); color: #1E3A8A; border-color: rgba(37, 99, 235, 0.45); }
 
 /* Cajitas de cantidad y campos con velo oscuro → tinte suave sobre crema */
 .cart-qty-input, .qty-display, [class*="qty"] { background-color: rgba(19, 39, 63, 0.05); }

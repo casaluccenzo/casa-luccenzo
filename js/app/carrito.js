@@ -526,6 +526,7 @@ async function handleClearCart() {
             }
             sessionStorage.removeItem('casa_lucenzo_editing_sales');
             sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
+            sessionStorage.removeItem('casa_lucenzo_editing_payment_method');
         }
         sessionStorage.removeItem('casa_lucenzo_editing_client_name');
         sessionStorage.removeItem(HABITUAL_CLIENT_KEY);
@@ -555,11 +556,36 @@ function handleQuickCheckout() {
     return handleCheckoutCart({ quick: true });
 }
 
+/**
+ * Permite cambiar nombre y cédula/RIF de una cuenta que se está modificando
+ * sin tener que volver a pasar por el flujo completo de cobro.
+ */
+async function handleEditClientNameInCart() {
+    const defaultName = sessionStorage.getItem('casa_lucenzo_editing_client_name') || '';
+    const defaultMatch = defaultName.match(/^(.*?)\s+-\s+([VJEGP]-[\d.\-\s]+)$/i);
+    const initialName = defaultMatch ? defaultMatch[1] : defaultName;
+    const initialRif = defaultMatch ? defaultMatch[2].trim() : '';
+    const clientData = await window.UIManager.promptClientData(initialName, salesLog, initialRif);
+    if (clientData === null) return;
+    const rawName = (clientData.name || '').trim() || `Cliente #${salesLog.length + 1}`;
+    const rawRif = (clientData.rif || '').trim();
+    const updatedLabel = rawRif ? `${rawName} - ${rawRif}` : rawName;
+    sessionStorage.setItem('casa_lucenzo_editing_client_name', updatedLabel);
+    window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
+}
+if (typeof window !== 'undefined') window.handleEditClientNameInCart = handleEditClientNameInCart;
+
 let _checkoutInProgress = false;
 async function handleCheckoutCart(opts) {
     if (currentCart.length === 0) return;
     // Cuando es el listener de un botón llega el evento del clic, no opciones.
-    const quick = !!(opts && opts.quick === true) && !sessionStorage.getItem('casa_lucenzo_editing_timestamp');
+    const editingTimestamp = sessionStorage.getItem('casa_lucenzo_editing_timestamp');
+    const editingSalesStr = sessionStorage.getItem('casa_lucenzo_editing_sales');
+    const editingPaymentMethod = sessionStorage.getItem('casa_lucenzo_editing_payment_method') || '';
+    const correcting = !!(editingSalesStr && editingTimestamp);
+    const payAfterSave = !!(opts && opts.payAfterSave === true);
+    const askClient = !!(opts && opts.askClient === true);
+    const quick = !!(opts && opts.quick === true) && !editingTimestamp;
 
     // A double-tap on "Cobrar" (or a stray duplicate click while the previous
     // checkout is still awaiting Supabase) used to run this whole function
@@ -579,29 +605,34 @@ async function handleCheckoutCart(opts) {
     triggerHaptic(15);
     const defaultName = sessionStorage.getItem('casa_lucenzo_editing_client_name') || "";
     const cameFromClientes = !!defaultName;
-    // Nombre y cédula en una sola ventana, con buscador de clientes que ya
-    // vinieron (js/clientes-frecuentes.js).
-    // Al modificar una cuenta el nombre viene como "Nombre - V-123": la cédula va en su casilla.
-    const defaultMatch = defaultName.match(/^(.*?)\s+-\s+([VJEGP]-[\d.\-\s]+)$/i);
-    const habitual = defaultName ? null : readHabitualClient();
-    const initialClientName = defaultMatch ? defaultMatch[1] : (defaultName || (habitual ? habitual.name : ''));
-    const initialClientRif = defaultMatch ? defaultMatch[2].trim() : (habitual ? habitual.rif : '');
-    const clientData = await window.UIManager.promptClientData(
-        initialClientName,
-        salesLog,
-        initialClientRif
-    );
-    if (clientData === null) return; // Cancelled
+    let clientName = defaultName;
+    if (!correcting || askClient || !defaultName) {
+        // Nombre y cédula en una sola ventana, con buscador de clientes que ya
+        // vinieron (js/clientes-frecuentes.js).
+        // Al modificar una cuenta el nombre viene como "Nombre - V-123": la cédula va en su casilla.
+        const defaultMatch = defaultName.match(/^(.*?)\s+-\s+([VJEGP]-[\d.\-\s]+)$/i);
+        const habitual = defaultName ? null : readHabitualClient();
+        const initialClientName = defaultMatch ? defaultMatch[1] : (defaultName || (habitual ? habitual.name : ''));
+        const initialClientRif = defaultMatch ? defaultMatch[2].trim() : (habitual ? habitual.rif : '');
+        const clientData = await window.UIManager.promptClientData(
+            initialClientName,
+            salesLog,
+            initialClientRif
+        );
+        if (clientData === null) return; // Cancelled
 
-    const rawName = (clientData.name || '').trim() || `Cliente #${salesLog.length + 1}`;
-    const rawRif = (clientData.rif || '').trim();
-    const clientName = rawRif ? `${rawName} - ${rawRif}` : rawName;
-    
-    const editingTimestamp = sessionStorage.getItem('casa_lucenzo_editing_timestamp');
-    const editingSalesStr = sessionStorage.getItem('casa_lucenzo_editing_sales');
+        const rawName = (clientData.name || '').trim() || `Cliente #${salesLog.length + 1}`;
+        const rawRif = (clientData.rif || '').trim();
+        clientName = rawRif ? `${rawName} - ${rawRif}` : rawName;
+    }
+
     const timestamp = editingTimestamp || new Date().toISOString();
+    const preservePayment = correcting && !!editingPaymentMethod && !payAfterSave;
+    const paidSuffix = preservePayment
+        ? (editingPaymentMethod === '__paid__' ? ' (Pagado)' : ` (Pagado - ${editingPaymentMethod})`)
+        : '';
 
-    // Create sales log items for each cart product (as open active account)
+    // Create sales log items for each cart product (conservando pago si se modifica una cuenta cobrada)
     const newSales = [];
     currentCart.forEach(cartItem => {
         const prod = products.find(p => p.id === cartItem.productId);
@@ -609,18 +640,18 @@ async function handleCheckoutCart(opts) {
             const saleItem = {
                 uuid: crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).substring(2) + Date.now().toString(36),
                 productId: cartItem.productId,
-                name: `${cartItem.name} [${clientName}]`,
+                name: `${cartItem.name} [${clientName}]${paidSuffix}`,
                 price: cartItem.price || 0,
                 // Producto extra: lo que costó afuera (si la caja lo puso).
                 // Costo en $ (si lo tiene) se pasa a Bs con la tasa de este cobro.
                 cost: prod ? window.AnalyticsManager.productCostBs(prod, bcvRate) : (Combos && Combos.isExtraSale(cartItem) ? (cartItem.costBs || 0) : 0),
-                bcvRate, timestamp: timestamp
+                bcvRate, timestamp: timestamp,
+                ...(preservePayment && editingPaymentMethod !== '__paid__' ? { payment_method: editingPaymentMethod } : {})
             };
             newSales.push(saleItem);
         }
     });
 
-    const correcting = !!(editingSalesStr && editingTimestamp);
     if (correcting) {
         if (window.SupabaseManager.isConfigured()) {
             const old = JSON.parse(editingSalesStr);
@@ -633,6 +664,7 @@ async function handleCheckoutCart(opts) {
         salesLog = salesLog.filter(s => s.timestamp !== editingTimestamp);
         sessionStorage.removeItem('casa_lucenzo_editing_sales');
         sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
+        sessionStorage.removeItem('casa_lucenzo_editing_payment_method');
     }
     sessionStorage.removeItem('casa_lucenzo_editing_client_name');
     sessionStorage.removeItem(HABITUAL_CLIENT_KEY);
@@ -672,7 +704,14 @@ async function handleCheckoutCart(opts) {
     window.UIManager.renderSalesHistory(salesLog, handleUndoSale, handleEditSale);
     window.UIManager.renderClientesView(salesLog, handleUndoSale, handleEditSale, markTransactionAsPaid, products);
 
-    if (!quick) window.UIManager.showToast(`📝 Cuenta de "${clientName}" creada en Cuentas Activas (Consumiendo).`, "fa-solid fa-user-clock");
+    if (correcting && preservePayment) {
+        const paidLabel = editingPaymentMethod === '__paid__' ? 'Pagado' : editingPaymentMethod;
+        window.UIManager.showToast(`✅ Cuenta de "${clientName}" actualizada (${paidLabel}).`, "fa-solid fa-circle-check");
+    } else if (correcting && !payAfterSave) {
+        window.UIManager.showToast(`✅ Cambios guardados en la cuenta de "${clientName}".`, "fa-solid fa-circle-check");
+    } else if (!quick && !payAfterSave) {
+        window.UIManager.showToast(`📝 Cuenta de "${clientName}" creada en Cuentas Activas (Consumiendo).`, "fa-solid fa-user-clock");
+    }
 
     // Return straight to Cuentas Activas when this checkout came from Clientes
     // (editing an existing account, or starting a new one from there) -- avoids
@@ -699,12 +738,16 @@ async function handleCheckoutCart(opts) {
     // segundo o más con internet lento). La venta ya está en salesLog y en la
     // cola de pendientes, así que la ventana abre ya; markTransactionAsPaid
     // espera esta misma escritura antes de renombrar las filas en el servidor.
-    if (quick) {
-        rememberPendingSaleWrite(timestamp, saveWrite);
+    if (quick || (correcting && payAfterSave)) {
+        if (quick) rememberPendingSaleWrite(timestamp, saveWrite);
         markTransactionAsPaid(timestamp);
     }
 
     await saveWrite;
+
+    if (correcting && preservePayment) {
+        await autoIssueInvoice(timestamp);
+    }
 
     // Admin stats re-read the stored sales, so they go after the write.
     if (currentRole === 'admin') {

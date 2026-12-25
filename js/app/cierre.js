@@ -89,134 +89,13 @@ async function checkCloseInvoices(finalCheck) {
 /**
  * Open Cierre de Día modal overlay
  */
-// Los totales son cobros brutos por cuenta, antes de gastos o retiros.
-function readTenderAmount(value) {
-    if (!/^\d{1,13}(?:[.,]\d{1,2})?$/.test(value.trim())) return null;
-    return Number(value.trim().replace(',', '.'));
-}
-
-function validateTenders(rows, values) {
-    let difference = false;
-    const payments = rows.map((row, index) => {
-        const actual = readTenderAmount(values[index]);
-        if (actual === null && values[index].trim()) throw Error('Corrige el importe o deja el campo vacío.');
-        if ((actual !== null && actual !== row.expected) || row.mismatches > 0 || (row.currency === 'USD' && row.method !== 'Efectivo $')) difference = true;
-        return { ...row, actual };
-    });
-    return { payments, difference };
-}
-
-/** EL PUÑO: el cierre manda los cobros tal cual (sin contar), como pide cl_close_reviewed. */
+/** El cierre manda los cobros tal cual (sin contar), como pide cl_close_reviewed. Sin pantalla de cuadre. */
 async function elPunoTenderSnapshot() {
     const report = currentReportData;
     const api = window.SupabaseManager;
     const rows = api.isTestEnvironment() ? [] : await api.operacionCaja('cl_tenders', {});
     if (report !== currentReportData || !Array.isArray(rows)) return;
     report.tenderReview = () => ({ p_rows: rows.map(r => ({ ...r, actual: null })), p_ack: true });
-}
-
-async function openTenderReview() {
-    const report = currentReportData;
-    const panel = document.createElement('section');
-    panel.id = 'close-tender-review';
-    panel.style.cssText = 'background:#102235;color:#f8fafc;padding:14px;border-radius:12px;margin-bottom:14px;font-size:14px';
-    panel.textContent = 'Consultando cobros por método…';
-    document.getElementById('day-close-modal-body').prepend(panel);
-    const api = window.SupabaseManager;
-    let rows;
-    if (api.isTestEnvironment()) {
-        rows = groupSalesByPaymentMethod(salesLog).rows.filter(r => !['__open','Deuda / Crédito'].includes(r.key)).map(r => ({
-            method: r.key, accounts: r.count, currency: r.key === 'Efectivo $' ? 'USD' : 'Bs',
-            expected: Number((r.amount * (r.key === 'Efectivo $' ? 1 : report.rate)).toFixed(2)), missing: []
-        }));
-    } else {
-        rows = await api.operacionCaja('cl_tenders', {});
-    }
-    if (report !== currentReportData || !panel.isConnected) return;
-    if (!Array.isArray(rows)) {
-        panel.textContent = 'No se pudieron cargar los cobros. Comprueba la conexión y vuelve a abrir el cierre.';
-        return;
-    }
-    panel.innerHTML = '<strong style="font-size:17px">Cuadre por método de pago (opcional)</strong><p>Puedes cerrar sin llenar los montos. Si cuentas algún método, indica lo recibido antes de gastos y retiros. El cero indica que no recibiste dinero.</p>';
-    const ack = document.createElement('label');
-    ack.innerHTML = '<input type="checkbox"> Revisé las diferencias del cuadre y autorizo cerrar con ellas.';
-    const inputs = rows.map(row => {
-        const line = document.createElement('div');
-        line.style.cssText = 'padding:10px 0;border-top:1px solid #35506a';
-        line.innerHTML = '<label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:120px"></span><input inputmode="decimal" placeholder="Recibido" style="border-radius:6px;border:0;width:110px;padding:9px;background:white;color:#102235"></label><div role="status"></div><div style="color:#ffce80"></div>';
-        const [info, flags] = line.querySelectorAll('div');
-        const input = line.querySelector('input');
-        line.querySelector('span').textContent = row.method + ' · ' + row.accounts + ' · ' + row.currency + ' ' + row.expected.toFixed(2);
-        if (row.currency === 'USD' && row.method !== 'Efectivo $') flags.textContent = 'Revisar método o tasa. Importe expresado en USD.';
-        if (row.mismatches > 0) {
-            const mismatch = document.createElement('div');
-            mismatch.style.color = '#ffce80';
-            mismatch.textContent = 'Abonos con importe diferente o tasa faltante: ' + row.mismatches;
-            line.appendChild(mismatch);
-        }
-        if (row.missing.length) flags.textContent += ' Puedes cerrar sin completar las referencias de ' + row.missing.map(ts =>
-            new Date(ts).toLocaleTimeString('es-VE', { timeZone: 'America/Caracas' })).join(', ');
-        for (const stamp of row.missing) {
-            const form = document.createElement('details');
-            form.style.cssText = 'padding:8px 0;color:#f8fafc';
-            form.innerHTML = `<summary style="cursor:pointer"></summary>
-                <p>Busca el abono en el banco. El servidor cotejará el monto con la venta. No se hará otro cobro.</p>
-                <label>Referencia completa <input inputmode="numeric" maxlength="24" autocomplete="off" style="padding:8px;width:100%;box-sizing:border-box"></label>
-                <label>Bs recibidos <input inputmode="decimal" style="padding:8px;width:100%;box-sizing:border-box"></label>
-                <label><input type="checkbox"> Confirmé el abono en el banco</label>
-                <button type="button" style="display:block;margin:8px 0;padding:10px">Guardar referencia</button>
-                <div role="alert" style="color:#ffce80"></div>`;
-            const time = new Date(stamp).toLocaleString('es-VE', { timeZone: 'America/Caracas' });
-            form.querySelector('summary').textContent = 'Completar referencia (opcional) · ' + time;
-            const [ref, bs, seen] = form.querySelectorAll('input');
-            const button = form.querySelector('button');
-            const error = form.querySelector('[role="alert"]');
-            ref.oninput = bs.oninput = () => { seen.checked = false; };
-            button.onclick = async () => {
-                try {
-                    const receipt = mobileReceipt(ref.value, bs.value, seen.checked, null);
-                    button.disabled = ref.disabled = bs.disabled = seen.disabled = true;
-                    await api.recordMobile(stamp, receipt);
-                    row.missing = row.missing.filter(ts => ts !== stamp);
-                    form.replaceWith(document.createTextNode('Referencia guardada · ' + time + ' '));
-                    flags.textContent = row.missing.length ? 'Referencias pendientes: ' + row.missing.length : '';
-                    ack.querySelector('input').checked = false;
-                    refresh();
-                } catch (e) {
-                    button.disabled = ref.disabled = bs.disabled = seen.disabled = false;
-                    error.textContent = e.message || 'No se pudo confirmar la referencia.';
-                }
-            };
-            line.appendChild(form);
-        }
-        const render = () => {
-            const value = readTenderAmount(input.value);
-            const delta = value === null ? null : Math.round((value - row.expected) * 100);
-            info.style.color = delta === 0 ? '#6ee7b7' : '#ffce80';
-            info.textContent = delta === null ? (input.value.trim() ? 'Importe inválido' : 'Sin contar') : delta === 0 ? 'Cuadra' :
-                (delta > 0 ? 'Sobra ' : 'Falta ') + row.currency + ' ' + (Math.abs(delta) / 100).toFixed(2);
-        };
-        render();
-        input.addEventListener('input', () => {
-            render();
-            ack.querySelector('input').checked = false;
-            refresh();
-        });
-        panel.appendChild(line);
-        return input;
-    });
-    panel.appendChild(ack);
-    const refresh = () => {
-        try { ack.hidden = !validateTenders(rows, inputs.map(i => i.value)).difference; }
-        catch { ack.hidden = true; }
-    };
-    refresh();
-    report.tenderReview = () => {
-        if (!panel.isConnected) throw Error('Vuelve a abrir el cierre para actualizar los importes.');
-        const result = validateTenders(rows, inputs.map(i => i.value));
-        if (result.difference && !ack.querySelector('input').checked) throw Error('Revisa las diferencias del cuadre antes de cerrar.');
-        return { p_rows: result.payments, p_ack: result.difference };
-    };
 }
 
 function openDayCloseModal() {
@@ -231,7 +110,7 @@ function openDayCloseModal() {
         if (window.SupabaseManager?.isConfigured()) elPunoTenderSnapshot();
     } else {
         if (window.SupabaseManager?.isConfigured()) checkCloseInvoices(false);
-        if (window.SupabaseManager?.isConfigured()) openTenderReview();
+        if (window.SupabaseManager?.isConfigured()) elPunoTenderSnapshot();
     }
     document.getElementById('day-close-modal').classList.remove('hidden');
 }
@@ -872,7 +751,7 @@ async function closeDayAndResetLogs() {
         let review;
         if (window.SupabaseManager.isConfigured()) {
             try {
-                if (!currentReportData.tenderReview) throw Error(window.EL_PUNO_MODE ? 'Espera un momento y toca otra vez.' : 'Espera el cuadre o vuelve a abrir el cierre para actualizarlo.');
+                if (!currentReportData.tenderReview) throw Error('Espera un momento y toca otra vez.');
                 review = currentReportData.tenderReview();
             } catch (error) {
                 window.UIManager.showToast(error.message, 'fa-solid fa-triangle-exclamation', 8000);

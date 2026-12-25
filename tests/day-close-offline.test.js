@@ -139,23 +139,6 @@ function makeContext(upsertResult) {
         }
         assert.throws(() => ctx.mobileReceipt(ref, '9200.01', true, 9200));
         assert.throws(() => ctx.mobileReceipt(ref, '9200', false, 9200));
-        const rows = [{ method: 'Pago Móvil', expected: 9200, currency: 'Bs', missing: [] },
-            { method: 'Efectivo $', expected: 5.2, currency: 'USD', missing: [] }];
-        assert.strictEqual(ctx.validateTenders(rows, ['9200', '5,20']).difference, false);
-        assert.strictEqual(ctx.validateTenders(rows, ['9199', '6.20']).difference, true);
-        const skipped = ctx.validateTenders(rows, ['', ' ']);
-        assert.strictEqual(skipped.difference, false);
-        assert.ok(skipped.payments.every(p => p.actual === null));
-        assert.strictEqual(ctx.validateTenders(rows, ['', '5.20']).difference, false);
-        assert.strictEqual(ctx.validateTenders(rows, ['0', '']).difference, true);
-        for (const bad of ['-5', '8.123', '1e2', '1.000,50']) {
-            assert.throws(() => ctx.validateTenders(rows, ['9200', bad]));
-        }
-        rows[0].missing.push('2026-11-28T23:19:17Z');
-        assert.strictEqual(ctx.validateTenders(rows, ['9200', '5.20']).difference, false);
-        assert.strictEqual(ctx.validateTenders(rows, ['9199', '5.20']).difference, true);
-        rows[0].mismatches = 1;
-        assert.strictEqual(ctx.validateTenders(rows, ['9200', '5.20']).difference, true);
         ctx.currentReportData.tenderReview = () => { throw Error('Falta el cuadre'); };
         assert.strictEqual(await ctx.closeDayAndResetLogs(), false);
         assert.strictEqual(calls.dayCloses, 0);

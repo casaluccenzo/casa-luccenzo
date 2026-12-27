@@ -80,7 +80,7 @@ jobs:
           7z t -p"$PASSPHRASE" "casa-lucenzo-backup-$stamp.7z" | tail -3
           ls -la *.7z
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: casa-lucenzo-backup-${{ env.STAMP }}
           path: casa-lucenzo-backup-*.7z

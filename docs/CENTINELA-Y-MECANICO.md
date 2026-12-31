@@ -10,6 +10,8 @@ Protocolo compartido para **Antigravity**, **Claude** y **Astra** sobre la vigil
    - Vigila: `/sistema/`, `/pedido.html`, `/api/hora`, `/el-puno/` (`EL_PUNO_MODE`), Supabase (latencia, `sale_price_alerts` sin revisar, productos e insumos en negativo), webhook de Telegram y último respaldo diario (`backup.yml`).
    - Auth: `Authorization: Bearer <WATCHDOG_SECRET>` (también acepta `CRON_SECRET`).
 
+   - **Alerta de ventas** (`api/sales-alert.js`, reglas en `lib/sales-alert.js`, pruebas en `tests/sales-alert.test.js`): crons de Vercel, uno por hora de 8 am a 1 pm y de 6 pm a 10 pm (Caracas; Vercel Hobby puede dispararlos en cualquier minuto de esa hora). Avisa por Telegram si los pasteles marcados (`stock_movements`) no cuadran con los vendidos (`sales`) por más de 45 min o al revisar el día anterior, si la caja que vendió hoy pierde la conexión sin cerrar sesión, o si está conectada y no llegan ventas. Cada aviso sale una vez y queda en `activity_logs` ("Alerta de ventas"). No detecta pasteles entregados sin marcar, ni bebidas ni extras, ni una caja que nunca se conectó ese día. Con `?notify=false` revisa sin avisar.
+
 2. **Capa 2 — Mecánico Diario (agente IA, con freno de seguridad):**
    - Revisa: estado de `git`, PRs abiertos (`gh pr list`), últimas corridas de `centinela.yml` y `backup.yml` (`gh run list`), salud en vivo (`npm run smoke`), `npm test` y `npx eslint .`.
    - Si detecta un fallo real o toma una mejora segura de la cola prioritaria:

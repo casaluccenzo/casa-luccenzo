@@ -718,6 +718,18 @@ async function showDayReportShareCard(fecha, turno = null) {
  * Clear daily sales and expenses logs locally and sync to Supabase, and refill vitrina stock to max for tomorrow
  */
 let _closeDayInProgress = false;
+/** Cuentas del día que nadie marcó como cobradas, con su monto en Bs. */
+function unpaidAccountNames(sales) {
+    const groups = new Map();
+    (sales || []).forEach(s => {
+        if (!s || !s.timestamp || s.productId === 'abono' || isSaleRowPaid(s)) return;
+        const m = String(s.name || '').match(/\[(.*)\]/);
+        const g = groups.get(s.timestamp) || { client: m ? m[1] : 'Cliente', total: 0 };
+        g.total += (Number(s.price) || 0) * (parseFloat(s.bcvRate || s.bcv_rate) || bcvRate || 1);
+        groups.set(s.timestamp, g);
+    });
+    return [...groups.values()].map(g => `${g.client} (Bs ${Math.round(g.total).toLocaleString('es-VE')})`);
+}
 async function closeDayAndResetLogs() {
     // The day close zeroes the register and the vitrina. Running it twice --
     // a double-tap on "confirmar", or two admins closing at once -- files a
@@ -747,6 +759,12 @@ async function closeDayAndResetLogs() {
                 return false;
             }
             if (!window.EL_PUNO_MODE && !await checkCloseInvoices(true)) return false;
+        }
+        // Al cerrar, las cuentas sin cobrar salen de Cuentas activas y nadie las
+        // vuelve a ver (pasó con una del 16/12). Avisar; Gustavo decide.
+        if (!window.EL_PUNO_MODE) {
+            const unpaid = unpaidAccountNames(salesLog);
+            if (unpaid.length && !confirm(`⚠️ Hay ${unpaid.length} cuenta(s) SIN COBRAR:\n\n- ${unpaid.join('\n- ')}\n\nSi cierras ahora, desaparecen de Cuentas activas.\n\n¿Cerrar de todas formas?`)) return false;
         }
         let review;
         if (window.SupabaseManager.isConfigured()) {

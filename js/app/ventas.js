@@ -197,15 +197,97 @@ async function retryPendingInvoices() {
     }
 }
 
-/**
- * Cuenta nueva para lo que el cliente pide después de facturar: deja el
- * carrito vacío con el nombre del cliente ya puesto, y al cobrarla vuelve a
- * Clientes, donde se le emite su propia factura.
- */
-function startExtraInvoiceAccount(clientLabel) {
-    if (currentCart.length > 0 && !confirm("Ya tienes productos en la cuenta activa. ¿Deseas vaciarla para empezar la cuenta adicional?")) {
-        return;
+// ---------------------------------------------------------------------------
+// Protecciones de "Modificar" (31/12/2026).
+// El carrito vive en localStorage, pero qué cuenta se está modificando vivía
+// solo en sessionStorage: si se cerraba Chrome o se iba la luz, al volver el
+// carrito parecía una venta nueva y cobrarla duplicaba la cuenta. Esta copia en
+// localStorage permite retomarla como lo que es.
+const EDIT_BACKUP_KEY = 'casa_lucenzo_editing_backup';
+// Filas de una corrección enviada cuya respuesta todavía no se confirmó.
+const EDIT_ATTEMPT_KEY = 'casa_lucenzo_editing_attempt';
+const EDIT_STATE_KEYS = [
+    'casa_lucenzo_editing_timestamp', 'casa_lucenzo_editing_sales',
+    'casa_lucenzo_editing_client_name', 'casa_lucenzo_editing_payment_method', EDIT_ATTEMPT_KEY
+];
+
+/** Con internet muy lento la caja no puede quedarse esperando: null al vencer. */
+function withTimeout(promise, ms) {
+    let timer;
+    return Promise.race([
+        Promise.resolve(promise),
+        new Promise(resolve => { timer = setTimeout(() => resolve(null), ms); })
+    ]).finally(() => clearTimeout(timer));
+}
+
+function saveEditBackup() {
+    if (!sessionStorage.getItem('casa_lucenzo_editing_timestamp')) return;
+    const state = {};
+    EDIT_STATE_KEYS.forEach(k => {
+        const v = sessionStorage.getItem(k);
+        if (v !== null) state[k] = v;
+    });
+    try {
+        localStorage.setItem(EDIT_BACKUP_KEY, JSON.stringify(state));
+    } catch (e) {
+        console.error('No se pudo respaldar la modificación en curso', e);
     }
+}
+
+function clearEditBackup() {
+    sessionStorage.removeItem(EDIT_ATTEMPT_KEY);
+    localStorage.removeItem(EDIT_BACKUP_KEY);
+}
+
+/** Al abrir el sistema con un carrito guardado: ¿era una modificación? */
+function restoreEditBackup() {
+    if (sessionStorage.getItem('casa_lucenzo_editing_timestamp')) return false;
+    const saved = localStorage.getItem(EDIT_BACKUP_KEY);
+    if (!saved) return false;
+    if (currentCart.length === 0) {
+        localStorage.removeItem(EDIT_BACKUP_KEY);
+        return false;
+    }
+    try {
+        const state = JSON.parse(saved);
+        if (!state['casa_lucenzo_editing_timestamp'] || !state['casa_lucenzo_editing_sales']) return false;
+        EDIT_STATE_KEYS.forEach(k => { if (typeof state[k] === 'string') sessionStorage.setItem(k, state[k]); });
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Si una corrección se envió y no se supo la respuesta, pregunta al servidor
+ * qué filas tiene la cuenta. Si llegó a guardarse, esas filas pasan a ser "la
+ * cuenta original" de esta modificación, y así guardar otra vez, cancelar o
+ * vaciar parten de lo que de verdad hay en el servidor.
+ * @returns {Promise<'none'|'saved'|'not_saved'|'unknown'>}
+ */
+async function settleEditAttempt() {
+    const attemptStr = sessionStorage.getItem(EDIT_ATTEMPT_KEY);
+    const ts = sessionStorage.getItem('casa_lucenzo_editing_timestamp');
+    if (!attemptStr || !ts) return 'none';
+    const live = await withTimeout(window.SupabaseManager.fetchLiveSaleUuids(ts), 6000);
+    if (!live) return 'unknown';
+    let attempt;
+    try { attempt = JSON.parse(attemptStr) || []; } catch { attempt = []; }
+    const saved = attempt.length > 0 && attempt.length === live.length && attempt.every(s => live.includes(s.uuid));
+    if (saved) {
+        sessionStorage.setItem('casa_lucenzo_editing_sales', attemptStr);
+        // Fuera las filas viejas, que el servidor ya anuló.
+        salesLog = salesLog.filter(s => !sameSaleTimestamp(s.timestamp, ts));
+        sessionStorage.removeItem(EDIT_ATTEMPT_KEY);
+        saveEditBackup();
+    }
+    // Si no, el intento se conserva: con internet lento puede llegar después.
+    return saved ? 'saved' : 'not_saved';
+}
+
+/** Deja la caja vacía para abrir otra cuenta, devolviendo lo que tenía. */
+function discardCartForAnotherAccount() {
+    if (restoreEditedAccount()) return;
     if (currentCart.length > 0) {
         currentCart.forEach(cartItem => {
             const product = products.find(p => p.id === cartItem.productId);
@@ -218,6 +300,19 @@ function startExtraInvoiceAccount(clientLabel) {
         window.StorageManager.saveProducts(products);
     }
     currentCart = [];
+}
+
+/**
+ * Cuenta nueva para lo que el cliente pide después de facturar: deja el
+ * carrito vacío con el nombre del cliente ya puesto, y al cobrarla vuelve a
+ * Clientes, donde se le emite su propia factura.
+ */
+function startExtraInvoiceAccount(clientLabel) {
+    if (blockedWhileSavingEdit()) return;
+    if (currentCart.length > 0 && !confirm("Ya tienes productos en la cuenta activa. ¿Deseas vaciarla para empezar la cuenta adicional?")) {
+        return;
+    }
+    discardCartForAnotherAccount();
     localStorage.removeItem('casa_lucenzo_current_cart');
     sessionStorage.removeItem('casa_lucenzo_editing_sales');
     sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
@@ -338,6 +433,13 @@ window.handleAutocorrectSales = handleAutocorrectSales;
  * @param {string} timestamp Sales log entry transaction timestamp
  */
 async function handleEditSale(timestamp) {
+    if (blockedWhileSavingEdit()) return;
+    // Ya está abierta en la caja: volver a ella, sin recargarla ni perder lo marcado.
+    if (isEditingAccount() && sameSaleTimestamp(sessionStorage.getItem('casa_lucenzo_editing_timestamp'), timestamp)) {
+        window.UIManager.switchView('local');
+        window.UIManager.showToast('✏️ Ya estás modificando esta cuenta. Toca Guardar o Cancelar.', 'fa-solid fa-pen-to-square');
+        return;
+    }
     const matchingSales = salesLog.filter(s => sameSaleTimestamp(s.timestamp, timestamp));
     if (matchingSales.length === 0) return;
     if (matchingSales.some(s => s.productId === 'abono')) {
@@ -409,6 +511,10 @@ async function handleEditSale(timestamp) {
         clientName = firstSale.productId === 'abono' ? 'Abono Deuda' : 'Cliente';
     }
 
+    // Lo que había en la caja vuelve a la vitrina; si era otra cuenta en
+    // modificación, esa cuenta queda como estaba.
+    discardCartForAnotherAccount();
+
     // 2. Set active cart in memory and localStorage
     currentCart = cartReconstructed;
     localStorage.setItem('casa_lucenzo_current_cart', JSON.stringify(currentCart));
@@ -420,6 +526,7 @@ async function handleEditSale(timestamp) {
     } else {
         sessionStorage.removeItem('casa_lucenzo_editing_payment_method');
     }
+    saveEditBackup();
 
     // 3. Remove old sales locally to avoid double counting in active cart
     salesLog = salesLog.filter(s => s.timestamp !== timestamp);
@@ -497,6 +604,7 @@ function restoreEditedAccount() {
     sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
     sessionStorage.removeItem('casa_lucenzo_editing_client_name');
     sessionStorage.removeItem('casa_lucenzo_editing_payment_method');
+    clearEditBackup();
 
     const wasPaid = oldSales.some(s => isSaleRowPaid(s));
     if (wasPaid) {
@@ -507,6 +615,8 @@ function restoreEditedAccount() {
 
 /** Botón "Cancelar" de una modificación: la cuenta queda sin cambios. */
 async function handleCancelEditSale() {
+    if (blockedWhileSavingEdit()) return;
+    await settleEditAttempt();
     if (!restoreEditedAccount()) return;
 
     window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);

@@ -507,24 +507,38 @@ function loadPendingSales() {
     }
 }
 
+/** @returns {boolean} true si quedó anotada en este equipo */
 function addPendingSales(sales) {
     const list = (Array.isArray(sales) ? sales : [sales]).filter(s => s && s.uuid);
-    if (list.length === 0) return;
+    if (list.length === 0) return true;
     try {
         const existing = loadPendingSales();
         const byUuid = new Map(existing.map(s => [s.uuid, s]));
         list.forEach(s => byUuid.set(s.uuid, s));
         localStorage.setItem(PENDING_SALES_KEY, JSON.stringify(Array.from(byUuid.values())));
+        return true;
     } catch (e) {
         console.error("Failed to save pending sales", e);
+        return false;
     }
 }
 
-function removePendingSales(uuids) {
+/**
+ * @param {string[]} uuids Ventas que el servidor ya confirmó
+ * @param {Array} [sent] Las filas tal como se enviaron. Si la copia en la cola
+ *   cambió mientras viajaban (se cobró la cuenta), esa venta se queda en la
+ *   cola para que el cobro también llegue al servidor.
+ */
+function removePendingSales(uuids, sent) {
     const set = new Set((uuids || []).filter(Boolean));
     if (set.size === 0) return;
+    const sentByUuid = new Map((sent || []).map(s => [s.uuid, s]));
+    const changed = (s) => {
+        const was = sentByUuid.get(s.uuid);
+        return !!was && (was.name !== s.name || (was.payment_method || '') !== (s.payment_method || ''));
+    };
     try {
-        const kept = loadPendingSales().filter(s => !set.has(s.uuid));
+        const kept = loadPendingSales().filter(s => !set.has(s.uuid) || changed(s));
         if (kept.length === 0) {
             localStorage.removeItem(PENDING_SALES_KEY);
         } else {
@@ -577,11 +591,14 @@ function addPendingMutations(ops) {
     }
 }
 
-function removePendingMutations(ids) {
+/** `sent`: igual que en removePendingSales, no borra lo que cambió en el camino. */
+function removePendingMutations(ids, sent) {
     const set = new Set((ids || []).filter(Boolean));
     if (set.size === 0) return;
+    const sentById = new Map((sent || []).map(op => [op.id, JSON.stringify(op.payload)]));
+    const changed = (op) => sentById.has(op.id) && sentById.get(op.id) !== JSON.stringify(op.payload);
     try {
-        const kept = loadPendingMutations().filter(op => op && !set.has(op.id));
+        const kept = loadPendingMutations().filter(op => op && (!set.has(op.id) || changed(op)));
         if (kept.length === 0) {
             localStorage.removeItem(PENDING_MUTATIONS_KEY);
         } else {

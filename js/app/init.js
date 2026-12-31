@@ -134,6 +134,16 @@ document.addEventListener('DOMContentLoaded', () => {
             currentCart = [];
         }
     }
+    if (!Array.isArray(currentCart)) currentCart = [];
+    // Si se cerró Chrome o se fue la luz a mitad de "Modificar", se retoma la
+    // modificación en vez de tomar el carrito como una venta nueva.
+    if (restoreEditBackup()) {
+        setTimeout(() => window.UIManager.showToast('✏️ Quedó una cuenta a medio modificar. Toca Guardar o Cancelar antes de atender a otro cliente.', 'fa-solid fa-pen-to-square', 9000), 1500);
+    }
+    // Pedir a Chrome que no borre por falta de espacio las ventas sin enviar.
+    if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().catch(() => {});
+    }
 
     // Initialize BCV Exchange Rate
     const bcvPrefs = window.StorageManager.loadBcvPreferences();

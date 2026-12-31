@@ -7,6 +7,48 @@
 // js/app/index.js; tests/script-order.test.js comprueba que coincidan).
 
 /**
+ * ¿Hay una cuenta abierta con "Modificar"? Mientras la haya, lo que se guarde
+ * REEMPLAZA esa cuenta (cl_correct), no crea una nueva.
+ */
+function isEditingAccount() {
+    return !!(sessionStorage.getItem('casa_lucenzo_editing_timestamp') && sessionStorage.getItem('casa_lucenzo_editing_sales'));
+}
+
+/**
+ * 31/12/2026: una cuenta en modificación no puede quedar vacía quitando
+ * productos. Con el carrito vacío desaparecía el aviso "Modificando cuenta"
+ * pero la edición seguía abierta, y la venta del cliente siguiente reemplazaba
+ * la cuenta anterior. Devuelve true (y avisa) si hay que impedir el cambio.
+ * @param {number} linesAfter Líneas que quedarían en el carrito
+ */
+function blocksEmptyingEdit(linesAfter) {
+    if (linesAfter > 0 || currentCart.length === 0 || !isEditingAccount()) return false;
+    window.UIManager.showToast("⚠️ Esta cuenta no puede quedar vacía. Agregue primero el producto nuevo, o toque Cancelar para dejarla como estaba.", "fa-solid fa-triangle-exclamation");
+    window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
+    return true;
+}
+
+/**
+ * 31/12/2026: mientras "Guardar cambios" espera al servidor, lo que se marcara
+ * o quitara se perdía: al confirmar, la caja se vacía. Se pide esperar.
+ */
+let _savingEdit = false;
+function blockedWhileSavingEdit() {
+    if (!_savingEdit) return false;
+    window.UIManager.showToast("⏳ Se están guardando los cambios de la cuenta. Espera un momento y vuelve a marcar.", "fa-solid fa-hourglass-half");
+    return true;
+}
+
+/**
+ * Segundo seguro: si se empieza a marcar con el carrito vacío y quedó una
+ * modificación colgada, se suelta (la cuenta vieja queda como estaba) para que
+ * lo nuevo sea siempre una venta aparte.
+ */
+function releaseStaleEdit() {
+    if (currentCart.length === 0 && isEditingAccount()) restoreEditedAccount();
+}
+
+/**
  * Adds one combo to the active cart: one line per pastel flavor at its fixed
  * price of the day plus the drink at the combo's price, each tagged with the
  * combo so the cart keeps them apart from loose items. Stock is taken from
@@ -15,6 +57,7 @@
  * @param {string[]} flavorIds One pastelito product id per pastel in the combo
  */
 function addComboToCart(comboId, flavorIds) {
+    if (blockedWhileSavingEdit()) return;
     const combo = Combos && Combos.COMBOS.find(c => c.id === comboId);
     if (!combo) return;
     const drink = Combos.findDrink(combo, products);
@@ -28,6 +71,7 @@ function addComboToCart(comboId, flavorIds) {
     }
     const pasteles = flavorIds.map(id => products.find(p => p.id === id)).filter(Boolean);
     if (pasteles.length !== combo.pasteles) return;
+    releaseStaleEdit();
 
     triggerHaptic(15);
     // Inside a combo the pastel takes the weekday promo; loose ones never do.
@@ -104,6 +148,7 @@ function readHabitualClient() {
  * @param {string} productId Pastelito product id
  */
 function addStaffMealToCart(productId) {
+    if (blockedWhileSavingEdit()) return;
     const product = products.find(p => p.id === productId);
     if (!product || !Combos) return;
     const bs = Combos.staffBsPrice(product);
@@ -116,6 +161,7 @@ function addStaffMealToCart(productId) {
         return;
     }
 
+    releaseStaleEdit();
     triggerHaptic(15);
     const key = `${product.id}|personal`;
     const cartItem = currentCart.find(item => cartKeyOf(item) === key);
@@ -151,11 +197,13 @@ window.addStaffMealToCart = addStaffMealToCart;
  * @param {number} usd Monto en dólares; 0 lo quita
  */
 function setCartDelivery(usd) {
+    if (blockedWhileSavingEdit()) return;
     if (!Combos) return;
     const D = Combos.DELIVERY;
     const amount = Math.round((parseFloat(String(usd)) || 0) * 100) / 100;
     const idx = currentCart.findIndex(item => Combos.isDeliverySale(item));
     if (!(amount > 0)) {
+        if (idx !== -1 && blocksEmptyingEdit(currentCart.length - 1)) return;
         if (idx !== -1) currentCart.splice(idx, 1);
     } else if (amount > D.maxUsd) {
         window.UIManager.showToast(`⚠️ El delivery no puede pasar de $${D.maxUsd}.`, "fa-solid fa-triangle-exclamation");
@@ -164,6 +212,7 @@ function setCartDelivery(usd) {
         currentCart[idx].price = amount;
         currentCart[idx].quantity = 1;
     } else {
+        releaseStaleEdit();
         currentCart.push({ productId: D.productId, name: D.name, price: amount, quantity: 1, combo: 'delivery' });
     }
     triggerHaptic(15);
@@ -179,6 +228,7 @@ window.setCartDelivery = setCartDelivery;
  * Aplica o quita un descuento / cortesía con registro formal (migración 076).
  */
 function setCartDiscount({ kind = 'descuento', amountUsd = 0, reason = '', authorizedBy = '' } = {}) {
+    if (blockedWhileSavingEdit()) return;
     if (!Combos) return;
     const D = Combos.DISCOUNT;
     const idx = currentCart.findIndex(item => Combos.isDiscountSale(item));
@@ -191,6 +241,7 @@ function setCartDiscount({ kind = 'descuento', amountUsd = 0, reason = '', autho
     const rawAmount = Math.round((parseFloat(String(amountUsd)) || 0) * 100) / 100;
     const amount = Math.round(Math.min(rawAmount, maxAllowed) * 100) / 100;
     if (!(amount > 0)) {
+        if (idx !== -1 && blocksEmptyingEdit(currentCart.length - 1)) return;
         if (idx !== -1) currentCart.splice(idx, 1);
     } else {
         const cleanKind = kind === 'cortesia' ? 'cortesia' : 'descuento';
@@ -226,6 +277,7 @@ window.setCartDiscount = setCartDiscount;
  * @param {{name: string, unitUsd: number, qty: number, costBs?: number}} extra
  */
 function addCartExtra({ name, unitUsd, qty, costBs = 0 }) {
+    if (blockedWhileSavingEdit()) return false;
     if (!Combos) return false;
     const E = Combos.EXTRA;
     const cleanName = Combos.cleanExtraName(name);
@@ -244,6 +296,7 @@ function addCartExtra({ name, unitUsd, qty, costBs = 0 }) {
         window.UIManager.showToast(`⚠️ La cantidad va de 1 a ${E.maxQty}.`, "fa-solid fa-triangle-exclamation");
         return false;
     }
+    releaseStaleEdit();
     const same = currentCart.find(item => Combos.isExtraSale(item) && item.name === cleanName && Math.abs(item.price - price) < 1e-6 && (item.costBs || 0) === cost);
     if (same) {
         same.quantity = Math.min(E.maxQty, same.quantity + quantity);
@@ -282,6 +335,7 @@ function warnIfOversold(product) {
  * @param {MouseEvent} event Click event to extract coordinates
  */
 function adjustStock(id, amount, event) {
+    if (blockedWhileSavingEdit()) return;
     const product = products.find(p => p.id === id);
     if (!product) return;
     if (amount === -1 && blockedWithoutBsPrice(product)) return;
@@ -298,6 +352,7 @@ function adjustStock(id, amount, event) {
         triggerHaptic(15);
 
         // Add to active cart
+        releaseStaleEdit();
         const cartItem = currentCart.find(item => item.productId === id && !item.combo);
         if (cartItem) {
             cartItem.quantity++;
@@ -358,6 +413,7 @@ function adjustStock(id, amount, event) {
  * @param {number} newQty Target quantity to purchase (from manual input)
  */
 function handleCartQtyChange(id, newQty) {
+    if (blockedWhileSavingEdit()) return;
     const product = products.find(p => p.id === id);
     if (!product) return;
 
@@ -371,6 +427,8 @@ function handleCartQtyChange(id, newQty) {
     const diff = newQty - q_old;
     if (diff === 0) return; // No change
     if (diff > 0 && blockedWithoutBsPrice(product)) return;
+    if (newQty === 0 && blocksEmptyingEdit(currentCart.length - 1)) return;
+    if (diff > 0) releaseStaleEdit();
 
     triggerHaptic(15);
 
@@ -420,6 +478,7 @@ function handleCartQtyChange(id, newQty) {
  * Increment cart item quantity (taking from vitrina stock)
  */
 function handleAddToCart(productId) {
+    if (blockedWhileSavingEdit()) return;
     // The quick-access bar hands over the product itself.
     if (productId && typeof productId === 'object') productId = productId.id;
     // Producto extra: "+" suma uno a esa línea (no hay vitrina que descontar).
@@ -437,6 +496,7 @@ function handleAddToCart(productId) {
     const product = products.find(p => p.id === productId);
     if (!product) return;
     if (blockedWithoutBsPrice(product)) return;
+    releaseStaleEdit();
 
     triggerHaptic(15);
 
@@ -469,8 +529,10 @@ function handleAddToCart(productId) {
  * Decrement cart item quantity (returning to vitrina stock)
  */
 function handleRemoveFromCart(cartKey) {
+    if (blockedWhileSavingEdit()) return;
     const cartItemIndex = currentCart.findIndex(item => cartKeyOf(item) === cartKey);
     if (cartItemIndex === -1) return;
+    if (currentCart[cartItemIndex].quantity <= 1 && blocksEmptyingEdit(currentCart.length - 1)) return;
 
     triggerHaptic(15);
 
@@ -499,9 +561,14 @@ function handleRemoveFromCart(cartKey) {
  */
 async function handleClearCart() {
     if (currentCart.length === 0) return;
+    if (blockedWhileSavingEdit()) return;
 
     triggerHaptic(20);
-    if (confirm("¿Estás seguro de que quieres vaciar la cuenta del cliente? Todos los productos se devolverán a la vitrina.")) {
+    // En "Modificar", vaciar ANULA una cuenta ya registrada: que se lea claro.
+    const question = isEditingAccount()
+        ? `⚠️ Vas a ANULAR la cuenta ya registrada de "${sessionStorage.getItem('casa_lucenzo_editing_client_name') || 'Cliente'}"${sessionStorage.getItem('casa_lucenzo_editing_payment_method') ? ', que ya está COBRADA' : ''}. Dejará de contar en las ventas.\n\nSi solo quieres salir sin cambiarla, toca "Cancelar" aquí y luego el botón Cancelar de la cuenta.\n\n¿Anular la cuenta?`
+        : "¿Estás seguro de que quieres vaciar la cuenta del cliente? Todos los productos se devolverán a la vitrina.";
+    if (confirm(question)) {
         currentCart.forEach(cartItem => {
             const product = products.find(p => p.id === cartItem.productId);
             if (product) {
@@ -518,6 +585,7 @@ async function handleClearCart() {
         const editingSalesStr = sessionStorage.getItem('casa_lucenzo_editing_sales');
         const editingTimestampForClear = sessionStorage.getItem('casa_lucenzo_editing_timestamp');
         if (editingSalesStr && editingTimestampForClear) {
+            await settleEditAttempt();
             if (window.SupabaseManager.isConfigured()) {
                 const voided = await window.SupabaseManager.voidSalesByTimestamp(editingTimestampForClear, "Cuenta vaciada durante edición");
                 if (!voided) {
@@ -527,6 +595,7 @@ async function handleClearCart() {
             sessionStorage.removeItem('casa_lucenzo_editing_sales');
             sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
             sessionStorage.removeItem('casa_lucenzo_editing_payment_method');
+            clearEditBackup();
         }
         sessionStorage.removeItem('casa_lucenzo_editing_client_name');
         sessionStorage.removeItem(HABITUAL_CLIENT_KEY);
@@ -571,6 +640,7 @@ async function handleEditClientNameInCart() {
     const rawRif = (clientData.rif || '').trim();
     const updatedLabel = rawRif ? `${rawName} - ${rawRif}` : rawName;
     sessionStorage.setItem('casa_lucenzo_editing_client_name', updatedLabel);
+    saveEditBackup();
     window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
 }
 if (typeof window !== 'undefined') window.handleEditClientNameInCart = handleEditClientNameInCart;
@@ -654,17 +724,34 @@ async function handleCheckoutCart(opts) {
 
     if (correcting) {
         if (window.SupabaseManager.isConfigured()) {
-            const old = JSON.parse(editingSalesStr);
-            const { remaining } = await window.SupabaseManager.flushPendingSales();
-            if (remaining || !(await window.SupabaseManager.corregirCuenta(editingTimestamp, old, newSales))) {
-                window.UIManager.showToast('Corrección sin confirmar. Actualiza la cuenta antes de reintentar.', 'fa-solid fa-triangle-exclamation');
-                return;
+            _savingEdit = true;
+            try {
+                const flushed = await withTimeout(window.SupabaseManager.flushPendingSales(), 12000);
+                const remaining = flushed ? flushed.remaining : 1;
+                await settleEditAttempt();
+                const old = JSON.parse(sessionStorage.getItem('casa_lucenzo_editing_sales') || editingSalesStr);
+                let saved = false;
+                if (!remaining) {
+                    // Se anota ANTES de enviar: si se pierde la respuesta, así se
+                    // puede averiguar si el servidor llegó a guardarla.
+                    sessionStorage.setItem(EDIT_ATTEMPT_KEY, JSON.stringify(newSales));
+                    saveEditBackup();
+                    saved = !!(await withTimeout(window.SupabaseManager.corregirCuenta(editingTimestamp, old, newSales), 15000))
+                        || (await settleEditAttempt()) === 'saved';
+                }
+                if (!saved) {
+                    window.UIManager.showToast('Todavía no se pudo confirmar el cambio. La cuenta sigue abierta aquí: vuelve a tocar Guardar cuando haya internet.', 'fa-solid fa-triangle-exclamation', 9000);
+                    return;
+                }
+            } finally {
+                _savingEdit = false;
             }
         }
         salesLog = salesLog.filter(s => s.timestamp !== editingTimestamp);
         sessionStorage.removeItem('casa_lucenzo_editing_sales');
         sessionStorage.removeItem('casa_lucenzo_editing_timestamp');
         sessionStorage.removeItem('casa_lucenzo_editing_payment_method');
+        clearEditBackup();
     }
     sessionStorage.removeItem('casa_lucenzo_editing_client_name');
     sessionStorage.removeItem(HABITUAL_CLIENT_KEY);

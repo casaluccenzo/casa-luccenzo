@@ -6,19 +6,24 @@ const path = require('path');
 const vm = require('vm');
 
 const store = {};
+let storageFull = false;
 const localStorage = {
     getItem: k => (k in store ? store[k] : null),
-    setItem: (k, v) => { store[k] = String(v); },
+    setItem: (k, v) => {
+        if (storageFull) throw new Error('QuotaExceededError');
+        store[k] = String(v);
+    },
     removeItem: k => { delete store[k]; },
     key: i => Object.keys(store)[i],
     get length() { return Object.keys(store).length; }
 };
 
 // Servidor falso: guarda filas por uuid; `down` simula internet caído.
-const server = { rows: new Map(), down: false };
+const server = { rows: new Map(), down: false, gate: null };
 const fakeClient = {
     from: () => ({
         insert: async (payload) => {
+            if (server.gate) await server.gate;
             if (server.down) return { error: { message: 'Failed to fetch' } };
             const list = Array.isArray(payload) ? payload : [payload];
             if (list.some(r => server.rows.has(r.uuid))) {
@@ -26,7 +31,13 @@ const fakeClient = {
             }
             list.forEach(r => server.rows.set(r.uuid, r));
             return { error: null };
-        }
+        },
+        update: (patch) => ({
+            eq: async (_col, uuid) => {
+                if (server.rows.has(uuid)) server.rows.set(uuid, { ...server.rows.get(uuid), ...patch });
+                return { error: null };
+            }
+        })
     })
 };
 
@@ -92,6 +103,38 @@ const sale = (uuid) => ({ uuid, productId: 'mechada', name: 'Carne Mechada', pri
     ST.addQuarantinedSales([sale('a1'), sale('z9')], 'prueba');
     assert.strictEqual(ST.removeQuarantinedSalesByUuid(['a1', 'b1']), 1);
     same(ST.loadQuarantinedSales().map(q => q.sale.uuid), ['z9']);
+
+    // 8. Se cobra la cuenta mientras su reenvío va en camino: el cobro llega.
+    const hold = () => { let open = () => {}; server.gate = new Promise(r => { open = () => { server.gate = null; r(); }; }); return open; };
+    server.down = true;
+    await SM.insertSales([sale('d1')]);
+    server.down = false;
+    let open = hold();
+    const sending = SM.flushPendingSales();
+    await SM.upsertSales([{ ...sale('d1'), name: 'Carne Mechada [Ana] (Pagado - Punto)', payment_method: 'Punto' }]);
+    open();
+    await sending;
+    await SM.flushPendingSales();
+    assert.strictEqual(server.rows.get('d1').payment_method, 'Punto', 'el cobro no se pierde');
+    assert.strictEqual(ST.loadPendingSales().length, 0);
+
+    // 9. Se deshace la cuenta mientras se está enviando: queda anulada.
+    open = hold();
+    const inserting = SM.insertSales([sale('e1')]);
+    ST.addDeletedSalesUuids(['e1']);
+    await SM.voidSale('e1', 'Cuenta deshecha por el usuario');
+    open();
+    await inserting;
+    assert.ok(server.rows.get('e1').voided_at, 'la venta deshecha no cuenta en el servidor');
+
+    // 10. Sin internet y sin espacio: no decir que quedó guardada.
+    server.down = true;
+    storageFull = true;
+    toasts.length = 0;
+    await SM.insertSales([sale('f1')]);
+    storageFull = false;
+    server.down = false;
+    assert.ok(toasts.some(t => /NO se pudo guardar/.test(t)) && !toasts.some(t => /quedó guardada/.test(t)));
 
     console.log('pending-sales.test.js: OK');
 })().catch(e => { console.error(e); process.exit(1); });

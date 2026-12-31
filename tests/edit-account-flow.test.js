@@ -29,7 +29,9 @@ function load({ sales, cart = [], products = [] }) {
         Combos: null,
         triggerHaptic: () => {}, logActivity: () => {},
         renderAllViews: () => {}, readHabitualClient: () => null,
-        recordStockMovement: () => {},
+        recordStockMovement: () => {}, warnIfOversold: () => {},
+        cartKeyOf: i => i.combo ? `${i.productId}|${i.combo}` : i.productId,
+        blockedWithoutBsPrice: () => false, saleUsdPrice: p => p.price, ingredients: [], preferences: {},
         handleAddToCart: () => {}, handleRemoveFromCart: () => {}, handleClearCart: () => {},
         handleUndoSale: () => {}, adjustStock: () => {},
         rememberPendingSaleWrite: () => {},
@@ -132,7 +134,154 @@ const openSales = [
         assert.strictEqual(sandbox.currentCart.length, 0);
     }
 
-    // 5. La interfaz muestra GUARDAR CAMBIOS al modificar.
+    // 5. (31/12/2026) Quitar todo de una cuenta en modificación no la deja
+    // "colgada": el último producto no se puede quitar y la cuenta sigue ahí.
+    const newProducts = () => [
+        { id: 'p1', name: 'Pollo', stock: 5, max: 20, min: 0, price: 2, category: 'pastelitos' },
+        { id: 'p2', name: 'Mechada', stock: 5, max: 20, min: 0, price: 2, category: 'pastelitos' }
+    ];
+    {
+        const { sandbox, calls } = load({ sales: paidSales, products: newProducts() });
+        await sandbox.handleEditSale(TS);
+        sandbox.handleRemoveFromCart('p1');
+        sandbox.handleRemoveFromCart('p1');
+        assert.strictEqual(sandbox.currentCart.length, 1, 'El último producto no se quita');
+        assert.strictEqual(sandbox.currentCart[0].quantity, 1);
+        assert.strictEqual(sandbox.products[0].stock, 6, 'Solo vuelve al stock el que sí se quitó');
+        assert.ok(calls.toasts.some(t => /no puede quedar vacía/.test(t)));
+        sandbox.handleCartQtyChange('p1', 0);
+        assert.strictEqual(sandbox.currentCart.length, 1, 'Tampoco escribiendo cantidad 0');
+        // Cambiar de sabor sí se puede: primero el nuevo, luego se quita el viejo.
+        sandbox.handleAddToCart('p2');
+        sandbox.handleRemoveFromCart('p1');
+        assert.strictEqual(sandbox.currentCart.map(i => i.productId).join(), 'p2');
+        await sandbox.handleCancelEditSale();
+        assert.strictEqual(sandbox.products.map(p => p.stock).join(), '5,5', 'Cancelar deja el stock como estaba');
+    }
+
+    // 6. Modificación colgada con el carrito vacío (p. ej. de una versión
+    // anterior): la venta siguiente es una cuenta NUEVA y la vieja queda igual.
+    // Se prueba por cada camino que marca productos.
+    for (const add of [
+        sb => sb.handleAddToCart('p2'),
+        sb => sb.adjustStock('p2', -1),
+        sb => sb.handleCartQtyChange('p2', 1)
+    ]) {
+        const { sandbox, calls } = load({ sales: paidSales, products: newProducts() });
+        let inserted = [];
+        sandbox.SupabaseManager.insertSales = async rows => { inserted = rows; return true; };
+        await sandbox.handleEditSale(TS);
+        sandbox.currentCart.length = 0;
+        add(sandbox);
+        assert.strictEqual(sandbox.sessionStorage.getItem('casa_lucenzo_editing_timestamp'), null);
+        await sandbox.handleCheckoutCart();
+        assert.strictEqual(calls.corregir.length, 0, 'No debe reemplazar la cuenta anterior');
+        assert.strictEqual(calls.prompt, 1, 'Pide los datos del cliente nuevo');
+        assert.strictEqual(inserted.length, 1);
+        assert.notStrictEqual(inserted[0].timestamp, TS);
+        assert.strictEqual(sandbox.salesLog.filter(s => s.timestamp === TS).length, 2, 'La cuenta anterior sigue completa');
+        assert.ok(/\[X\]$/.test(inserted[0].name), inserted[0].name);
+    }
+
+    // 7. Una venta normal (sin modificar) sí se puede vaciar.
+    {
+        const { sandbox } = load({ sales: [], products: newProducts() });
+        sandbox.handleAddToCart('p1');
+        sandbox.handleRemoveFromCart('p1');
+        assert.strictEqual(sandbox.currentCart.length, 0);
+    }
+
+    // 9. Se cierra Chrome a mitad de "Modificar": al volver se retoma la
+    // modificación y guardar corrige la cuenta, no crea una segunda.
+    {
+        const a = load({ sales: paidSales, products: newProducts() });
+        await a.sandbox.handleEditSale(TS);
+        const b = load({ sales: paidSales, products: newProducts(), cart: JSON.parse(a.sandbox.localStorage.getItem('casa_lucenzo_current_cart')) });
+        b.sandbox.localStorage = a.sandbox.localStorage; // sessionStorage nueva
+        assert.strictEqual(b.sandbox.restoreEditBackup(), true);
+        await b.sandbox.handleCheckoutCart({ saveEdit: true });
+        assert.strictEqual(b.calls.corregir.length, 1);
+        assert.strictEqual(new Set(b.sandbox.salesLog.map(s => s.timestamp)).size, 1, 'Una sola cuenta');
+        assert.strictEqual(b.sandbox.salesLog.length, 2);
+        assert.strictEqual(b.sandbox.localStorage.getItem('casa_lucenzo_editing_backup'), null);
+    }
+
+    // 10. Marcar mientras se guarda: se pide esperar, no se pierde en silencio.
+    {
+        const { sandbox, calls } = load({ sales: paidSales, products: newProducts() });
+        await sandbox.handleEditSale(TS);
+        let finish = () => {};
+        sandbox.SupabaseManager.corregirCuenta = () => new Promise(r => { finish = () => r(true); });
+        const saving = sandbox.handleCheckoutCart({ saveEdit: true });
+        await new Promise(r => setTimeout(r, 5));
+        sandbox.adjustStock('p2', -1);
+        assert.strictEqual(sandbox.products[1].stock, 5, 'No descuenta stock de algo que se perdería');
+        assert.ok(calls.toasts.some(t => /Se están guardando/.test(t)));
+        finish();
+        await saving;
+        sandbox.adjustStock('p2', -1);
+        assert.strictEqual(sandbox.currentCart.length, 1, 'Después de guardar se puede marcar');
+    }
+
+    // 11. El servidor guardó la corrección pero se perdió la respuesta.
+    {
+        const { sandbox, calls } = load({ sales: paidSales, products: newProducts() });
+        await sandbox.handleEditSale(TS);
+        let live = ['a', 'b'];
+        sandbox.SupabaseManager.corregirCuenta = async (ts, old, rows) => { calls.corregir.push(old); live = rows.map(r => r.uuid); return null; };
+        sandbox.SupabaseManager.fetchLiveSaleUuids = async () => live;
+        await sandbox.handleCheckoutCart({ saveEdit: true });
+        assert.strictEqual(sandbox.currentCart.length, 0, 'Se da por guardada');
+        assert.strictEqual(sandbox.salesLog.map(s => s.uuid).join(), live.join());
+
+        // Y si tampoco hay internet para preguntar, Cancelar más tarde deja la
+        // versión que sí está en el servidor.
+        const c = load({ sales: paidSales, products: newProducts() });
+        await c.sandbox.handleEditSale(TS);
+        c.sandbox.handleAddToCart('p2');
+        let server = null;
+        let rowsSaved = [];
+        c.sandbox.SupabaseManager.corregirCuenta = async (ts, old, rows) => { rowsSaved = rows.map(r => r.uuid); return null; };
+        c.sandbox.SupabaseManager.fetchLiveSaleUuids = async () => server;
+        await c.sandbox.handleCheckoutCart({ saveEdit: true });
+        assert.strictEqual(c.sandbox.currentCart.length, 2, 'Sigue abierta');
+        server = rowsSaved;
+        await c.sandbox.handleCancelEditSale();
+        assert.strictEqual(c.sandbox.salesLog.map(s => s.uuid).join(), rowsSaved.join());
+        assert.strictEqual(c.sandbox.products[1].stock, 4, 'El stock queda como la cuenta guardada');
+    }
+
+    // 12. Vaciar en "Modificar" avisa que anula una cuenta ya cobrada.
+    {
+        const { sandbox, calls } = load({ sales: paidSales, products: newProducts() });
+        await sandbox.handleEditSale(TS);
+        let asked = '';
+        sandbox.confirm = m => { asked = m; return false; };
+        await sandbox.handleClearCart();
+        assert.ok(/ANULAR/.test(asked) && /COBRADA/.test(asked), asked);
+        assert.strictEqual(calls.void, 0);
+        assert.strictEqual(sandbox.currentCart.length, 1);
+    }
+
+    // 13. Abrir otra cuenta con productos en la caja los devuelve al stock, y
+    // si era otra modificación, esa cuenta queda como estaba.
+    {
+        const { sandbox } = load({ sales: paidSales, products: newProducts() });
+        sandbox.handleAddToCart('p2');
+        await sandbox.handleEditSale(TS);
+        assert.strictEqual(sandbox.products.map(p => p.stock).join(), '5,5');
+        assert.strictEqual(sandbox.currentCart.map(i => i.productId).join(), 'p1');
+
+        const other = { uuid: 'z', productId: 'p2', name: 'Mechada [Luis]', price: 2, timestamp: '2026-12-24T13:00:00.000Z' };
+        const e = load({ sales: [...paidSales, other], products: newProducts() });
+        await e.sandbox.handleEditSale(TS);
+        await e.sandbox.handleEditSale(other.timestamp);
+        assert.strictEqual(e.sandbox.salesLog.map(s => s.uuid).join(), 'a,b');
+        assert.strictEqual(e.sandbox.sessionStorage.getItem('casa_lucenzo_editing_client_name'), 'Luis');
+        assert.strictEqual(e.sandbox.products.map(p => p.stock).join(), '5,5');
+    }
+
+    // 8. La interfaz muestra GUARDAR CAMBIOS al modificar.
     const ui = fs.readFileSync(path.join(root, 'js/ui/carrito.js'), 'utf8');
     assert.ok(ui.includes('GUARDAR CAMBIOS') && ui.includes('handleCancelEditSale'));
 

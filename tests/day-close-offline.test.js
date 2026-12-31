@@ -74,6 +74,20 @@ function makeContext(upsertResult) {
         assert.strictEqual(calls.dayCloses, 0);
         assert.strictEqual(calls.clearSales, 0);
     }
+    // Con cuentas sin cobrar: avisa cuáles son, y si dice que no, no cierra.
+    {
+        const { ctx, calls } = makeContext(true);
+        vm.runInContext(`salesLog.push({ name: 'Pollo [Luis]', price: 2, bcvRate: 700, timestamp: '2026-12-16T15:50:21.962Z' });
+            function isSaleRowPaid(s) { return /\\(Pagado/.test(s.name); }`, ctx);
+        const asked = [];
+        ctx.confirm = (m) => { asked.push(m); return !/SIN COBRAR/.test(m); };
+        assert.strictEqual(await vm.runInContext('closeDayAndResetLogs()', ctx), false);
+        assert.ok(asked.some(m => /1 cuenta\(s\) SIN COBRAR/.test(m) && /Luis \(Bs 1/.test(m)), asked.join('|'));
+        assert.strictEqual(calls.dayCloses, 0);
+        assert.strictEqual(calls.clearSales, 0);
+        ctx.confirm = () => true;
+        assert.strictEqual(await vm.runInContext('closeDayAndResetLogs()', ctx), true, 'Gustavo puede cerrar igual');
+    }
     // Con conexión: cierra como siempre.
     {
         const { ctx, calls } = makeContext(true);

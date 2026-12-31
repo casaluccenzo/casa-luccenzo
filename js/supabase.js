@@ -618,26 +618,49 @@ function notifyPendingSalesChanged() {
 // sale de la cola solo cuando el servidor la confirma. Si falla (sin
 // internet, sesión caída), queda en la cola y flushPendingSales() la sube
 // después. Devuelve true si quedó guardada en el servidor.
+/**
+ * "Deshacer" mientras la venta todavía viajaba: la anulación no encontraba
+ * nada que anular y la venta quedaba contando en el servidor. Al confirmarse,
+ * si este equipo ya la había deshecho, se anula.
+ */
+async function voidConfirmedIfUndone(uuids) {
+    if (!uuids.length || !window.StorageManager || !window.StorageManager.loadDeletedSalesUuids) return;
+    const undone = new Set(window.StorageManager.loadDeletedSalesUuids() || []);
+    for (const uuid of uuids.filter(u => undone.has(u))) {
+        await voidSale(uuid, 'Cuenta deshecha por el usuario');
+    }
+}
+
 async function insertSales(sales) {
     const list = (Array.isArray(sales) ? sales : [sales]).filter(s => s && s.uuid);
     if (list.length === 0) return true;
     if (!client) return false;
+    let queued = false;
     if (window.StorageManager && window.StorageManager.addPendingSales) {
-        window.StorageManager.addPendingSales(list);
+        queued = window.StorageManager.addPendingSales(list) !== false;
     }
     try {
         const confirmed = await writeSalesToServer(list);
         markSalesConfirmed(confirmed);
         if (window.StorageManager && window.StorageManager.removePendingSales) {
-            window.StorageManager.removePendingSales(confirmed);
+            window.StorageManager.removePendingSales(confirmed, list);
         }
+        await voidConfirmedIfUndone(confirmed);
         notifyPendingSalesChanged();
+        // Se cobró mientras se enviaba: subir también el cobro.
+        const sentUuids = new Set(confirmed);
+        if (window.StorageManager && window.StorageManager.loadPendingSales
+            && window.StorageManager.loadPendingSales().some(s => sentUuids.has(s.uuid))) {
+            void flushPendingSales();
+        }
         return confirmed.length === list.length;
     } catch (e) {
         console.error("Supabase insertSales failed -- queued for retry:", e);
         notifyPendingSalesChanged();
         if (window.UIManager && window.UIManager.showToast) {
-            window.UIManager.showToast("⚠️ Sin conexión con el servidor: la venta quedó guardada en este equipo y se enviará sola al volver internet.", "fa-solid fa-triangle-exclamation");
+            window.UIManager.showToast(queued
+                ? "⚠️ Sin conexión con el servidor: la venta quedó guardada en este equipo y se enviará sola al volver internet."
+                : "🛑 Esta venta NO se pudo guardar: no hay conexión y este equipo no tiene espacio. Anótala en papel antes de seguir.", "fa-solid fa-triangle-exclamation", queued ? undefined : 20000);
         }
         return false;
     }
@@ -674,7 +697,8 @@ async function flushPendingSales() {
             console.warn(`No se pudieron enviar ${toSend.length} venta(s) pendientes; se reintentará.`, e);
         }
         markSalesConfirmed(confirmed);
-        window.StorageManager.removePendingSales(confirmed);
+        window.StorageManager.removePendingSales(confirmed, toSend);
+        await voidConfirmedIfUndone(confirmed);
         notifyPendingSalesChanged();
         const remaining = toSend.length - confirmed.length;
         if (confirmed.length > 0) {
@@ -744,7 +768,7 @@ async function flushPendingMutations() {
         }
 
         if (doneIds.length > 0) {
-            window.StorageManager.removePendingMutations(doneIds);
+            window.StorageManager.removePendingMutations(doneIds, ops);
         }
         return { sent: doneIds.length, remaining: ops.length - doneIds.length };
     })();
@@ -1020,6 +1044,19 @@ async function updatePedidoStatus(id, status) {
             .eq('id', id).eq('status', 'pendiente').select('id').single();
         return !error && data?.id === id;
     } catch { return false; }
+}
+
+/** uuids vigentes de una cuenta en el servidor; null si no se pudo saber. */
+async function fetchLiveSaleUuids(timestamp) {
+    if (!client || !timestamp) return null;
+    try {
+        const { data, error } = await client.from('sales').select('uuid').eq('timestamp', timestamp).is('voided_at', null);
+        if (error) throw error;
+        return Array.isArray(data) ? data.map(r => r.uuid) : null;
+    } catch (e) {
+        console.error('fetchLiveSaleUuids', e && e.message);
+        return null;
+    }
 }
 
 async function operacionCaja(nombre, args) {
@@ -2501,6 +2538,7 @@ window.SupabaseManager = {
         if (cut) supabaseLastCloseTime = cut;
         return cut;
     },
+    fetchLiveSaleUuids,
     corregirCuenta: (stamp, old, rows) => operacionCaja('cl_correct', {
         p_stamp: stamp, p_old: old.map(s => s.uuid), p_rows: rows.map(salePayload)
     }),

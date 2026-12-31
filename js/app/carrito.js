@@ -7,6 +7,37 @@
 // js/app/index.js; tests/script-order.test.js comprueba que coincidan).
 
 /**
+ * ¿Hay una cuenta abierta con "Modificar"? Mientras la haya, lo que se guarde
+ * REEMPLAZA esa cuenta (cl_correct), no crea una nueva.
+ */
+function isEditingAccount() {
+    return !!(sessionStorage.getItem('casa_lucenzo_editing_timestamp') && sessionStorage.getItem('casa_lucenzo_editing_sales'));
+}
+
+/**
+ * 31/12/2026: una cuenta en modificación no puede quedar vacía quitando
+ * productos. Con el carrito vacío desaparecía el aviso "Modificando cuenta"
+ * pero la edición seguía abierta, y la venta del cliente siguiente reemplazaba
+ * la cuenta anterior. Devuelve true (y avisa) si hay que impedir el cambio.
+ * @param {number} linesAfter Líneas que quedarían en el carrito
+ */
+function blocksEmptyingEdit(linesAfter) {
+    if (linesAfter > 0 || currentCart.length === 0 || !isEditingAccount()) return false;
+    window.UIManager.showToast("⚠️ Esta cuenta no puede quedar vacía. Agregue primero el producto nuevo, o toque Cancelar para dejarla como estaba.", "fa-solid fa-triangle-exclamation");
+    window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
+    return true;
+}
+
+/**
+ * Segundo seguro: si se empieza a marcar con el carrito vacío y quedó una
+ * modificación colgada, se suelta (la cuenta vieja queda como estaba) para que
+ * lo nuevo sea siempre una venta aparte.
+ */
+function releaseStaleEdit() {
+    if (currentCart.length === 0 && isEditingAccount()) restoreEditedAccount();
+}
+
+/**
  * Adds one combo to the active cart: one line per pastel flavor at its fixed
  * price of the day plus the drink at the combo's price, each tagged with the
  * combo so the cart keeps them apart from loose items. Stock is taken from
@@ -28,6 +59,7 @@ function addComboToCart(comboId, flavorIds) {
     }
     const pasteles = flavorIds.map(id => products.find(p => p.id === id)).filter(Boolean);
     if (pasteles.length !== combo.pasteles) return;
+    releaseStaleEdit();
 
     triggerHaptic(15);
     // Inside a combo the pastel takes the weekday promo; loose ones never do.
@@ -116,6 +148,7 @@ function addStaffMealToCart(productId) {
         return;
     }
 
+    releaseStaleEdit();
     triggerHaptic(15);
     const key = `${product.id}|personal`;
     const cartItem = currentCart.find(item => cartKeyOf(item) === key);
@@ -156,6 +189,7 @@ function setCartDelivery(usd) {
     const amount = Math.round((parseFloat(String(usd)) || 0) * 100) / 100;
     const idx = currentCart.findIndex(item => Combos.isDeliverySale(item));
     if (!(amount > 0)) {
+        if (idx !== -1 && blocksEmptyingEdit(currentCart.length - 1)) return;
         if (idx !== -1) currentCart.splice(idx, 1);
     } else if (amount > D.maxUsd) {
         window.UIManager.showToast(`⚠️ El delivery no puede pasar de $${D.maxUsd}.`, "fa-solid fa-triangle-exclamation");
@@ -164,6 +198,7 @@ function setCartDelivery(usd) {
         currentCart[idx].price = amount;
         currentCart[idx].quantity = 1;
     } else {
+        releaseStaleEdit();
         currentCart.push({ productId: D.productId, name: D.name, price: amount, quantity: 1, combo: 'delivery' });
     }
     triggerHaptic(15);
@@ -191,6 +226,7 @@ function setCartDiscount({ kind = 'descuento', amountUsd = 0, reason = '', autho
     const rawAmount = Math.round((parseFloat(String(amountUsd)) || 0) * 100) / 100;
     const amount = Math.round(Math.min(rawAmount, maxAllowed) * 100) / 100;
     if (!(amount > 0)) {
+        if (idx !== -1 && blocksEmptyingEdit(currentCart.length - 1)) return;
         if (idx !== -1) currentCart.splice(idx, 1);
     } else {
         const cleanKind = kind === 'cortesia' ? 'cortesia' : 'descuento';
@@ -244,6 +280,7 @@ function addCartExtra({ name, unitUsd, qty, costBs = 0 }) {
         window.UIManager.showToast(`⚠️ La cantidad va de 1 a ${E.maxQty}.`, "fa-solid fa-triangle-exclamation");
         return false;
     }
+    releaseStaleEdit();
     const same = currentCart.find(item => Combos.isExtraSale(item) && item.name === cleanName && Math.abs(item.price - price) < 1e-6 && (item.costBs || 0) === cost);
     if (same) {
         same.quantity = Math.min(E.maxQty, same.quantity + quantity);
@@ -298,6 +335,7 @@ function adjustStock(id, amount, event) {
         triggerHaptic(15);
 
         // Add to active cart
+        releaseStaleEdit();
         const cartItem = currentCart.find(item => item.productId === id && !item.combo);
         if (cartItem) {
             cartItem.quantity++;
@@ -371,6 +409,8 @@ function handleCartQtyChange(id, newQty) {
     const diff = newQty - q_old;
     if (diff === 0) return; // No change
     if (diff > 0 && blockedWithoutBsPrice(product)) return;
+    if (newQty === 0 && blocksEmptyingEdit(currentCart.length - 1)) return;
+    if (diff > 0) releaseStaleEdit();
 
     triggerHaptic(15);
 
@@ -437,6 +477,7 @@ function handleAddToCart(productId) {
     const product = products.find(p => p.id === productId);
     if (!product) return;
     if (blockedWithoutBsPrice(product)) return;
+    releaseStaleEdit();
 
     triggerHaptic(15);
 
@@ -471,6 +512,7 @@ function handleAddToCart(productId) {
 function handleRemoveFromCart(cartKey) {
     const cartItemIndex = currentCart.findIndex(item => cartKeyOf(item) === cartKey);
     if (cartItemIndex === -1) return;
+    if (currentCart[cartItemIndex].quantity <= 1 && blocksEmptyingEdit(currentCart.length - 1)) return;
 
     triggerHaptic(15);
 

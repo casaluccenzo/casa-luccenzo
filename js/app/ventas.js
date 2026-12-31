@@ -445,14 +445,15 @@ async function handleEditSale(timestamp) {
 }
 
 /**
- * Cancela la modificación en curso: restaura la cuenta original en salesLog,
- * revierte solo el delta de stock respecto al carrito editado y limpia las
- * claves de edición sin anular ni modificar registros en el servidor.
+ * Suelta la cuenta que se está modificando y la deja como estaba: vuelve a
+ * salesLog, se revierte solo el delta de stock respecto al carrito editado y
+ * se limpian las claves de edición, sin tocar registros en el servidor.
+ * Vacía el carrito. Devuelve false si no había ninguna modificación abierta.
  */
-async function handleCancelEditSale() {
+function restoreEditedAccount() {
     const editingTimestamp = sessionStorage.getItem('casa_lucenzo_editing_timestamp');
     const editingSalesStr = sessionStorage.getItem('casa_lucenzo_editing_sales');
-    if (!editingTimestamp || !editingSalesStr) return;
+    if (!editingTimestamp || !editingSalesStr) return false;
 
     let oldSales;
     try { oldSales = JSON.parse(editingSalesStr) || []; } catch { oldSales = []; }
@@ -501,6 +502,12 @@ async function handleCancelEditSale() {
     if (wasPaid) {
         autoIssueInvoice(editingTimestamp, { quiet: true });
     }
+    return true;
+}
+
+/** Botón "Cancelar" de una modificación: la cuenta queda sin cambios. */
+async function handleCancelEditSale() {
+    if (!restoreEditedAccount()) return;
 
     window.UIManager.renderActiveCart(currentCart, handleAddToCart, handleRemoveFromCart, handleClearCart, handleCheckoutCart);
     window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);

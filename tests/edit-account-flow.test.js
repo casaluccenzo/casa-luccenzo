@@ -29,7 +29,9 @@ function load({ sales, cart = [], products = [] }) {
         Combos: null,
         triggerHaptic: () => {}, logActivity: () => {},
         renderAllViews: () => {}, readHabitualClient: () => null,
-        recordStockMovement: () => {},
+        recordStockMovement: () => {}, warnIfOversold: () => {},
+        cartKeyOf: i => i.combo ? `${i.productId}|${i.combo}` : i.productId,
+        blockedWithoutBsPrice: () => false, saleUsdPrice: p => p.price, ingredients: [], preferences: {},
         handleAddToCart: () => {}, handleRemoveFromCart: () => {}, handleClearCart: () => {},
         handleUndoSale: () => {}, adjustStock: () => {},
         rememberPendingSaleWrite: () => {},
@@ -132,7 +134,64 @@ const openSales = [
         assert.strictEqual(sandbox.currentCart.length, 0);
     }
 
-    // 5. La interfaz muestra GUARDAR CAMBIOS al modificar.
+    // 5. (31/12/2026) Quitar todo de una cuenta en modificación no la deja
+    // "colgada": el último producto no se puede quitar y la cuenta sigue ahí.
+    const newProducts = () => [
+        { id: 'p1', name: 'Pollo', stock: 5, max: 20, min: 0, price: 2, category: 'pastelitos' },
+        { id: 'p2', name: 'Mechada', stock: 5, max: 20, min: 0, price: 2, category: 'pastelitos' }
+    ];
+    {
+        const { sandbox, calls } = load({ sales: paidSales, products: newProducts() });
+        await sandbox.handleEditSale(TS);
+        sandbox.handleRemoveFromCart('p1');
+        sandbox.handleRemoveFromCart('p1');
+        assert.strictEqual(sandbox.currentCart.length, 1, 'El último producto no se quita');
+        assert.strictEqual(sandbox.currentCart[0].quantity, 1);
+        assert.strictEqual(sandbox.products[0].stock, 6, 'Solo vuelve al stock el que sí se quitó');
+        assert.ok(calls.toasts.some(t => /no puede quedar vacía/.test(t)));
+        sandbox.handleCartQtyChange('p1', 0);
+        assert.strictEqual(sandbox.currentCart.length, 1, 'Tampoco escribiendo cantidad 0');
+        // Cambiar de sabor sí se puede: primero el nuevo, luego se quita el viejo.
+        sandbox.handleAddToCart('p2');
+        sandbox.handleRemoveFromCart('p1');
+        assert.strictEqual(sandbox.currentCart.map(i => i.productId).join(), 'p2');
+        await sandbox.handleCancelEditSale();
+        assert.strictEqual(sandbox.products.map(p => p.stock).join(), '5,5', 'Cancelar deja el stock como estaba');
+    }
+
+    // 6. Modificación colgada con el carrito vacío (p. ej. de una versión
+    // anterior): la venta siguiente es una cuenta NUEVA y la vieja queda igual.
+    // Se prueba por cada camino que marca productos.
+    for (const add of [
+        sb => sb.handleAddToCart('p2'),
+        sb => sb.adjustStock('p2', -1),
+        sb => sb.handleCartQtyChange('p2', 1)
+    ]) {
+        const { sandbox, calls } = load({ sales: paidSales, products: newProducts() });
+        let inserted = [];
+        sandbox.SupabaseManager.insertSales = async rows => { inserted = rows; return true; };
+        await sandbox.handleEditSale(TS);
+        sandbox.currentCart.length = 0;
+        add(sandbox);
+        assert.strictEqual(sandbox.sessionStorage.getItem('casa_lucenzo_editing_timestamp'), null);
+        await sandbox.handleCheckoutCart();
+        assert.strictEqual(calls.corregir.length, 0, 'No debe reemplazar la cuenta anterior');
+        assert.strictEqual(calls.prompt, 1, 'Pide los datos del cliente nuevo');
+        assert.strictEqual(inserted.length, 1);
+        assert.notStrictEqual(inserted[0].timestamp, TS);
+        assert.strictEqual(sandbox.salesLog.filter(s => s.timestamp === TS).length, 2, 'La cuenta anterior sigue completa');
+        assert.ok(/\[X\]$/.test(inserted[0].name), inserted[0].name);
+    }
+
+    // 7. Una venta normal (sin modificar) sí se puede vaciar.
+    {
+        const { sandbox } = load({ sales: [], products: newProducts() });
+        sandbox.handleAddToCart('p1');
+        sandbox.handleRemoveFromCart('p1');
+        assert.strictEqual(sandbox.currentCart.length, 0);
+    }
+
+    // 8. La interfaz muestra GUARDAR CAMBIOS al modificar.
     const ui = fs.readFileSync(path.join(root, 'js/ui/carrito.js'), 'utf8');
     assert.ok(ui.includes('GUARDAR CAMBIOS') && ui.includes('handleCancelEditSale'));
 

@@ -30,6 +30,8 @@
     "lib/day-report.js",
     "lib/historial-socios.js",
     "lib/rent-report.js",
+    "lib/sales-alert.js",
+    "lib/sales-alert-handler.js",
     "lib/watchdog.js",
     "js/agent.js",
     "js/analytics.js",

@@ -12,6 +12,7 @@ const {
     sendTelegramMessage,
     getTelegramAdminChatIds
 } = require('../lib/bot-shared');
+const salesAlertHandler = require('../lib/sales-alert-handler');
 const { evaluateWatchdogReport, shouldNotifyWatchdog, formatWatchdogTelegramMessage } = require('../lib/watchdog');
 
 const ENDPOINTS = [
@@ -123,6 +124,10 @@ async function checkBackup() {
 }
 
 module.exports = async (req, res) => {
+    // Los crons de Vercel traen este encabezado; GitHub (Centinela) no.
+    if ((req.headers && req.headers['x-vercel-cron-schedule']) || (req.query && req.query.check === 'ventas')) {
+        return salesAlertHandler(req, res);
+    }
     res.setHeader('Cache-Control', 'no-store, max-age=0');
     const authHeader = String((req.headers && req.headers['authorization']) || '');
     const cronSecret = process.env.CRON_SECRET || '';

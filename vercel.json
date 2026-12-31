@@ -39,47 +39,47 @@
       "schedule": "15 4 * * *"
     },
     {
-      "path": "/api/sales-alert",
+      "path": "/api/watchdog",
       "schedule": "0 12 * * *"
     },
     {
-      "path": "/api/sales-alert",
+      "path": "/api/watchdog",
       "schedule": "0 13 * * *"
     },
     {
-      "path": "/api/sales-alert",
+      "path": "/api/watchdog",
       "schedule": "0 14 * * *"
     },
     {
-      "path": "/api/sales-alert",
+      "path": "/api/watchdog",
       "schedule": "0 15 * * *"
     },
     {
-      "path": "/api/sales-alert",
+      "path": "/api/watchdog",
       "schedule": "0 16 * * *"
     },
     {
-      "path": "/api/sales-alert",
+      "path": "/api/watchdog",
       "schedule": "0 17 * * *"
     },
     {
-      "path": "/api/sales-alert",
+      "path": "/api/watchdog",
       "schedule": "0 22 * * *"
     },
     {
-      "path": "/api/sales-alert",
+      "path": "/api/watchdog",
       "schedule": "0 23 * * *"
     },
     {
-      "path": "/api/sales-alert",
+      "path": "/api/watchdog",
       "schedule": "0 0 * * *"
     },
     {
-      "path": "/api/sales-alert",
+      "path": "/api/watchdog",
       "schedule": "0 1 * * *"
     },
     {
-      "path": "/api/sales-alert",
+      "path": "/api/watchdog",
       "schedule": "0 2 * * *"
     }
   ],

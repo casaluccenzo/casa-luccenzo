@@ -1,4 +1,4 @@
-// Pruebas de la alerta de ventas (lib/sales-alert.js y api/sales-alert.js).
+// Pruebas de la alerta de ventas (lib/sales-alert.js y su atención en api/watchdog.js).
 const assert = require('node:assert');
 const { evaluateSalesAlerts, formatSalesAlertMessage } = require('../lib/sales-alert');
 
@@ -93,7 +93,7 @@ assert.deepStrictEqual(run('1045', { ...lastWeek, sessions: [beat('1044', 'celul
             CRON_SECRET: 'cron-prueba', SUPABASE_URL: 'https://db.example', SUPABASE_SERVICE_ROLE_KEY: 'k',
             TELEGRAM_BOT_TOKEN: 't', TELEGRAM_ADMIN_ID: '1'
         });
-        const handler = require('../api/sales-alert');
+        const handler = require('../api/watchdog');
         const logs = [];
         const sent = [];
         let telegramOk = true;
@@ -117,7 +117,7 @@ assert.deepStrictEqual(run('1045', { ...lastWeek, sessions: [beat('1044', 'celul
         });
         const call = async (query = {}, authorization = 'Bearer cron-prueba') => {
             const res = { code: 0, body: null, setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
-            await handler({ headers: { authorization }, query }, res);
+            await handler({ headers: { authorization, 'x-vercel-cron-schedule': '0 12 * * *' }, query }, res);
             return res;
         };
         console.error = () => {};
@@ -149,9 +149,11 @@ assert.deepStrictEqual(run('1045', { ...lastWeek, sessions: [beat('1044', 'celul
     }
 
     // vercel.json: Hobby exige que cada cron corra una sola vez al día.
-    const crons = require('../vercel.json').crons.filter(c => c.path === '/api/sales-alert');
+    const crons = require('../vercel.json').crons.filter(c => c.path === '/api/watchdog');
     assert.strictEqual(new Set(crons.map(c => c.schedule)).size, 11);
     crons.forEach(c => assert.match(c.schedule, /^\d+ \d+ \* \* \*$/));
+    // Con más de 12 funciones el despliegue falla en Vercel Hobby.
+    assert.ok(require('node:fs').readdirSync(require('node:path').join(__dirname, '../api')).length <= 12);
     assert.ok(formatSalesAlertMessage(cut).startsWith('⚠️'));
     console.log('sales-alert.test.js: OK');
 })().catch(err => {

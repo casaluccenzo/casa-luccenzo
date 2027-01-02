@@ -344,8 +344,20 @@
                                         <input type="text" id="new-name" required placeholder="Ej: Jamón con Queso" class="form-input" style="height: 32px; font-size: 0.75rem;">
                                     </div>
                                     <div class="form-field" style="margin-top: 0.5rem;">
-                                        <label class="form-label">Precio ($)</label>
+                                        <label class="form-label" for="new-price-mode">¿Cómo se cobra?</label>
+                                        <select id="new-price-mode" class="form-select" style="height: 32px; font-size: 0.75rem; padding: 0.25rem 0.5rem;">
+                                            <option value="usd">En dólares (los Bs cambian con la tasa)</option>
+                                            <option value="bs">Precio fijo en bolívares</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-field" style="margin-top: 0.5rem;">
+                                        <label class="form-label" for="new-price">Precio ($)</label>
                                         <input type="number" id="new-price" step="0.01" required value="1.50" min="0" class="form-input" style="height: 32px; font-size: 0.75rem;">
+                                    </div>
+                                    <div class="form-field hidden" style="margin-top: 0.5rem;">
+                                        <label class="form-label" for="new-price-bs-fixed">Precio fijo (Bs)</label>
+                                        <input type="number" id="new-price-bs-fixed" step="0.01" min="0.01" placeholder="Ej: 2300" class="form-input" style="height: 32px; font-size: 0.75rem;">
+                                        <small id="new-price-bs-fixed-hint" aria-live="polite"></small>
                                     </div>
                                     <div class="form-field" style="margin-top: 0.5rem;">
                                         <label class="form-label">Costo Producción (Bs)</label>

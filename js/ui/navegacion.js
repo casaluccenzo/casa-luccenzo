@@ -361,11 +361,11 @@ function buildQuickMenuEntries({ role, products = [], bcvRate = 1 } = {}) {
     if (role === 'admin' || role === 'local') {
         const sellable = forSale(products).filter(p => p && !p.hidden);
         sellable.forEach(p => {
-            const usd = (window.Combos && typeof window.Combos.fixedBs === 'function' && window.Combos.fixedBs(p) > 0)
-                ? window.Combos.fixedBs(p) / rate
+            const usd = (window.Combos && typeof window.Combos.fixedBsPrice === 'function' && window.Combos.fixedBsPrice(p) > 0)
+                ? window.Combos.fixedBsPrice(p) / rate
                 : (Number(p.price) || 0);
-            const bs = (window.Combos && typeof window.Combos.fixedBs === 'function' && window.Combos.fixedBs(p) > 0)
-                ? window.Combos.fixedBs(p)
+            const bs = (window.Combos && typeof window.Combos.fixedBsPrice === 'function' && window.Combos.fixedBsPrice(p) > 0)
+                ? window.Combos.fixedBsPrice(p)
                 : usd * rate;
             const cat = p.category || 'producto';
             const stock = Number(p.stock) || 0;

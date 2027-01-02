@@ -46,6 +46,40 @@ function handlePreferencesChange() {
 
 // ================= PRODUCT EDITING =================
 
+/** ¿El formulario "Nuevo Producto" está en precio fijo en Bs? */
+function isNewPriceFixedBs() {
+    const mode = /** @type {any} */ (document.getElementById('new-price-mode'));
+    return !window.EL_PUNO_MODE && !!mode && mode.value === 'bs';
+}
+
+/**
+ * "Nuevo Producto": muestra solo el campo del precio elegido ($ o Bs fijo) y
+ * la referencia en dólares del precio fijo.
+ */
+function updateNewPriceMode() {
+    const fixedMode = isNewPriceFixedBs();
+    const usdEl = /** @type {any} */ (document.getElementById('new-price'));
+    const bsEl = /** @type {any} */ (document.getElementById('new-price-bs-fixed'));
+    const hintEl = document.getElementById('new-price-bs-fixed-hint');
+    if (!usdEl || !bsEl) return;
+    // El campo que no se usa se desactiva: oculto y con un valor inválido
+    // impediría guardar.
+    usdEl.disabled = fixedMode;
+    usdEl.closest('.form-field').classList.toggle('hidden', fixedMode);
+    bsEl.disabled = !fixedMode;
+    bsEl.required = fixedMode;
+    bsEl.closest('.form-field').classList.toggle('hidden', !fixedMode);
+    if (!fixedMode) bsEl.value = '';
+    if (hintEl) {
+        const fixed = parseFloat(bsEl.value) || 0;
+        const rate = window.bcvRate || bcvRate || 0;
+        hintEl.textContent = fixed > 0 && rate > 0
+            ? `Se cobra siempre Bs. ${fixed.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}, aunque cambie la tasa. Hoy ≈ $${(fixed / rate).toFixed(2)}.`
+            : 'No cambia con la tasa del dólar.';
+    }
+    previewProductMargin('new');
+}
+
 /**
  * Add a new product to list from configuration panel
  * @param {Event} e Submit event
@@ -65,11 +99,24 @@ function addNewProduct(e) {
     const max = parseInt(maxInput.value);
     const min = parseInt(minInput.value);
     const unit = unitSelect.value;
-    const price = parseFloat(priceInput.value) || 0;
+    const fixedMode = isNewPriceFixedBs();
+    const priceBs = fixedMode
+        ? Math.round((parseFloat(/** @type {any} */ (document.getElementById('new-price-bs-fixed')).value) || 0) * 100) / 100
+        : 0;
+    const rate = window.bcvRate || bcvRate || 0;
+    // Con precio fijo, products.price guarda la referencia en $ de hoy. Se
+    // calcula solo al crear: después nada lo reescribe (regla de Gustavo).
+    const price = fixedMode
+        ? (rate > 0 ? Math.round(priceBs / rate * 100) / 100 : 0)
+        : parseFloat(priceInput.value) || 0;
     const cost = parseFloat(costInput.value) || 0;
     const category = categorySelect.value;
 
     if (!name) return;
+    if (fixedMode && !(priceBs > 0)) {
+        alert("Escribe el precio fijo en bolívares.");
+        return;
+    }
 
     triggerHaptic(15);
 
@@ -83,6 +130,7 @@ function addNewProduct(e) {
     const newProd = { id, name, stock: max, min, max, unit, price, cost, category, initial_stock: max };
     // EL PUÑO: el precio que se escribe es en Bs y queda como precio fijo.
     if (window.EL_PUNO_MODE && price > 0) newProd.price_bs = price;
+    if (fixedMode) newProd.price_bs = priceBs;
     products.push(newProd);
     window.StorageManager.saveProducts(products);
 
@@ -98,9 +146,9 @@ function addNewProduct(e) {
     window.UIManager.renderLocal(products, adjustStock, activeCategory, searchQuery);
 
     /** @type {any} */ (document.getElementById('add-product-form')).reset();
-    previewProductMargin('new');
+    updateNewPriceMode();
     window.UIManager.showToast(`✨ "${name}" agregado con éxito.`, "fa-solid fa-plus");
-    logActivity("Producto Agregado", `Nuevo producto registrado: ${name} (Precio: $${price.toFixed(2)}, Max: ${max})`);
+    logActivity("Producto Agregado", `Nuevo producto registrado: ${name} (Precio: ${fixedMode ? `Bs. ${priceBs.toFixed(2)} fijo` : `$${price.toFixed(2)}`}, Max: ${max})`);
 }
 
 function sanitizeLocalProductImageUrl(url) {

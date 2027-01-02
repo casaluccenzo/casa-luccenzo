@@ -48,6 +48,9 @@ if (window.EL_PUNO_MODE) {
             }
             const newPrice = /** @type {any} */ (document.getElementById('new-price'));
             if (newPrice) {
+                // El Puño solo vende en Bs: no hay nada que elegir.
+                const mode = document.getElementById('new-price-mode');
+                if (mode && mode.closest('.form-field')) mode.closest('.form-field').classList.add('el-puno-hide');
                 newPrice.value = '';
                 newPrice.step = '1';
                 newPrice.placeholder = 'Ej. 1000';

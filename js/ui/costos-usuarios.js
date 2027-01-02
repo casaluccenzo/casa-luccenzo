@@ -28,7 +28,7 @@ function openQuantitySelectorModal(product, currentQty = 0, onConfirm) {
     const btnPlus = document.getElementById('qty-modal-plus');
 
     if (titleEl) titleEl.textContent = product.name;
-    if (infoEl) infoEl.textContent = `$${(product.price || 0).toFixed(2)} • (Bs. ${((product.price || 0) * (window.bcvRate || 1)).toFixed(2)}) • Vitrina: ${product.stock || 0} ${product.unit || 'unid.'}`;
+    if (infoEl) infoEl.textContent = `${fixedBsOf(product) > 0 ? `Bs. ${fixedBsOf(product).toFixed(2)} (fijo)` : `$${(product.price || 0).toFixed(2)} • (Bs. ${((product.price || 0) * (window.bcvRate || 1)).toFixed(2)})`} • Vitrina: ${product.stock || 0} ${product.unit || 'unid.'}`;
 
     let selectedQty = currentQty > 0 ? currentQty : 1;
     if (inputEl) inputEl.value = String(selectedQty);

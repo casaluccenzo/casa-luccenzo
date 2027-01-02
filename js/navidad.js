@@ -4,7 +4,7 @@
  * Se apaga solo después del 7 de enero. No toca el POS ni el admin. */
 (function () {
     'use strict';
-    var NAVIDAD_ACTIVA = true;
+    var NAVIDAD_ACTIVA = false; // apagado el 2-ene-2027 a pedido de Gustavo
     var FIN = new Date(2027, 0, 8); // 8-ene-2027
     if (!NAVIDAD_ACTIVA || new Date() >= FIN) return;
 

@@ -670,3 +670,30 @@ main {
         flex-wrap: wrap;
     }
 }
+
+/* Monitores y laptops anchos (v1.0.167): la caja usa todo el ancho en vez de
+   una franja de 1100 px al centro. El panel de la cuenta conserva al menos el
+   ancho que ya tenía y el resto es para los productos. Solo presentación. */
+@media (min-width: 1280px) {
+    .container-md {
+        max-width: 2200px;
+    }
+
+    .local-layout-wrapper {
+        grid-template-columns: minmax(0, 1fr) clamp(425px, 28vw, 540px);
+        gap: 1.5rem;
+    }
+
+    #switch-nav-bar {
+        max-width: none !important;
+    }
+
+    main.container-md { margin-top: 0; }
+    header { padding-top: 0.6rem; padding-bottom: 0.6rem; }
+}
+
+/* Letra más grande en las pestañas solo donde caben las 7 del admin. */
+@media (min-width: 1440px) {
+    .nav-icon { font-size: 1.6rem; }
+    .nav-label { font-size: 0.9rem; }
+}

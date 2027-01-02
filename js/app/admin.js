@@ -569,7 +569,9 @@ function initAdminDashboardListeners() {
     for (const id of ['new-price', 'new-cost', 'edit-prod-cost']) {
         document.getElementById(id)?.addEventListener('input', () => previewProductMargin(id.startsWith('new') ? 'new' : 'edit-prod'));
     }
-    previewProductMargin('new');
+    document.getElementById('new-price-mode')?.addEventListener('change', updateNewPriceMode);
+    document.getElementById('new-price-bs-fixed')?.addEventListener('input', updateNewPriceMode);
+    updateNewPriceMode();
     const editPriceInput = document.getElementById('edit-prod-price');
     if (editPriceInput) {
         editPriceInput.addEventListener('input', updateEditPriceBsPreview);

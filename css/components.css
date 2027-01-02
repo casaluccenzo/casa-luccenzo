@@ -3495,6 +3495,30 @@ body.modo-simple #combos-bar {
     .simple-tile-name { font-size: 0.95rem; }
 }
 
+/* Monitor ancho (v1.0.167): botones más grandes y tantas columnas como quepan.
+   El alto depende del alto de la pantalla para no esconder filas en laptops. */
+@media (min-width: 1280px) {
+    .simple-grid {
+        grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+        gap: 0.75rem;
+    }
+    .simple-tile {
+        min-height: clamp(92px, 12.2vh, 128px);
+        padding: 0.6rem 0.85rem 0.6rem 1.1rem;
+    }
+    .simple-group { margin-bottom: 0.5rem; }
+    .simple-group-title { font-size: 0.95rem; }
+    .simple-tile-name { font-size: 1.25rem; }
+    .simple-tag { font-size: 0.78rem; }
+    .simple-tag--grande,
+    .simple-tag--chica { font-size: 0.72rem; }
+    .simple-price-cur { font-size: 0.85rem; }
+    .simple-price-whole { font-size: 1.8rem; }
+    .simple-price-cents { font-size: 0.85rem; }
+    .simple-tile-usd { font-size: 0.9rem; }
+    .local-head-actions .btn-action-small { font-size: 0.95rem; padding: 0.6rem 1rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .simple-tile { transition: none; }
     .simple-tile:active { transform: none; }
